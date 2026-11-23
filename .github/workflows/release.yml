@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          persist-credentials: false
+          # 保留凭证：semantic-release 打完 tag 需要向 origin push
 
       # 防御历史重写：最新 v* tag 必须是当前 HEAD 的祖先，
       # 否则 semantic-release 会因找不到上一个 release 而误发 1.0.0
@@ -62,8 +62,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HUSKY: '0'
         run: |
-          cd "$RUNNER_TEMP/sr"
-          npx semantic-release > release-output.log 2>&1 || true
+          # 必须在仓库根运行：读 .releaserc.json + 从 git origin 解析 repositoryUrl
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/sr/node_modules/.bin/semantic-release" > release-output.log 2>&1 || true
           cat release-output.log
           grep -q "The next release version is" release-output.log && {
             version=$(grep -oE "The next release version is v?[0-9]+\.[0-9]+\.[0-9]+" release-output.log | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | tail -1)

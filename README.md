@@ -57,11 +57,11 @@ cp .env.example .env    # 填好 3 个必填项（MySQL/Redis 密码 + JWT 密�
 docker compose up -d --build
 ```
 
-| 入口     | 地址                                      |
-| -------- | ----------------------------------------- |
-| H5       | http://localhost:3000                     |
-| 管理后台 | http://localhost:8848/admin/              |
-| 后端健康 | http://localhost:8080/api/actuator/health |
+| 入口     | 地址                                       |
+| -------- | ------------------------------------------ |
+| H5       | http://localhost:13000                     |
+| 管理后台 | http://localhost:18848/admin/              |
+| 后端健康 | http://localhost:18080/api/actuator/health |
 
 - 端口只监听 `127.0.0.1`，不对局域网暴露；web / admin 的 nginx 会把 `/api` 同源反代到后端容器；
 - 数据持久化在 named volume（`mysql-data` / `redis-data` / `server-logs` / `server-data`）；

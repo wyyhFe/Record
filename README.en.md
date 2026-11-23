@@ -55,11 +55,11 @@ cp .env.example .env    # fill in the 3 required values (MySQL/Redis passwords +
 docker compose up -d --build
 ```
 
-| Entry   | URL                                       |
-| ------- | ----------------------------------------- |
-| H5      | http://localhost:3000                     |
-| Admin   | http://localhost:8848/admin/              |
-| Backend | http://localhost:8080/api/actuator/health |
+| Entry   | URL                                        |
+| ------- | ------------------------------------------ |
+| H5      | http://localhost:13000                     |
+| Admin   | http://localhost:18848/admin/              |
+| Backend | http://localhost:18080/api/actuator/health |
 
 - Ports bind to `127.0.0.1` only; the web/admin nginx reverse-proxies `/api` to the backend container;
 - Data persists in named volumes (`mysql-data` / `redis-data` / `server-logs` / `server-data`);

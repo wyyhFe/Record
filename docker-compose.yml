@@ -6,9 +6,9 @@
 #   docker compose up -d --build
 #
 # 访问入口（端口只监听 127.0.0.1，不对局域网暴露）：
-#   H5          http://localhost:3000
-#   管理后台    http://localhost:8848/admin/
-#   后端健康    http://localhost:8080/api/actuator/health
+#   H5          http://localhost:13000
+#   管理后台    http://localhost:18848/admin/
+#   后端健康    http://localhost:18080/api/actuator/health
 #
 # 只起基础设施（前后端本地 dev 直启时用）：
 #   docker compose up -d mysql redis
@@ -44,16 +44,16 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # OAuth 回调指向 compose 里的 H5（默认 3000）
-      OAUTH_FRONTEND_CALLBACK_URL: ${OAUTH_FRONTEND_CALLBACK_URL:-http://localhost:3000/auth/callback}
-      OAUTH_FRONTEND_BIND_RESULT_URL: ${OAUTH_FRONTEND_BIND_RESULT_URL:-http://localhost:3000/account/identities}
-      OAUTH_FRONTEND_RESET_PASSWORD_URL: ${OAUTH_FRONTEND_RESET_PASSWORD_URL:-http://localhost:3000/auth/reset-password}
+      OAUTH_FRONTEND_CALLBACK_URL: ${OAUTH_FRONTEND_CALLBACK_URL:-http://localhost:13000/auth/callback}
+      OAUTH_FRONTEND_BIND_RESULT_URL: ${OAUTH_FRONTEND_BIND_RESULT_URL:-http://localhost:13000/account/identities}
+      OAUTH_FRONTEND_RESET_PASSWORD_URL: ${OAUTH_FRONTEND_RESET_PASSWORD_URL:-http://localhost:13000/auth/reset-password}
       # AI 知识库向量库（可选，默认关；Milvus 另起 apps/server/docker-compose.dev.yml）
       APP_AI_VECTOR_ENABLED: ${APP_AI_VECTOR_ENABLED:-false}
       MILVUS_HOST: ${MILVUS_HOST:-milvus}
       # 账单邮箱 IMAP 轮询（容器内默认关；开启需自备 QQ 邮箱授权码等配置）
       APP_BILL_MAIL_ENABLED: ${APP_BILL_MAIL_ENABLED:-false}
     ports:
-      - '127.0.0.1:8080:8080'
+      - '127.0.0.1:18080:8080'
     volumes:
       - server-logs:/app/logs
       - server-data:/app/data
@@ -76,7 +76,7 @@ services:
       context: ./apps/web
     container_name: liferecord-web
     ports:
-      - '127.0.0.1:3000:80'
+      - '127.0.0.1:13000:80'
     healthcheck:
       test: ['CMD-SHELL', 'wget -qO /dev/null http://127.0.0.1/ || exit 1']
       interval: 30s
@@ -93,7 +93,7 @@ services:
       context: ./apps/admin
     container_name: liferecord-admin
     ports:
-      - '127.0.0.1:8848:80'
+      - '127.0.0.1:18848:80'
     healthcheck:
       test: ['CMD-SHELL', 'wget -qO /dev/null http://127.0.0.1/admin/ || exit 1']
       interval: 30s

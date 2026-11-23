@@ -8,13 +8,13 @@ Spring Boot 后端 · Vue3 H5 · 管理后台 · Electron 桌面端
 
 [English](./README.en.md) · [快速开始](#-快速开始) · [自动化](#-自动化cicd) · [部署](#-部署生产) · [配置](#-配置)
 
-<!-- 建仓后把 Regret_wyh/lifeRecord 替换为你的实际 owner/repo -->
+<!-- badges 下方即流水线状态，push 后自动亮起 -->
 
-[![Server CI](https://github.com/Regret_wyh/lifeRecord/actions/workflows/server-ci.yml/badge.svg)](https://github.com/Regret_wyh/lifeRecord/actions/workflows/server-ci.yml)
-[![Web CI](https://github.com/Regret_wyh/lifeRecord/actions/workflows/web-ci.yml/badge.svg)](https://github.com/Regret_wyh/lifeRecord/actions/workflows/web-ci.yml)
-[![Admin CI](https://github.com/Regret_wyh/lifeRecord/actions/workflows/admin-ci.yml/badge.svg)](https://github.com/Regret_wyh/lifeRecord/actions/workflows/admin-ci.yml)
-[![Desktop CI](https://github.com/Regret_wyh/lifeRecord/actions/workflows/desktop-ci.yml/badge.svg)](https://github.com/Regret_wyh/lifeRecord/actions/workflows/desktop-ci.yml)
-[![Docker Image](https://github.com/Regret_wyh/lifeRecord/actions/workflows/docker-image.yml/badge.svg)](https://github.com/Regret_wyh/lifeRecord/actions/workflows/docker-image.yml)
+[![Server CI](https://github.com/wyyhFe/Record/actions/workflows/server-ci.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/server-ci.yml)
+[![Web CI](https://github.com/wyyhFe/Record/actions/workflows/web-ci.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/web-ci.yml)
+[![Admin CI](https://github.com/wyyhFe/Record/actions/workflows/admin-ci.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/admin-ci.yml)
+[![Desktop CI](https://github.com/wyyhFe/Record/actions/workflows/desktop-ci.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/desktop-ci.yml)
+[![Docker Image](https://github.com/wyyhFe/Record/actions/workflows/docker-image.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/docker-image.yml)
 
 </div>
 

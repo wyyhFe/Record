@@ -8,11 +8,11 @@ Spring Boot backend · Vue3 H5 · Admin console · Electron desktop
 
 [简体中文](./README.md) · [Quick Start](#-quick-start) · [Automation](#-automation-cicd) · [Deployment](#-deployment)
 
-[![Server CI](https://github.com/Regret_wyh/lifeRecord/actions/workflows/server-ci.yml/badge.svg)](https://github.com/Regret_wyh/lifeRecord/actions/workflows/server-ci.yml)
-[![Web CI](https://github.com/Regret_wyh/lifeRecord/actions/workflows/web-ci.yml/badge.svg)](https://github.com/Regret_wyh/lifeRecord/actions/workflows/web-ci.yml)
-[![Admin CI](https://github.com/Regret_wyh/lifeRecord/actions/workflows/admin-ci.yml/badge.svg)](https://github.com/Regret_wyh/lifeRecord/actions/workflows/admin-ci.yml)
-[![Desktop CI](https://github.com/Regret_wyh/lifeRecord/actions/workflows/desktop-ci.yml/badge.svg)](https://github.com/Regret_wyh/lifeRecord/actions/workflows/desktop-ci.yml)
-[![Docker Image](https://github.com/Regret_wyh/lifeRecord/actions/workflows/docker-image.yml/badge.svg)](https://github.com/Regret_wyh/lifeRecord/actions/workflows/docker-image.yml)
+[![Server CI](https://github.com/wyyhFe/Record/actions/workflows/server-ci.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/server-ci.yml)
+[![Web CI](https://github.com/wyyhFe/Record/actions/workflows/web-ci.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/web-ci.yml)
+[![Admin CI](https://github.com/wyyhFe/Record/actions/workflows/admin-ci.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/admin-ci.yml)
+[![Desktop CI](https://github.com/wyyhFe/Record/actions/workflows/desktop-ci.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/desktop-ci.yml)
+[![Docker Image](https://github.com/wyyhFe/Record/actions/workflows/docker-image.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/docker-image.yml)
 
 </div>
 

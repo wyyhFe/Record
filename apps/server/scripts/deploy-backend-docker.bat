@@ -19,7 +19,9 @@ endlocal ^& exit /b %EXIT_CODE%
 :main
 REM ============================================
 REM  lifeRecord backend Docker deploy
-REM  Flow: mvn package -> upload JAR+Dockerfile -> compose build+up
+REM  Flow: tar source -> scp -> remote in-container build (compose build+up)
+REM  Backend Dockerfile is multi-stage: Maven runs inside Docker on the
+REM  remote server, so no local JDK/Maven is required here.
 REM  Usage: deploy-backend-docker.bat [env]
 REM ============================================
 
@@ -28,12 +30,10 @@ set "SERVER_USER=root"
 set "SSH_KEY=D:\1\life-record\lifeRecord-deploy\record.pem"
 
 set "COMPOSE_DIR=/www/wwwroot/myproject"
-set "REMOTE_BUILD_DIR=%COMPOSE_DIR%"
 set "IMAGE_NAME=myproject-record-backend"
 set "IMAGE_TAG=latest"
 set "CONTAINER_NAME=record-backend"
 set "COMPOSE_SERVICE=record-backend"
-set "JAR_NAME=record-0.0.1-SNAPSHOT.jar"
 
 set "SSH_OPTS=-i "%SSH_KEY%" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
 
@@ -52,11 +52,14 @@ if not exist "pom.xml" (
     popd >nul
     exit /b 1
 )
+if not exist "Dockerfile" (
+    echo [ERROR] Dockerfile not found under %CD%
+    popd >nul
+    exit /b 1
+)
 set "PROJECT_DIR=%CD%"
 popd >nul
-set "TARGET_DIR=%PROJECT_DIR%\target"
-set "DOCKERFILE=%PROJECT_DIR%\Dockerfile"
-set "DOCKERIGNORE=%PROJECT_DIR%\.dockerignore"
+set "TGZ=%TEMP%\apps-server-src.tgz"
 
 echo ================================
 echo     lifeRecord backend Docker deploy
@@ -67,42 +70,32 @@ echo image     : %IMAGE_NAME%:%IMAGE_TAG%
 echo container : %CONTAINER_NAME%
 echo compose   : %COMPOSE_DIR%
 echo service   : %COMPOSE_SERVICE%
-echo build dir : %REMOTE_BUILD_DIR%
 echo.
 
 where ssh >nul 2>&1 || (echo [ERROR] ssh.exe not found & exit /b 1)
 where scp >nul 2>&1 || (echo [ERROR] scp.exe not found & exit /b 1)
-where mvn >nul 2>&1 || (echo [ERROR] mvn not found & exit /b 1)
+where tar >nul 2>&1 || (echo [ERROR] tar.exe not found & exit /b 1)
 if not exist "%SSH_KEY%" (
     echo [ERROR] SSH key not found: %SSH_KEY%
     echo Please copy record.pem to that path or edit SSH_KEY in this script.
     exit /b 1
 )
-if not exist "%DOCKERFILE%" (
-    echo [ERROR] Dockerfile not found: %DOCKERFILE%
-    exit /b 1
-)
 
-echo [1/5] Maven package...
+echo [1/6] pack source (skip target/recordJar/data/logs/.git)...
+if exist "%TGZ%" del "%TGZ%" >nul 2>&1
 pushd "%PROJECT_DIR%" >nul
-call mvn clean package -DskipTests -Dmaven.test.skip=true
-set "MVN_RET=%ERRORLEVEL%"
+tar -czf "%TGZ%" --exclude target --exclude recordJar --exclude data --exclude logs --exclude .git --exclude "*.log" .
+set "TAR_RET=%ERRORLEVEL%"
 popd >nul
-if not "%MVN_RET%"=="0" (
-    echo [FAIL] mvn package failed
+if not "%TAR_RET%"=="0" (
+    echo [FAIL] tar source failed
     exit /b 1
 )
-if not exist "%TARGET_DIR%\%JAR_NAME%" (
-    echo [ERROR] JAR not found: %TARGET_DIR%\%JAR_NAME%
-    dir /b "%TARGET_DIR%\*.jar" 2>nul
-    exit /b 1
-)
-echo [OK] package success
+echo [OK] packed: %TGZ%
 echo.
 
-echo [2/5] prepare remote build dir...
-REM jar 远端目录用 recordJar，避免和本地 mvn 的 target 概念混淆
-ssh %SSH_OPTS% "%SERVER_USER%@%SERVER_IP%" "mkdir -p %REMOTE_BUILD_DIR%/recordJar && rm -f %REMOTE_BUILD_DIR%/recordJar/*.jar"
+echo [2/6] prepare remote build dir...
+ssh %SSH_OPTS% "%SERVER_USER%@%SERVER_IP%" "mkdir -p %COMPOSE_DIR% && rm -rf %COMPOSE_DIR%/recordJar"
 if errorlevel 1 (
     echo [FAIL] remote mkdir failed
     exit /b 1
@@ -110,18 +103,15 @@ if errorlevel 1 (
 echo [OK]
 echo.
 
-echo [3/5] upload JAR + Dockerfile...
-scp %SSH_OPTS% "%TARGET_DIR%\%JAR_NAME%" "%SERVER_USER%@%SERVER_IP%:%REMOTE_BUILD_DIR%/recordJar/"
-if errorlevel 1 ( echo [FAIL] JAR upload failed & exit /b 1 )
-scp %SSH_OPTS% "%DOCKERFILE%" "%SERVER_USER%@%SERVER_IP%:%REMOTE_BUILD_DIR%/Dockerfile"
-if errorlevel 1 ( echo [FAIL] Dockerfile upload failed & exit /b 1 )
-if exist "%DOCKERIGNORE%" (
-    scp %SSH_OPTS% "%DOCKERIGNORE%" "%SERVER_USER%@%SERVER_IP%:%REMOTE_BUILD_DIR%/.dockerignore"
-)
-echo [OK] upload done
+echo [3/6] upload source and extract...
+scp %SSH_OPTS% "%TGZ%" "%SERVER_USER%@%SERVER_IP%:%COMPOSE_DIR%/apps-server-src.tgz"
+if errorlevel 1 ( echo [FAIL] source upload failed & exit /b 1 )
+ssh %SSH_OPTS% "%SERVER_USER%@%SERVER_IP%" "cd %COMPOSE_DIR% && tar -xzf apps-server-src.tgz && rm -f apps-server-src.tgz"
+if errorlevel 1 ( echo [FAIL] remote extract failed & exit /b 1 )
+echo [OK] source ready in %COMPOSE_DIR%
 echo.
 
-echo [4/5] docker compose up --build...
+echo [4/6] docker compose up --build...
 ssh %SSH_OPTS% "%SERVER_USER%@%SERVER_IP%" "cd %COMPOSE_DIR% && (docker compose up -d --no-deps --build --force-recreate %COMPOSE_SERVICE% || docker-compose up -d --no-deps --build --force-recreate %COMPOSE_SERVICE%)"
 if errorlevel 1 (
     echo [FAIL] compose up failed, check %COMPOSE_DIR%
@@ -146,7 +136,7 @@ if !HC_TRIES! GTR 6 (
     ssh %SSH_OPTS% "%SERVER_USER%@%SERVER_IP%" "docker logs --tail 50 %CONTAINER_NAME% 2>&1"
     exit /b 1
 )
-REM 探活用服务器宿主机 curl（eclipse-temurin 容器内无 curl）；UP 匹配 {"status":"UP"}
+REM 探活用服务器宿主机 curl（运行镜像装了 curl 也可容器内探活，宿主机方式两者通吃）；UP 匹配 {"status":"UP"}
 ssh %SSH_OPTS% "%SERVER_USER%@%SERVER_IP%" "curl -sf -m 5 http://127.0.0.1:8080/api/actuator/health | grep -q UP"
 if errorlevel 1 (
     echo [WAIT] attempt !HC_TRIES!/6 not ready yet, retry in 10s...

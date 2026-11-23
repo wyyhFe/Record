@@ -46,14 +46,26 @@ LifeRecord is a personal life-recording system organized as a **single monorepo*
 | Admin   | `apps/admin`   | Node ≥ 22.12 · pnpm | `pnpm install && pnpm dev`                                   |
 | Desktop | `apps/desktop` | Node ≥ 22.12        | `npm ci && npm run dev` (Electron)                           |
 
-### Local Infra in One Command (MySQL / Redis)
+### Full Stack with Docker Compose (Recommended)
 
-Frontend and backend run directly (Maven for the server, npm/pnpm dev for frontends); this compose only brings up local MySQL / Redis:
+One command brings up MySQL + Redis + backend + H5 + admin — frontend images are built directly from each app's Dockerfile, and the backend uses a multi-stage build (Maven runs inside the container, no local JDK/Maven needed):
 
 ```bash
-cp .env.example .env    # fill in the two passwords
-docker compose up -d    # mysql:3306 + redis:6379, data persisted in named volumes
+cp .env.example .env    # fill in the 3 required values (MySQL/Redis passwords + JWT secret), optional third-party keys as needed
+docker compose up -d --build
 ```
+
+| Entry   | URL                                       |
+| ------- | ----------------------------------------- |
+| H5      | http://localhost:3000                     |
+| Admin   | http://localhost:8848/admin/              |
+| Backend | http://localhost:8080/api/actuator/health |
+
+- Ports bind to `127.0.0.1` only; the web/admin nginx reverse-proxies `/api` to the backend container;
+- Data persists in named volumes (`mysql-data` / `redis-data` / `server-logs` / `server-data`);
+- For local development, start only the infra: `docker compose up -d mysql redis` and point the backend at it (see below);
+- Desktop is an Electron app and stays out of containers: `npm run dev` / `npm run dist:win` in `apps/desktop`;
+- Milvus (AI vector store, optional) has its own stack: `apps/server/docker-compose.dev.yml`, then set `APP_AI_VECTOR_ENABLED=true` in `.env`.
 
 Point the backend to this local stack (dev/local configs default to the remote server; override env vars when starting):
 
@@ -68,9 +80,8 @@ REDIS_PASSWORD=<REDIS_PASSWORD> \
 
 Milvus (AI vector store) has its own stack: `apps/server/docker-compose.dev.yml`.
 
-## ⚙️ Automation (CI/CD)
+## ⚙️ Automation (CI/CD)> Commit style: **gitmoji + Conventional Commits**, husky hooks managed at the repo root.
 
-> Commit style: **gitmoji + Conventional Commits**, husky hooks managed at the repo root.
 > Every commit is validated by commitlint and lint-staged runs on staged files.
 
 ```text
@@ -83,14 +94,14 @@ Milvus (AI vector store) has its own stack: `apps/server/docker-compose.dev.yml`
 
 ### Pipelines (`.github/workflows/`)
 
-| Workflow           | Trigger                            | What it does                                                                         |
-| ------------------ | ---------------------------------- | ------------------------------------------------------------------------------------ |
-| `server-ci.yml`    | push/PR touching `apps/server/**`  | Maven `verify` (unit tests need no database)                                         |
-| `web-ci.yml`       | push/PR touching `apps/web/**`     | `npm ci` + type-check + build                                                        |
-| `admin-ci.yml`     | push/PR touching `apps/admin/**`   | pnpm install + typecheck + build                                                     |
-| `desktop-ci.yml`   | push/PR touching `apps/desktop/**` | `npm ci` + typecheck + electron-vite build                                           |
-| `docker-image.yml` | push main (md/docs ignored)        | Build backend image → **GHCR**, tags `latest` + `sha-xxxxxxx`                        |
-| `release.yml`      | push main                          | **semantic-release**: gitmoji-driven version, tag, GitHub Release, CHANGELOG auto-PR |
+| Workflow           | Trigger                            | What it does                                                                                    |
+| ------------------ | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `server-ci.yml`    | push/PR touching `apps/server/**`  | Maven `verify` (unit tests need no database)                                                    |
+| `web-ci.yml`       | push/PR touching `apps/web/**`     | `npm ci` + type-check + build                                                                   |
+| `admin-ci.yml`     | push/PR touching `apps/admin/**`   | pnpm install + typecheck + build                                                                |
+| `desktop-ci.yml`   | push/PR touching `apps/desktop/**` | `npm ci` + typecheck + electron-vite build                                                      |
+| `docker-image.yml` | push main (md/docs ignored)        | Build backend image (multi-stage, Maven in-container) → **GHCR**, tags `latest` + `sha-xxxxxxx` |
+| `release.yml`      | push main                          | **semantic-release**: gitmoji-driven version, tag, GitHub Release, CHANGELOG auto-PR            |
 
 ### Release Rules (`.releaserc.json`)
 
@@ -109,8 +120,10 @@ Weekly checks for: GitHub Actions, root toolchain, web, desktop, admin (pnpm), s
 
 ## 📦 Deployment
 
-- **Backend**: use `apps/server/scripts/deploy-backend-docker.bat` (build → scp → remote recreate, with **actuator health probe**, 6 retries × 10s); the GHCR image built by `docker-image.yml` is an optional pull-based alternative;
-- **Frontend (web / admin)**: static build output served by nginx with `/api` reverse-proxied to port 8080;
+- **Full stack**: clone the repo on the server + create `.env`, then `docker compose up -d --build` (same as Quick Start);
+- **Backend image**: `docker-image.yml` pushes `ghcr.io/<owner>/<repo>:latest` — `docker pull` on the server as an alternative;
+- **Backend script**: `apps/server/scripts/deploy-backend-docker.bat` (tar source → scp → remote in-container build, with **actuator health probe**, 6 retries × 10s);
+- **Frontend (web / admin)**: compose images ship their own nginx (with `/api` reverse proxy); for manual deployment serve `dist/` with nginx, same-origin `/api` (admin output is based at `/admin/`, see `apps/admin/nginx.conf`);
 - **Desktop**: `npm run dist:win` produces a Windows NSIS installer.
 
 ## 🔒 Security Notes

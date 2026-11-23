@@ -1,3 +1,10 @@
-# 只往镜像里塞 recordJar/*.jar,其他全部排除,提高构建上下文打包速度
-*
-!recordJar/*.jar
+# 构建上下文只保留编译所需（pom.xml / .mvn / mvnw / src），其余排除
+target/
+recordJar/
+data/
+logs/
+.git/
+.idea/
+docs/
+scripts/
+*.md

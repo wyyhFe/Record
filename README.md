@@ -48,16 +48,28 @@ lifeRecord 是一套围绕「记录生活」的个人系统，采用 **单一 mo
 | 管理后台 | `apps/admin`   | Node ≥ 22.12 · pnpm      | `pnpm install && pnpm dev`                                |
 | 桌面端   | `apps/desktop` | Node ≥ 22.12             | `npm ci && npm run dev`（Electron）                       |
 
-### 本地基础设施一键起（MySQL / Redis）
+### Docker Compose 一键全栈（推荐）
 
-前后端本身是**直接启动**的（server 用 Maven、前端用 npm/pnpm dev）；这套 compose 只负责把本地 MySQL / Redis 跑起来：
+一条命令拉起 MySQL + Redis + 后端 + H5 + 管理后台——前端镜像直接由各端 Dockerfile 构建，后端为多阶段构建（容器内完成 Maven 编译），无需本地 JDK/Maven：
 
 ```bash
-cp .env.example .env    # 填好两个密码
-docker compose up -d    # mysql:3306 + redis:6379，数据持久化在 named volume
+cp .env.example .env    # 填好 3 个必填项（MySQL/Redis 密码 + JWT 密钥），第三方密钥按需补
+docker compose up -d --build
 ```
 
-后端切到这套本地库（默认 dev/local 配置连的是远程服务器，启动时覆盖环境变量即可）：
+| 入口     | 地址                                      |
+| -------- | ----------------------------------------- |
+| H5       | http://localhost:3000                     |
+| 管理后台 | http://localhost:8848/admin/              |
+| 后端健康 | http://localhost:8080/api/actuator/health |
+
+- 端口只监听 `127.0.0.1`，不对局域网暴露；web / admin 的 nginx 会把 `/api` 同源反代到后端容器；
+- 数据持久化在 named volume（`mysql-data` / `redis-data` / `server-logs` / `server-data`）；
+- 前后端**本地开发直启**时只起基础设施：`docker compose up -d mysql redis`，然后后端覆盖数据源变量（见下）；
+- 桌面端是 Electron 应用，不进容器：`apps/desktop` 里 `npm run dev` / `npm run dist:win`；
+- Milvus（AI 知识库向量库，可选）单独一套：`apps/server/docker-compose.dev.yml`，起来后在 `.env` 设 `APP_AI_VECTOR_ENABLED=true`。
+
+后端直启时切到这套本地库（默认 dev/local 配置连的是远程服务器，启动时覆盖环境变量即可）：
 
 ```bash
 DB_URL='jdbc:mysql://127.0.0.1:3306/recordlife?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true' \
@@ -67,8 +79,6 @@ SPRING_DATA_REDIS_HOST=127.0.0.1 \
 REDIS_PASSWORD=<REDIS_PASSWORD> \
 ./mvnw spring-boot:run
 ```
-
-Milvus（AI 知识库向量库）单独一套：`apps/server/docker-compose.dev.yml`。
 
 ## ⚙️ 自动化（CI/CD）
 
@@ -93,7 +103,7 @@ Milvus（AI 知识库向量库）单独一套：`apps/server/docker-compose.dev.
 | `web-ci.yml`       | push/PR 影响 `apps/web/**`     | `npm ci` + type-check + build                                                                                              |
 | `admin-ci.yml`     | push/PR 影响 `apps/admin/**`   | pnpm 安装 + typecheck + build                                                                                              |
 | `desktop-ci.yml`   | push/PR 影响 `apps/desktop/**` | `npm ci` + typecheck + electron-vite build                                                                                 |
-| `docker-image.yml` | push main（忽略 md/docs）      | 构建后端镜像并推到 **GHCR**，tag：`latest` + `sha-xxxxxxx`                                                                 |
+| `docker-image.yml` | push main（忽略 md/docs）      | 多阶段构建后端镜像（容器内 Maven 编译）并推到 **GHCR**，tag：`latest` + `sha-xxxxxxx`                                      |
 | `release.yml`      | push main                      | **semantic-release 自动发版**：按 gitmoji 规则算版本、打 tag、发 GitHub Release、更新 CHANGELOG 并自动开 CHANGELOG 合入 PR |
 
 ### 自动发版规则（`.releaserc.json`）
@@ -115,13 +125,15 @@ Milvus（AI 知识库向量库）单独一套：`apps/server/docker-compose.dev.
 
 ### 后端
 
-- **镜像部署（可选）**：`docker-image.yml` 自动构建并推送 GHCR 镜像 `ghcr.io/<owner>/<repo>:latest`，服务器 `docker pull` 即用；
-- **原有脚本**：`apps/server/scripts/deploy-backend-docker.bat`（本地打包 → scp → 远端 `docker compose up -d --no-deps --build --force-recreate`），已带 **actuator 健康探活**（6 次×10s，失败自动打印容器日志并退出非 0）；
+- **compose 部署**：服务器上 clone 本仓 + 配 `.env`，`docker compose up -d --build` 全栈拉起（与快速开始一致）；
+- **镜像部署**：`docker-image.yml` 自动构建并推送 GHCR 镜像 `ghcr.io/<owner>/<repo>:latest`，服务器 `docker pull` 即用；
+- **原有脚本**：`apps/server/scripts/deploy-backend-docker.bat`（本地 tar 源码 → scp → 远端容器内编译 `docker compose up -d --no-deps --build --force-recreate`），已带 **actuator 健康探活**（6 次×10s，失败自动打印容器日志并退出非 0）；
 - 健康检查地址：`http://<host>:8080/api/actuator/health`（context-path 为 `/api`）。
 
 ### 前端（web / admin）
 
-构建产物为静态文件（`apps/web/dist`、`apps/admin/dist`），由 nginx 托管并将 `/api` 同源反代到后端 8080（`.env.production` 已按 `recordlife.top` 同源方案配置）。
+- **compose 部署时无需关心**：web / admin 镜像自带 nginx，`/api` 已同源反代到后端容器；
+- 手工部署：构建产物为静态文件（`apps/web/dist`、`apps/admin/dist`），由 nginx 托管并将 `/api` 同源反代到后端 8080（`.env.production` 已按 `recordlife.top` 同源方案配置；admin 产物以 `/admin/` 为 base，参考 `apps/admin/nginx.conf`）。
 
 ### 桌面端
 

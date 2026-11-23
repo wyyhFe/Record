@@ -1,0 +1,54 @@
+# lifeRecord 本地基础设施：MySQL + Redis
+# 配合「前后端直接启动」的开发方式——server 用 mvnw、前端用 npm/pnpm dev，
+# 这套 compose 只负责把本地 MySQL / Redis 跑起来：
+#
+#   cp .env.example .env    # 填好两个密码
+#   docker compose up -d
+#
+# 后端连这套本地库（默认 dev/local 配置连的是远程服务器，启动时覆盖变量即可）：
+#   DB_URL=jdbc:mysql://127.0.0.1:3306/recordlife?...
+#   SPRING_DATASOURCE_USERNAME=root
+#   SPRING_DATASOURCE_PASSWORD=<MYSQL_ROOT_PASSWORD>
+#   SPRING_DATA_REDIS_HOST=127.0.0.1
+#   REDIS_PASSWORD=<REDIS_PASSWORD>
+#
+# Milvus（AI 知识库向量库）单独一套：apps/server/docker-compose.dev.yml
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: liferecord-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: recordlife
+      TZ: Asia/Shanghai
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      - '3306:3306'
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-uroot', '-p${MYSQL_ROOT_PASSWORD}']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: liferecord-redis
+    command: redis-server --requirepass ${REDIS_PASSWORD:?请在 .env 中设置 REDIS_PASSWORD}
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD}', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  redis-data:

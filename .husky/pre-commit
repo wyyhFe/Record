@@ -1,0 +1,2 @@
+# 提交前检查：admin 用自家 eslint（依赖未装则跳过），全仓 json/md/yml 走 prettier
+npx --no-install lint-staged

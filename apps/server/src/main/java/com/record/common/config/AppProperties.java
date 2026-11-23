@@ -1,0 +1,103 @@
+package com.record.common.config;
+
+import lombok.Data;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 应用业务配置（去微信化重构版）。
+ * 统一管理 JWT、OAuth、地图、文件上传参数；微信相关配置已随 integration/wechat 整体下线（D6）。
+ */
+@Data
+@ConfigurationProperties(prefix = "app")
+public class AppProperties {
+
+    private Security security = new Security();
+    private OAuth oauth = new OAuth();
+    private Map map = new Map();
+    private File file = new File();
+
+    @Data
+    public static class Security {
+        private Jwt jwt = new Jwt();
+
+        /**
+         * 启动时确保存在的管理员账号用户名（sys_credential credential_type=USERNAME）。
+         * 新库首个 admin 的"鸡生蛋"解法：AdminBootstrap 启动时按此配置创建/补全管理员并挂 admin 角色（幂等）。
+         */
+        private String bootstrapAdminUsername = "admin";
+
+        /** 启动引导管理员初始密码（明文仅用于首启 BCrypt 入库，请登录后立即修改）。 */
+        private String bootstrapAdminPassword = "admin123456";
+
+        @Data
+        public static class Jwt {
+            /** JWT 签发者。 */
+            private String issuer;
+
+            /** JWT 密钥。 */
+            private String secret;
+
+            /** accessToken 有效期，单位分钟。 */
+            private long accessTokenExpireMinutes;
+
+            /** refreshToken 有效期，单位天。 */
+            private long refreshTokenExpireDays;
+        }
+    }
+
+    @Data
+    public static class Map {
+        /** 地图服务提供商。 */
+        private String provider;
+
+        /** 腾讯地图 Key。 */
+        private String apiKey;
+
+        /** 逆地理编码接口地址。 */
+        private String reverseGeocodeUrl;
+    }
+
+    @Data
+    public static class File {
+        /** 文件大小上限，单位 MB。 */
+        private long maxSizeMb;
+
+        /** 允许上传的图片后缀。 */
+        private List<String> allowedImageSuffixes = new ArrayList<>();
+
+        /** 允许上传的视频后缀。 */
+        private List<String> allowedVideoSuffixes = new ArrayList<>();
+
+        /** 允许保存的对象存储路径前缀。 */
+        private List<String> allowedPathPrefixes = new ArrayList<>();
+    }
+
+    @Data
+    public static class OAuth {
+        /** 登录完成后跳回前端的地址（H5 用户端）。 */
+        private String frontendCallbackUrl = "http://localhost:5173/auth/callback";
+        /** 绑定第三方账号完成后跳回前端的地址（区别于登录回调）。 */
+        private String frontendBindResultUrl = "http://localhost:5173/account/identities";
+        /** 找回密码 OAuth 核验通过后跳回前端的地址（resetToken 通过 query 下发）。 */
+        private String frontendResetPasswordUrl = "http://localhost:5173/auth/reset-password";
+        private Github github = new Github();
+        private Google google = new Google();
+
+        @Data
+        public static class Github {
+            private String clientId;
+            private String clientSecret;
+            private String redirectUri;
+        }
+
+        @Data
+        public static class Google {
+            private String clientId;
+            private String clientSecret;
+            private String redirectUri;
+        }
+    }
+}

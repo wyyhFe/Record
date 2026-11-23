@@ -22,6 +22,9 @@ REM  lifeRecord backend Docker deploy
 REM  Flow: tar source -> scp -> remote in-container build (compose build+up)
 REM  Backend Dockerfile is multi-stage: Maven runs inside Docker on the
 REM  remote server, so no local JDK/Maven is required here.
+REM  NOTE: the remote compose file at COMPOSE_DIR must define a service named
+REM        "server" (image/container: liferecord-server). Rename it if it still
+REM        uses the old "record-backend" names.
 REM  Usage: deploy-backend-docker.bat [env]
 REM ============================================
 
@@ -30,10 +33,10 @@ set "SERVER_USER=root"
 set "SSH_KEY=D:\1\life-record\lifeRecord-deploy\record.pem"
 
 set "COMPOSE_DIR=/www/wwwroot/myproject"
-set "IMAGE_NAME=myproject-record-backend"
+set "IMAGE_NAME=liferecord-server"
 set "IMAGE_TAG=latest"
-set "CONTAINER_NAME=record-backend"
-set "COMPOSE_SERVICE=record-backend"
+set "CONTAINER_NAME=liferecord-server"
+set "COMPOSE_SERVICE=server"
 
 set "SSH_OPTS=-i "%SSH_KEY%" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
 
@@ -95,7 +98,7 @@ echo [OK] packed: %TGZ%
 echo.
 
 echo [2/6] prepare remote build dir...
-ssh %SSH_OPTS% "%SERVER_USER%@%SERVER_IP%" "mkdir -p %COMPOSE_DIR% && rm -rf %COMPOSE_DIR%/recordJar"
+ssh %SSH_OPTS% "%SERVER_USER%@%SERVER_IP%" "mkdir -p %COMPOSE_DIR% && rm -rf %COMPOSE_DIR%/recordJar && docker rm -f record-backend >/dev/null 2>&1; echo done"
 if errorlevel 1 (
     echo [FAIL] remote mkdir failed
     exit /b 1

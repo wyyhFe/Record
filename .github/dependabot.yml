@@ -1,0 +1,60 @@
+version: 2
+updates:
+  # GitHub Actions 版本升级（合并为一条 PR）
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - '*'
+
+  # 根工具链：husky / commitlint / lint-staged / prettier
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      root-npm:
+        patterns:
+          - '*'
+
+  # 各端依赖
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule:
+      interval: weekly
+    groups:
+      web-npm:
+        patterns:
+          - '*'
+
+  - package-ecosystem: npm
+    directory: /apps/desktop
+    schedule:
+      interval: weekly
+    groups:
+      desktop-npm:
+        patterns:
+          - '*'
+
+  # admin 使用 pnpm，dependabot 的 npm ecosystem 兼容 pnpm-lock.yaml
+  - package-ecosystem: npm
+    directory: /apps/admin
+    schedule:
+      interval: weekly
+    groups:
+      admin-pnpm:
+        patterns:
+          - '*'
+
+  # 后端 Maven 依赖
+  - package-ecosystem: maven
+    directory: /apps/server
+    schedule:
+      interval: weekly
+    groups:
+      maven:
+        patterns:
+          - '*'

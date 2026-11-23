@@ -1,0 +1,98 @@
+package com.record.security.config;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.record.common.exception.ErrorCode;
+import com.record.common.model.ApiResponse;
+import com.record.security.filter.JwtAuthenticationFilter;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.List;
+
+/**
+ * Spring Security 配置（账号模型 v2）。
+ *
+ * <p>放行清单与 02-认证契约.md 对齐：登录/注册/刷新/OAuth 授权与回调/找回密码全链路匿名，
+ * 其余一律 authenticated；管理端 /system/** 仍要求 admin 角色。</p>
+ */
+@Configuration
+@EnableWebSecurity
+@RequiredArgsConstructor
+public class SecurityConfig {
+
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final ObjectMapper objectMapper;
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http.csrf(csrf -> csrf.disable())
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(PERMIT_ALL).permitAll()
+                        .requestMatchers("/system/**").hasRole("admin")
+                        .anyRequest().authenticated())
+                .exceptionHandling(handler -> handler.authenticationEntryPoint((request, response, e) -> {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getOutputStream().write(
+                            objectMapper.writeValueAsBytes(ApiResponse.failure(ErrorCode.UNAUTHORIZED.getCode(), ErrorCode.UNAUTHORIZED.getMessage())));
+                }))
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+        return http.build();
+    }
+
+    /** 匿名放行清单（02-认证契约.md §3/§6）；含接口文档（Knife4j /doc.html 与 /webjars/** 静态资源）与健康检查 /actuator/health/**（部署探活用）。 */
+    private static final String[] PERMIT_ALL = {
+            "/auth/login",
+            "/auth/register",
+            "/auth/phone-login",
+            "/auth/refresh",
+            "/auth/*/authorize",
+            "/auth/*/callback",
+            "/auth/password/forgot-options",
+            "/auth/password/forgot",
+            "/auth/password/reset",
+            "/system/menu/get-async-routes",
+            "/v3/api-docs/**",
+            "/swagger-ui/**",
+            "/swagger-ui.html",
+            "/doc.html",
+            "/webjars/**",
+            "/swagger-resources/**",
+            "/error",
+            "/actuator/health/**"
+    };
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        // H5（localhost:5173）与管理后台（8848）跨域；生产由 nginx 同源反代，不再依赖 CORS
+        config.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("*"));
+        config.setExposedHeaders(List.of("Authorization", "Content-Disposition"));
+        config.setAllowCredentials(true);
+        config.setMaxAge(3600L);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
+    }
+}

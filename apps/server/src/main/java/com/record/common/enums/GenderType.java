@@ -1,0 +1,42 @@
+package com.record.common.enums;
+
+import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+/**
+ * 性别。
+ * 统一枚举标准（D17）：DB TINYINT（@EnumValue）= API JSON int（@JsonValue），全链路同一份 code。
+ */
+public enum GenderType implements CodeEnum {
+    /** 未知。 */
+    UNKNOWN(0),
+    /** 男。 */
+    MALE(1),
+    /** 女。 */
+    FEMALE(2);
+
+    @EnumValue
+    @JsonValue
+    private final int code;
+
+    GenderType(int code) {
+        this.code = code;
+    }
+
+    @Override
+    public int getCode() {
+        return code;
+    }
+
+    /** JSON 反序列化（int → enum）；查询参数绑定走 WebMvcConfig.ConverterFactory。 */
+    @JsonCreator
+    public static GenderType fromCode(int code) {
+        for (GenderType value : values()) {
+            if (value.code == code) {
+                return value;
+            }
+        }
+        throw new IllegalArgumentException("Unknown GenderType code: " + code);
+    }
+}

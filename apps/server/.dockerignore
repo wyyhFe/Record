@@ -1,0 +1,10 @@
+# 构建上下文只保留编译所需（pom.xml / .mvn / mvnw / src），其余排除
+target/
+recordJar/
+data/
+logs/
+.git/
+.idea/
+docs/
+scripts/
+*.md

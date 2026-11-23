@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration scan="true" scanPeriod="60 seconds" debug="false">
+    <!-- 引入 Spring Boot 内置默认定义：注册 %clr 彩色转换器及
+         LOG_LEVEL_PATTERN / LOG_EXCEPTION_CONVERSION_WORD 等属性（见问题记录 · 配置问题 3） -->
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <!-- 日志路径：优先读环境变量，默认 ./logs -->
+    <property name="LOG_PATH" value="${LOG_PATH:-./logs}"/>
+    <property name="APP_NAME" value="record-backend"/>
+
+    <!-- 控制台：Spring Boot 默认配色（ERROR 红 / WARN 黄 / INFO 绿 / DEBUG 蓝），保留 %X{rid} 全链路追踪 ID。
+         本地 IDEA 开发主要看这里；时间戳格式想改就调 LOG_DATEFORMAT_PATTERN -->
+    <property name="CONSOLE_PATTERN" value="%clr(%d{HH:mm:ss.SSS}){faint} %clr([%thread]){faint} %clr(${LOG_LEVEL_PATTERN:-%5p}) %clr(%logger{40}){cyan} %clr([%X{rid}]){faint} - %msg%n${LOG_EXCEPTION_CONVERSION_WORD:-%wEx}"/>
+
+    <!-- 文件：完整日期时间，不带 %clr（防止 ANSI 颜色码写进日志文件） -->
+    <property name="LOG_PATTERN" value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{40} [%X{rid}] - %msg%n"/>
+
+    <!-- ====== 控制台输出（IDEA 彩色） ====== -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <pattern>${CONSOLE_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- ====== 文件滚动日志（仅非 dev 环境启用） ====== -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/${APP_NAME}.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/${APP_NAME}-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>5GB</totalSizeCap>
+        </rollingPolicy>
+        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- ====== 错误日志单独拆分（仅非 dev 环境启用） ====== -->
+    <appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/${APP_NAME}-error.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/${APP_NAME}-error-%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>30</maxHistory>
+        </rollingPolicy>
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>ERROR</level>
+        </filter>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- ====== 级别控制（按环境拆分） ======
+         dev（本地 IDEA）：只走控制台彩色输出，不再写 ./logs 文件；
+         其他环境（prod，Dockerfile 里 SPRING_PROFILES_ACTIVE=prod）：控制台 + 文件 + 错误文件 -->
+    <springProfile name="dev">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+    </springProfile>
+    <springProfile name="!dev">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="FILE"/>
+            <appender-ref ref="ERROR_FILE"/>
+        </root>
+    </springProfile>
+
+    <!-- 框架包降级 -->
+    <logger name="org.springframework" level="WARN"/>
+    <logger name="com.mysql" level="WARN"/>
+    <logger name="io.milvus" level="INFO"/>
+    <logger name="redis.clients" level="WARN"/>
+
+    <!-- 项目本身 -->
+    <logger name="com.record" level="INFO"/>
+    <!-- SQL 拦截器日志（com.record.sql）从 SqlLogInterceptor 输出，INFO 级别 -->
+    <logger name="com.record.sql" level="INFO"/>
+</configuration>

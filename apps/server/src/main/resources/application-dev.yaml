@@ -1,0 +1,22 @@
+# 开发环境配置。
+# 本地调试时可以直接依赖默认值启动，敏感信息优先由环境变量覆盖。
+
+spring:
+  datasource:
+    # 新库名 recordlife；createDatabaseIfNotExist 首次启动自动建库（V1 头部有手工建库命令备查）
+    url: ${DB_URL:jdbc:mysql://123.207.210.150:3306/recordlife?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true}
+    username: root
+    password: wyh20040118
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  # Spring AI 会话记忆表（biz_ai_chat_memory）由 Flyway V1 统一建表，
+  # initialize-schema 保持 application.yaml 的 never，避免框架再建一份 SPRING_AI_CHAT_MEMORY。
+  # vectorstore.milvus 不在 dev 覆盖，自动用 application.yaml 默认值
+  # → host=${MILVUS_HOST:127.0.0.1} port=${MILVUS_PORT:19530}
+  # 本地起 docker-compose.dev.yml 里的 milvus-standalone 就能连
+
+logging:
+  level:
+    org.apache.ibatis: warn
+    org.mybatis: warn
+    org.mybatis.spring: warn
+    com.record.modules.tag.mapper: debug

@@ -1,0 +1,83 @@
+name: Release
+
+# 语义化自动发版（semantic-release + gitmoji）：
+#   💥 :boom: → major    ✨ :sparkles: → minor    🐛/♻️/💄/… → patch
+#   docs/chore/ci 不发版；规则见 .releaserc.json
+# 首次发版：包含 :sparkles:（feat）的提交合入 main 后，产出 v1.0.0
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: semantic-release
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # 保留凭证：semantic-release 打完 tag 需要向 origin push
+
+      # 防御历史重写：最新 v* tag 必须是当前 HEAD 的祖先，
+      # 否则 semantic-release 会因找不到上一个 release 而误发 1.0.0
+      - name: Verify highest tag reachable
+        run: |
+          latest_tag=$(git tag --list 'v*' | grep '^v[0-9.]\+$' | sort -V | tail -1 || true)
+          if [ -n "$latest_tag" ]; then
+            git merge-base --is-ancestor "$latest_tag" HEAD \
+              || { echo "::error tag $latest_tag 不在 main 分支历史上（可能发生了 history rewrite）"; exit 1; }
+            echo "上一个 tag: $latest_tag"
+          else
+            echo "尚无 v* tag，本次将是首个 release"
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+
+      - name: Install semantic-release toolchain（隔离安装，不污染仓库）
+        run: |
+          mkdir -p "$RUNNER_TEMP/sr"
+          cd "$RUNNER_TEMP/sr"
+          npm init -y >/dev/null 2>&1
+          npm install --no-fund --no-audit \
+            semantic-release@24 \
+            semantic-release-gitmoji@1 \
+            @semantic-release/changelog@6 \
+            @semantic-release/github@11
+
+      - name: Run semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HUSKY: '0'
+        run: |
+          # 必须在仓库根运行：读 .releaserc.json + 从 git origin 解析 repositoryUrl
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/sr/node_modules/.bin/semantic-release" > release-output.log 2>&1 || true
+          cat release-output.log
+          if grep -qi "the next release version is" release-output.log; then
+            version=$(grep -ioE "the next release version is v?[0-9]+\.[0-9]+\.[0-9]+" release-output.log | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | tail -1)
+            echo "VERSION=$version" >> "$GITHUB_ENV"
+          fi
+
+      # CHANGELOG 直接提交回 main（:memo: 前缀不触发发版；仅 md 不触发 CI）。
+      # 凭证来自 checkout 注入的 GITHUB_TOKEN（persist-credentials 默认保留）。
+      - name: Commit CHANGELOG back to main（如有新版本）
+        if: env.VERSION != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git commit -m ":memo: docs(changelog): v${VERSION}" --no-verify
+          git push

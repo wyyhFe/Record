@@ -1,0 +1,440 @@
+/**
+ * 业务域类型（对应 lifeRecord-server 各模块 VO）
+ *
+ * 枚举契约（D17）：后端 JSON 输出 int code（@JsonValue），
+ * 前端提交也用 int code（@JsonCreator fromCode）。取值见 src/constants/enums.ts。
+ */
+
+export type Id = string
+
+// ==================== 用户 ====================
+
+/** 当前账号完整资料（/users/profile） */
+export interface UserProfile {
+  id: Id
+  nickname: string
+  avatarPath?: string
+  /** 0=未知 1=男 2=女 */
+  gender: number
+  phone?: string
+  signature?: string
+  birthday?: string
+  diaryCount: number
+  createdAt?: string
+}
+
+/** 更新资料请求体（PUT /users/profile/update） */
+export interface UserProfileUpdatePayload {
+  nickname?: string
+  avatarPath?: string
+  gender?: number
+  birthday?: string
+  signature?: string
+}
+
+/** 他人公开主页（/users/public/{accountId}） */
+export interface PublicUserProfile {
+  id: Id
+  nickname: string
+  avatarPath?: string
+  signature?: string
+  createdAt?: string
+  publicDiaryCount: number
+}
+
+// ==================== 日记 ====================
+
+/** 日记列表/详情共用结构（DiaryVO） */
+export interface DiaryItem {
+  id: Id
+  authorId?: Id
+  authorNickname?: string
+  authorAvatar?: string
+  title: string
+  content: string
+  recordDate: string
+  weather?: string
+  mood?: string
+  /** 1=私有 2=共享 3=公开 */
+  visibility: number
+  likeCount: number
+  commentCount: number
+  viewCount?: number
+  mediaPaths: string[]
+  /** "x 天前" 类标签（那年今日场景） */
+  ageLabel?: string
+  locationName?: string
+  address?: string
+  province?: string
+  city?: string
+  district?: string
+  latitude?: number
+  longitude?: number
+  /** 1=当前定位 2=手动选择 */
+  locationSourceType?: number
+  /** 标签 ID 列表（后端 DiaryVO.tagIds） */
+  tagIds?: Id[]
+  /** 兼容字段：后端不返回，仅本地组合（见 diary/detail） */
+  tags?: Array<{ id: Id; name: string }>
+}
+
+/** 日记附件（IMAGE=1 / VIDEO=2 / AUDIO=3） */
+export interface DiaryMediaInput {
+  mediaType: number
+  filePath: string
+  sortOrder: number
+}
+
+/** 日记定位（sourceType：1=当前定位 2=手动选择） */
+export interface DiaryLocationInput {
+  locationName?: string
+  address?: string
+  province?: string
+  city?: string
+  district?: string
+  latitude?: number
+  longitude?: number
+  sourceType?: number
+}
+
+/** 新建/编辑日记请求体（CreateDiaryRequest） */
+export interface CreateDiaryPayload {
+  title: string
+  content: string
+  recordDate: string
+  weather?: string
+  mood?: string
+  visibility: number
+  location?: DiaryLocationInput
+  mediaList: DiaryMediaInput[]
+  tagIds?: Id[]
+}
+
+/** 日记评论 */
+export interface DiaryComment {
+  id: Id
+  diaryId: Id
+  accountId: Id
+  parentId?: Id
+  content: string
+  nickname?: string
+  avatarPath?: string
+  createdAt: string
+}
+
+// ==================== 记账 ====================
+
+/** 账本 */
+export interface LedgerBook {
+  id: Id
+  name: string
+  description?: string
+  /** 累计笔数（账本管理页统计） */
+  entryCount?: number
+  /** 本月支出金额（账本管理页统计） */
+  monthExpense?: number
+}
+
+/** 记账流水（type：1=收入 2=支出） */
+export interface LedgerEntry {
+  id: Id
+  bookId?: Id
+  type: number
+  amount: number
+  entryDate: string
+  remark?: string
+  categoryName?: string
+  imagePath?: string
+  tagIds?: Id[]
+  tags?: Array<{ id: Id; name: string; color?: string }>
+}
+
+/** 记账流水请求体 */
+export interface LedgerEntryPayload {
+  bookId: Id
+  type: number
+  amount: number
+  entryDate: string
+  remark?: string
+  imagePath?: string
+  tagIds?: Id[]
+}
+
+/** 区间统计（周/月/年共用） */
+export interface PeriodStatistics {
+  startDate: string
+  endDate: string
+  type: number
+  totalAmount: number
+  dailyAverage: number
+  previousTotal: number
+  balance: number
+  dailyTrend: Array<{ date: string; amount: number }>
+  categories: Array<{ tagId?: Id; tagName: string; amount: number; ratio: number }>
+}
+
+/** 年度标签统计 */
+export interface LedgerYearStatistics {
+  year: number
+  items: Array<{ tagId: Id; tagName?: string; amount: number; ratio: number }>
+}
+
+// ==================== 标签 ====================
+
+/** 用户标签（moduleType：1=日记 2=记账；ledgerType：1=支出 2=收入） */
+export interface TagItem {
+  id: Id
+  templateId?: Id
+  name: string
+  color?: string
+  icon?: string
+  moduleType: number
+  ledgerType?: number
+}
+
+// ==================== 打卡 ====================
+
+/** 打卡任务（列表态含最近一次记录摘要） */
+export interface CheckinTask {
+  id: Id
+  name: string
+  description?: string
+  startDate?: string
+  totalCount: number
+  latestCheckedAt?: string
+  remark?: string
+  mediaPaths?: string[]
+  mood?: string
+  tagNames?: string[]
+}
+
+/** 创建打卡任务请求体 */
+export interface CreateCheckinTaskPayload {
+  name: string
+  description?: string
+  startDate: string
+}
+
+/** 打卡记录附件（仅 IMAGE=1） */
+export interface CheckinMediaItem {
+  mediaType: number
+  filePath: string
+  sortOrder?: number
+}
+
+/** 完成打卡请求体 */
+export interface CheckinSubmitPayload {
+  checkinDate?: string
+  remark?: string
+  mediaList?: CheckinMediaItem[]
+  mood?: string
+  tagIds?: Id[]
+}
+
+/** 编辑打卡记录请求体 */
+export interface CheckinUpdatePayload {
+  remark?: string
+  mood?: string
+  tagIds?: number[]
+  mediaList?: CheckinMediaItem[]
+}
+
+/** 打卡标签 */
+export interface CheckinTag {
+  id: Id
+  name: string
+  icon?: string
+  isSystem: boolean
+}
+
+/** 某日打卡时间线（总次数 + 按时间排序记录） */
+export interface CheckinDayDetail {
+  date: string
+  totalCount: number
+  taskCount: number
+  records: Array<{
+    id: Id
+    taskId: number
+    taskName: string
+    taskDescription?: string
+    checkedAt: string
+    remark?: string
+    mood?: string
+    mediaPaths?: string[]
+    tagNames?: string[]
+    tagIds?: number[]
+    isMend?: boolean
+  }>
+}
+
+/** 热力图（月维度） */
+export interface HeatmapData {
+  year: number
+  month: number
+  currentStreak: number
+  bestStreak: number
+  monthCheckinDays: number
+  monthTotalDays: number
+  days: Array<{ date: string; totalTasks: number; completedTasks: number }>
+}
+
+/** 勋章 */
+export interface Medal {
+  id: Id
+  code: string
+  name: string
+  description: string
+  icon: string
+  /** STREAK/TOTAL/TIME/SPECIAL */
+  category: string
+  difficulty: number
+  unlocked: boolean
+  unlockedAt?: string
+}
+
+// ==================== 纪念日 ====================
+
+export interface MemorialDay {
+  id: Id
+  title: string
+  type: string
+  memorialDate: string
+  annualRepeat: boolean
+  remark?: string
+  remindAt?: string
+}
+
+export interface MemorialDayPayload {
+  title: string
+  type: string
+  memorialDate: string
+  annualRepeat?: boolean
+  remark?: string
+  remindAt?: string
+}
+
+// ==================== 日历 / 那年今日 ====================
+
+/** 月历某天摘要 */
+export interface DaySummary {
+  date: string
+  hasDiary: boolean
+  diaryCount: number
+  hasCheckin: boolean
+  checkinCount: number
+  memorialCount: number
+}
+
+/** 近 N 天摘要（首页时间轴） */
+export interface CalendarSummaryResult {
+  year: number
+  month: number
+  days: DaySummary[]
+}
+
+/** 某天聚合详情（日记 + 打卡 + 纪念日） */
+export interface CalendarDayDetail {
+  date: string
+  diaries: DiaryItem[]
+  checkins: CheckinTask[]
+  memorialDays: MemorialDay[]
+}
+
+// ==================== 回收站 ====================
+
+export interface RecycleBinItem {
+  id: Id
+  /** 1=日记 2=记账流水 */
+  resourceType: number
+  resourceId: Id
+  deletedAt: string
+  expireAt: string
+  title?: string
+  subtitle?: string
+}
+
+// ==================== 提醒 ====================
+
+/** 提醒设置（四开关，v2） */
+export interface ReminderSetting {
+  diaryReminderEnabled: boolean
+  ledgerDailyReminderEnabled: boolean
+  ledgerMonthlyReminderEnabled: boolean
+  memorialReminderEnabled: boolean
+}
+
+// ==================== 内容安全 ====================
+
+export interface ContentCheckResult {
+  safe: boolean
+  message?: string
+}
+
+// ==================== AI ====================
+
+export interface AiConversationSummary {
+  id: Id
+  title?: string
+  updatedAt?: string
+}
+
+export interface AiConversationMessage {
+  id: Id
+  conversationId: Id
+  role: string
+  content: string
+  createdAt?: string
+}
+
+/** 流式控制器（SSE 手动中断） */
+export interface StreamController {
+  close: () => void
+}
+
+export interface StreamAiChatOptions {
+  conversationId?: string
+  message: string
+  onMessage: (text: string) => void
+  onDone?: () => void
+  onError?: (message: string) => void
+}
+
+/** 账单分析 */
+export interface BillAnalysisPayload {
+  year?: number
+  month?: number
+  bookId?: Id
+}
+
+export interface BillAnalysisCategory {
+  name: string
+  amount: number
+  ratio?: number
+}
+
+export interface BillAnalysisResult {
+  id?: Id
+  startDate?: string
+  endDate?: string
+  bookId?: Id
+  bookName?: string
+  entryCount?: number
+  totalIncome?: number
+  totalExpense?: number
+  balance?: number
+  expenseCategories?: BillAnalysisCategory[]
+  incomeCategories?: BillAnalysisCategory[]
+  summary: string
+  observations?: string[]
+  risks?: string[]
+  suggestions?: string[]
+  createdAt?: string
+}
+
+export interface BillAnalysisHistoryItem {
+  id: Id
+  summary: string
+  /** 补充问题（后端 BillAnalysisHistoryVO.question） */
+  question?: string
+  createdAt: string
+}

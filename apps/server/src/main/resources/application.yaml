@@ -1,0 +1,175 @@
+# 项目公共配置。
+#  双仓库初始化
+# 这里存放所有环境共用的默认值，生产环境优先通过环境变量覆盖。
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+# Actuator 健康检查：完整 URL = http://host:8080/api/actuator/health（context-path=/api）
+# 仅暴露 health/info；show-details=never 不外泄组件明细；probes 开启 liveness/readiness 容器探针端点
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+  probes:
+    enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui
+    # 注意：不要手工配置 urls 指定 /api/v3/api-docs——springdoc 会在此基础上再拼一次
+    # context-path，变成 /api/api/v3/api-docs，UI 拉不到文档（见问题记录 · 配置问题 2）。
+
+logging:
+  charset:
+    console: UTF-8
+    file: UTF-8
+
+spring:
+  application:
+    name: server
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  # IDEA 本地控制台强制彩色日志（logback %clr 依赖 ANSI；默认 detect 在部分终端检测不出，见问题记录 · 配置问题 3）
+  output:
+    ansi:
+      enabled: always
+  config:
+    import: optional:classpath:application-local.yaml
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    encoding: UTF-8
+    baseline-on-migrate: false
+    # 基线脚本 V1 曾做过内容清理（删 biz_ai_chat_memory / biz_user_follow 建表段），
+    # 老库 flyway_schema_history 里记录的是旧校验和，validate 会挡启动；
+    # 开发阶段先关校验（V3 等新脚本照常执行）。需要恢复严格校验时先对库做 repair 或重放基线。
+    validate-on-migrate: false
+    clean-disabled: true
+  jackson:
+    default-property-inclusion: non_null
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    db-config:
+      id-type: assign_id
+
+app:
+  security:
+    jwt:
+      issuer: life-record
+      secret: ${APP_JWT_SECRET:change-me-change-me-change-me-change-me}
+      access-token-expire-minutes: 240
+      refresh-token-expire-days: 30
+    # 新库首个管理员：AdminBootstrap 启动时按此账号创建/补全（幂等），首登后请立即改密码
+    bootstrap-admin-username: ${BOOTSTRAP_ADMIN_USERNAME:admin}
+    bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:admin123456}
+  oauth:
+    frontend-callback-url: ${OAUTH_FRONTEND_CALLBACK_URL:http://localhost:5173/auth/callback}
+    frontend-bind-result-url: ${OAUTH_FRONTEND_BIND_RESULT_URL:http://localhost:5173/account/identities}
+    frontend-reset-password-url: ${OAUTH_FRONTEND_RESET_PASSWORD_URL:http://localhost:5173/auth/reset-password}
+    github:
+      client-id: ${GITHUB_CLIENT_ID}
+      client-secret: ${GITHUB_CLIENT_SECRET}
+      redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:8080/auth/github/callback}
+    google:
+      client-id: ${GOOGLE_CLIENT_ID}
+      client-secret: ${GOOGLE_CLIENT_SECRET}
+      redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:8080/auth/google/callback}
+  map:
+    provider: tencent
+    api-key: ${TENCENT_MAP_API_KEY}
+    reverse-geocode-url: https://apis.map.qq.com/ws/geocoder/v1/
+  file:
+    max-size-mb: 50
+    allowed-image-suffixes:
+      - jpg
+      - jpeg
+      - png
+      - webp
+    allowed-video-suffixes:
+      - mp4
+      - mov
+      - m4v
+    allowed-path-prefixes:
+      - diary/
+      - ledger/
+      - avatar/
+  # 账单邮箱：IMAP 监听 QQ 邮箱里小米钱包发来的账单邮件（zip 附件），前端填解压码后导入账本
+  bill-mail:
+    enabled: ${APP_BILL_MAIL_ENABLED:true} # 关闭后不启动定时轮询（/bill-mail 接口仍可用）
+    poll-interval-ms: 300000 # 轮询间隔 5 分钟
+    initial-delay-ms: 30000 # 启动后 30 秒做首次轮询
+    storage-dir: ./data/bill-mail # zip 附件落盘目录（导入成功/忽略后按保留期清理）
+    max-zip-mb: 50
+    from-filter: robot@xiaomi.com # 只处理该发件人的未读邮件
+    imap-host: imap.qq.com
+    imap-port: 993
+    fetch-limit: 10 # 单次轮询每邮箱最多处理邮件数
+    retention-days: 30 # 已导入/已忽略邮件的 zip 保留天数
+  ai:
+    system-prompt: prompts/ai/system.md
+    chat:
+      memory-enabled: true
+      max-messages: 20
+      temperature: 0.2
+      max-tokens: 1200
+      timeout-ms: 60000
+    bill-analysis:
+      max-entries: 200
+      default-days: 30
+      system-prompt:
+    rag:
+      enabled: true
+      top-k: 5
+      similarity-threshold: 0.65
+      chunk-size: 600
+      chunk-overlap: 100
+      embedding-dimension: 1536
+    # LangChain4j Milvus 向量库连接（原 spring.ai.vectorstore.milvus 迁移至此）
+    # enabled=false：整个向量库不装配，启动不连 Milvus（本地没起 Milvus 也不影响应用启动），
+    # 此时知识库的文档上传/向量检索会报「向量库未启用」。
+    # 本地起了 Milvus 后改 true，或设环境变量 APP_AI_VECTOR_ENABLED=true
+    vector:
+      enabled: ${APP_AI_VECTOR_ENABLED:false}
+      milvus:
+        host: ${MILVUS_HOST:127.0.0.1}
+        port: 19530
+        username: root
+        password: milvus
+        database: default
+        collection: knowledge_chunk_vector
+        dimension: 1536
+        index-type: IVF_FLAT
+        metric-type: COSINE
+        retrieve-embeddings-on-search: false
+    # 首次启动引导：为管理员账号插入 DeepSeek 用户级供应商（key 加密入库，幂等）
+    bootstrap:
+      enabled: true
+      deepseek:
+        api-key: ${DEEPSEEK_API_KEY:}
+        base-url: https://api.deepseek.com/v1
+        chat-model: deepseek-chat
+
+alioss:
+  endpoint: ${ALIOSS_ENDPOINT:oss-cn-hangzhou.aliyuncs.com}
+  bucket-name: ${ALIOSS_BUCKET:wyhosskey}
+  access-key-id: ${ALIOSS_ACCESS_KEY_ID}
+  access-key-secret: ${ALIOSS_ACCESS_KEY_SECRET}

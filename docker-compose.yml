@@ -1,0 +1,147 @@
+# lifeRecord 全栈一键启动：docker compose up -d --build
+# 起来的是 MySQL + Redis + 后端 server + H5(web) + 管理后台(admin)，
+# 前端镜像直接由各端 Dockerfile 构建，后端为多阶段构建（容器内 Maven 编译）。
+#
+#   cp .env.example .env    # 填好必填项，第三方密钥按需补
+#   docker compose up -d --build
+#
+# 访问入口（端口只监听 127.0.0.1，不对局域网暴露）：
+#   H5          http://localhost:13000
+#   管理后台    http://localhost:18848/admin/
+#   后端健康    http://localhost:18080/api/actuator/health
+#
+# 只起基础设施（前后端本地 dev 直启时用）：
+#   docker compose up -d mysql redis
+#
+# 桌面端是 Electron 应用，不进容器：apps/desktop 里 npm run dev / npm run dist:win。
+# Milvus（AI 知识库向量库，可选）单独一套：apps/server/docker-compose.dev.yml，
+# 起来后在 .env 设 APP_AI_VECTOR_ENABLED=true。
+services:
+  server:
+    build:
+      context: ./apps/server
+    container_name: liferecord-server
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/recordlife?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?请在 .env 中设置 REDIS_PASSWORD}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?请在 .env 中设置 APP_JWT_SECRET}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-admin123456}
+      # 以下第三方能力为空时对应功能不可用，但不影响启动
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      ALIOSS_ENDPOINT: ${ALIOSS_ENDPOINT:-oss-cn-hangzhou.aliyuncs.com}
+      ALIOSS_BUCKET: ${ALIOSS_BUCKET:-wyhosskey}
+      ALIOSS_ACCESS_KEY_ID: ${ALIOSS_ACCESS_KEY_ID:-}
+      ALIOSS_ACCESS_KEY_SECRET: ${ALIOSS_ACCESS_KEY_SECRET:-}
+      TENCENT_MAP_API_KEY: ${TENCENT_MAP_API_KEY:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # OAuth 回调指向 compose 里的 H5（默认 3000）
+      OAUTH_FRONTEND_CALLBACK_URL: ${OAUTH_FRONTEND_CALLBACK_URL:-http://localhost:13000/auth/callback}
+      OAUTH_FRONTEND_BIND_RESULT_URL: ${OAUTH_FRONTEND_BIND_RESULT_URL:-http://localhost:13000/account/identities}
+      OAUTH_FRONTEND_RESET_PASSWORD_URL: ${OAUTH_FRONTEND_RESET_PASSWORD_URL:-http://localhost:13000/auth/reset-password}
+      # AI 知识库向量库（可选，默认关；Milvus 另起 apps/server/docker-compose.dev.yml）
+      APP_AI_VECTOR_ENABLED: ${APP_AI_VECTOR_ENABLED:-false}
+      MILVUS_HOST: ${MILVUS_HOST:-milvus}
+      # 账单邮箱 IMAP 轮询（容器内默认关；开启需自备 QQ 邮箱授权码等配置）
+      APP_BILL_MAIL_ENABLED: ${APP_BILL_MAIL_ENABLED:-false}
+    ports:
+      - '127.0.0.1:18080:8080'
+    volumes:
+      - server-logs:/app/logs
+      - server-data:/app/data
+    healthcheck:
+      # 运行镜像基于 eclipse-temurin，Dockerfile 已装 curl
+      test: ['CMD-SHELL', 'curl -sf http://127.0.0.1:8080/api/actuator/health | grep -q UP']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./apps/web
+    container_name: liferecord-web
+    ports:
+      - '127.0.0.1:13000:80'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO /dev/null http://127.0.0.1/ || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  admin:
+    build:
+      context: ./apps/admin
+    container_name: liferecord-admin
+    ports:
+      - '127.0.0.1:18848:80'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO /dev/null http://127.0.0.1/admin/ || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.0
+    container_name: liferecord-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: recordlife
+      TZ: Asia/Shanghai
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      - '127.0.0.1:3306:3306'
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-uroot', '-p${MYSQL_ROOT_PASSWORD}']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: liferecord-redis
+    command: redis-server --requirepass ${REDIS_PASSWORD:?请在 .env 中设置 REDIS_PASSWORD}
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD}', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  redis-data:
+  server-logs:
+  server-data:

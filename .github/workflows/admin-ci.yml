@@ -1,0 +1,59 @@
+name: Admin CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/admin/**'
+      - '.github/workflows/admin-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/admin/**'
+      - '.github/workflows/admin-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: admin-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Type-check & build (pnpm / Node 22)
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+          cache: pnpm
+          cache-dependency-path: apps/admin/pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: apps/admin
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        working-directory: apps/admin
+        run: pnpm typecheck
+
+      - name: Build
+        working-directory: apps/admin
+        run: pnpm build
+
+      - name: Upload dist artifact
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-dist
+          path: apps/admin/dist
+          retention-days: 7

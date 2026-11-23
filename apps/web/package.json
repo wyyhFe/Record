@@ -1,0 +1,35 @@
+{
+  "name": "life-record-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "lifeRecord H5 用户端：Vue 3 + Vite + Vant 4",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run type-check && vite build",
+    "type-check": "vue-tsc --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "axios": "^1.7.9",
+    "pinia": "^3.0.2",
+    "vant": "^4.9.16",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.15.3",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "postcss": "^8.5.32",
+    "postcss-mobile-forever": "^5.0.0",
+    "sass": "^1.86.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.8.3",
+    "vite": "^7.0.4",
+    "vue-tsc": "^3.0.1"
+  }
+}

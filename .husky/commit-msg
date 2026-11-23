@@ -1,0 +1,2 @@
+# 提交信息校验：gitmoji + Conventional Commits（规则见 commitlint.config.mjs）
+npx --no-install commitlint --edit "$1"

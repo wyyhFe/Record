@@ -37,3 +37,6 @@ deploy/edge-nginx/certs/
 # ===== 操作系统 =====
 Thumbs.db
 .DS_Store
+
+# ===== IDEA 构建产物（out/production|classes，编译输出不入库） =====
+out/

@@ -2,6 +2,11 @@
 
 All notable changes to lifeRecord are documented in this file.
 
+# [v1.0.1](https://github.com/wyyhFe/Record/compare/v1.0.0...v1.0.1) (2026-11-24)
+
+## 🐛 Bug Fixes
+- [`65f75c1`](https://github.com/wyyhFe/Record/commit/65f75c1)  fix(ci): server aop 显式版本对齐父 POM + CI 模型诊断 + Dependabot 固定升级窗口
+
 # v1.0.0 (2026-11-23)
 
 ## ✨ New Features

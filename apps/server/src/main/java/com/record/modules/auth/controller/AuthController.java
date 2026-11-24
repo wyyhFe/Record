@@ -46,7 +46,7 @@ import java.util.List;
  * 认证接口（唯一契约源：docs/h5-refactor/02-认证契约.md）。
  *
  * <p>端×入口：web = 手机号+密码（主）+ OAuth（GitHub/Google）+ 找回密码；
- * admin = 用户名+密码；android / desktop 复用 phone-login。</p>
+ * admin = 用户名+密码；android 复用 phone-login。</p>
  *
  * <p>多端会话：登录/注册/刷新走 X-Client-Device 维度；refresh/logout 必带设备头。</p>
  */

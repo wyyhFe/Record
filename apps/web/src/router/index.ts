@@ -129,20 +129,6 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/ledger/monthly/index.vue'),
     meta: { title: '月度账单' }
   },
-  {
-    // 小米钱包账单邮件：QQ 邮箱监听 → 填解压码导入账本
-    path: '/bill-mail',
-    name: 'bill-mail',
-    component: () => import('@/views/bill-mail/index.vue'),
-    meta: { title: '账单邮箱' }
-  },
-  {
-    // 小米钱包账单邮件：QQ 邮箱监听 → 填解压码导入账本
-    path: '/bill-mail',
-    name: 'bill-mail',
-    component: () => import('@/views/bill-mail/index.vue'),
-    meta: { title: '账单邮箱' }
-  },
 
   // ==================== 打卡 ====================
   {

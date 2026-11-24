@@ -16,9 +16,7 @@ public enum ReminderBusinessType implements CodeEnum {
     /** 每月账单报告。 */
     LEDGER_MONTHLY(3),
     /** 纪念日提醒。 */
-    MEMORIAL_DAY(4),
-    /** 小米账单邮件导入（bill-mail 监听通知）。 */
-    BILL_MAIL(5);
+    MEMORIAL_DAY(4);
 
     @EnumValue
     @JsonValue

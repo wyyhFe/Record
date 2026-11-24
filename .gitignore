@@ -1,4 +1,4 @@
-# ===== å‰ç«¯ï¼ˆweb / admin / desktop å…±ç”¨ï¼‰ =====
+# ===== å‰ç«¯ï¼ˆweb / admin å…±ç”¨ï¼‰ =====
 node_modules/
 dist/
 *.local
@@ -38,5 +38,5 @@ apps/server/src/main/resources/application-local.yaml
 Thumbs.db
 .DS_Store
 
-# ±¾µØ CI ¸´ÏÖÊµÑéµÄÁÙÊ± Maven ²Ö¿â
+# ï¿½ï¿½ï¿½ï¿½ CI ï¿½ï¿½ï¿½ï¿½Êµï¿½ï¿½ï¿½ï¿½ï¿½Ê± Maven ï¿½Ö¿ï¿½
 .m2repo-ci-test/

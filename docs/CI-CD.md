@@ -1,7 +1,7 @@
 # CI/CD 与自动化全景
 
 > 本文是 lifeRecord monorepo 自动化体系的完整说明，写给未来的自己（和任何接手的人）。
-> 结构约定：四端 `apps/{server,web,admin,desktop}`，单主干 `main`，所有自动化按目录过滤。
+> 结构约定：三端 `apps/{server,web,admin}`，单主干 `main`，所有自动化按目录过滤。
 
 ## 总览
 
@@ -16,14 +16,13 @@ git push ────► GitHub Actions（远端）
 每周 ────────► Dependabot：6 个目录的依赖升级 PR（周一 北京 09:00）
 ```
 
-## 1. 六条流水线（.github/workflows/）
+## 1. 五条流水线（.github/workflows/）
 
 | Workflow           | 触发             | paths 过滤          | 做什么                                 | 产物                                     |
 | ------------------ | ---------------- | ------------------- | -------------------------------------- | ---------------------------------------- |
 | `server-ci.yml`    | PR / push / 手动 | `apps/server/**`    | JDK21 + `./mvnw verify`（编译+单测）   | jar（仅 push 事件，保留 7 天）           |
 | `web-ci.yml`       | PR / push / 手动 | `apps/web/**`       | npm ci + `npm run build`（含 vue-tsc） | dist                                     |
 | `admin-ci.yml`     | PR / push / 手动 | `apps/admin/**`     | pnpm install + typecheck + build       | dist                                     |
-| `desktop-ci.yml`   | PR / push / 手动 | `apps/desktop/**`   | npm ci + electron-vite build           | out/                                     |
 | `docker-image.yml` | push main / 手动 | 非 docs/** 与 **.md | server 多阶段容器内编译 → 推 GHCR      | `ghcr.io/wyyhFe/record:latest` + `sha-*` |
 | `release.yml`      | push main / 手动 | 非 docs/** 与 **.md | semantic-release 自动发版              | tag v*、GitHub Release、CHANGELOG        |
 
@@ -73,7 +72,7 @@ push main 时：
 
 ## 4. Dependabot（依赖升级）
 
-- 范围 6 处：根 npm / apps/web / apps/desktop / apps/admin(pnpm 兼容) / apps/server(maven) / github-actions。
+- 范围 5 处：根 npm / apps/web / apps/admin(pnpm 兼容) / apps/server(maven) / github-actions。
 - 频率：每周一次，**固定 `time: '01:00'` UTC = 北京时间周一上午 09:00**（不填 time 时 GitHub 自选时间，曾落在凌晨 2-3 点）。
 - 同目录升级合并为一条 PR（groups），减少噪音。
 
@@ -90,7 +89,6 @@ Dependabot 开的每条 PR 会触发对应端的 CI —— **红叉 = "这个升
 | 本地全栈  | 根目录 `docker compose up --build`（web :13000 / admin :18848/admin/ / server :18080）                | 本机开发验证              |
 
 数据库/Redis 本地起法：`docker compose up -d mysql redis`（其余服务不进容器）。
-桌面端（Electron）不进容器，按端本地 `npm run dist:win` 打包。
 
 ## 6. 常用命令速查
 
@@ -99,7 +97,7 @@ Dependabot 开的每条 PR 会触发对应端的 CI —— **红叉 = "这个升
 cd apps/server && ./mvnw verify            # 编译+单测（无需数据库）
 cd apps/server && ./mvnw spring-boot:run   # 本地跑（默认 dev profile）
 
-# web / desktop（npm）
+# web（npm）
 cd apps/web && npm run dev | build
 
 # admin（pnpm）

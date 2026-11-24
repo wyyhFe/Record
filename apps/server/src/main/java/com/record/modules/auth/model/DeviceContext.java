@@ -9,7 +9,7 @@ import lombok.Data;
  * 登录设备上下文（Controller 从请求头组装）。
  * 头约定（02-认证契约 §2）：
  * X-Client-Device = 设备 UUID（登录可不带，服务端生成；refresh/logout 必带）
- * X-Client-Platform = WEB / ADMIN / ANDROID / DESKTOP（默认 WEB）
+ * X-Client-Platform = WEB / ADMIN / ANDROID（默认 WEB）
  * X-Client-Device-Name = 设备名（可选，如 iPhone Chrome）
  */
 @Data

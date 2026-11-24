@@ -112,18 +112,6 @@ app:
       - diary/
       - ledger/
       - avatar/
-  # 账单邮箱：IMAP 监听 QQ 邮箱里小米钱包发来的账单邮件（zip 附件），前端填解压码后导入账本
-  bill-mail:
-    enabled: ${APP_BILL_MAIL_ENABLED:true} # 关闭后不启动定时轮询（/bill-mail 接口仍可用）
-    poll-interval-ms: 300000 # 轮询间隔 5 分钟
-    initial-delay-ms: 30000 # 启动后 30 秒做首次轮询
-    storage-dir: ./data/bill-mail # zip 附件落盘目录（导入成功/忽略后按保留期清理）
-    max-zip-mb: 50
-    from-filter: robot@xiaomi.com # 只处理该发件人的未读邮件
-    imap-host: imap.qq.com
-    imap-port: 993
-    fetch-limit: 10 # 单次轮询每邮箱最多处理邮件数
-    retention-days: 30 # 已导入/已忽略邮件的 zip 保留天数
   ai:
     system-prompt: prompts/ai/system.md
     chat:

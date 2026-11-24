@@ -1,6 +1,5 @@
 package com.record.common.config;
 
-import com.record.modules.billmail.config.BillMailProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,7 +10,7 @@ import org.springframework.web.client.RestTemplate;
 import java.io.IOException;
 
 @Configuration
-@EnableConfigurationProperties({AppProperties.class, AliOssProperties.class, AiProperties.class, BillMailProperties.class})
+@EnableConfigurationProperties({AppProperties.class, AliOssProperties.class, AiProperties.class})
 public class AppConfig {
 
     @Bean

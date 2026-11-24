@@ -2,7 +2,7 @@
   "name": "life-record-monorepo",
   "version": "0.1.0",
   "private": true,
-  "description": "lifeRecord 单仓四端：server(Spring Boot 3.5) / web(Vue3 H5) / admin(管理后台) / desktop(Electron)",
+  "description": "lifeRecord 单仓三端：server(Spring Boot 3.5) / web(Vue3 H5) / admin(管理后台)",
   "engines": {
     "node": ">=22.22.1"
   },

@@ -69,8 +69,7 @@ export const ResourceType = {
 export const DevicePlatform = {
   WEB: 1,
   ADMIN: 2,
-  ANDROID: 3,
-  DESKTOP: 4
+  ANDROID: 3
 } as const
 
 /** 通知业务类型（ReminderBusinessType） */

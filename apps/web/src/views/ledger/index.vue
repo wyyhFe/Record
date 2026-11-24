@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -70,12 +70,6 @@ onMounted(load)
         <p class="mt-0.5 text-caption text-ink-3">{{ monthLabel }}</p>
       </div>
       <div class="flex shrink-0 items-center gap-2">
-        <button type="button" class="topbtn" aria-label="账单邮箱" @click="router.push('/bill-mail')">
-          <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="5" width="18" height="14" rx="2" />
-            <path d="M3 7l9 6 9-6" />
-          </svg>
-        </button>
         <button type="button" class="topbtn" @click="router.push('/ledger/books')">
           <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="6" width="18" height="14" rx="2" />

@@ -42,9 +42,9 @@ LifeRecord is a personal life-recording system organized as a **single monorepo*
 | End     | Directory      | Requirements        | Command                                                      |
 | ------- | -------------- | ------------------- | ------------------------------------------------------------ |
 | Backend | `apps/server`  | JDK 21, MySQL/Redis | `./mvnw spring-boot:run`                                     |
-| H5      | `apps/web`     | Node ≥ 22.12        | `npm ci && npm run dev` (`/api` proxied to `127.0.0.1:8080`) |
-| Admin   | `apps/admin`   | Node ≥ 22.12 · pnpm | `pnpm install && pnpm dev`                                   |
-| Desktop | `apps/desktop` | Node ≥ 22.12        | `npm ci && npm run dev` (Electron)                           |
+| H5      | `apps/web`     | Node ≥ 22.22        | `npm ci && npm run dev` (`/api` proxied to `127.0.0.1:8080`) |
+| Admin   | `apps/admin`   | Node ≥ 22.22 · pnpm | `pnpm install && pnpm dev`                                   |
+| Desktop | `apps/desktop` | Node ≥ 22.22        | `npm ci && npm run dev` (Electron)                           |
 
 ### Full Stack with Docker Compose (Recommended)
 

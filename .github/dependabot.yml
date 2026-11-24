@@ -32,6 +32,11 @@ updates:
       web-npm:
         patterns:
           - '*'
+    ignore:
+      # TypeScript 6 与 vue-tsc 3.x 不兼容（vue-tsc 报 ERR_PACKAGE_PATH_NOT_EXPORTED: './lib/tsc'），
+      # 升级需等 vue-tsc 适配后再人工进行
+      - dependency-name: 'typescript'
+        versions: ['>=6.0.0']
 
   - package-ecosystem: npm
     directory: /apps/desktop
@@ -64,3 +69,12 @@ updates:
       maven:
         patterns:
           - '*'
+    ignore:
+      # Spring Boot 4.x 是大版本迁移（starter 重组、spring-boot-starter-aop 等构件已移除），
+      # 必须人工迁移，禁止 Dependabot 自动开 PR（否则每周都会开出一条注定失败的升级）
+      - dependency-name: 'org.springframework.boot:*'
+        versions: ['>=4.0.0']
+      # MyBatis-Plus 3.5.9 起分页拦截器拆分到独立的 mybatis-plus-jsqlparser 包，
+      # 直接升级会编译失败（PaginationInnerInterceptor import 不存在），需人工迁移
+      - dependency-name: 'com.baomidou:*'
+        versions: ['>=3.5.9']

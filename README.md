@@ -44,9 +44,9 @@ lifeRecord 是一套围绕「记录生活」的个人系统，采用 **单一 mo
 | 端       | 目录           | 环境                     | 命令                                                      |
 | -------- | -------------- | ------------------------ | --------------------------------------------------------- |
 | 后端     | `apps/server`  | JDK 21，MySQL/Redis 就绪 | `./mvnw spring-boot:run`（Windows `mvnw.cmd`）            |
-| H5       | `apps/web`     | Node ≥ 22.12             | `npm ci && npm run dev`（`/api` 代理到 `127.0.0.1:8080`） |
-| 管理后台 | `apps/admin`   | Node ≥ 22.12 · pnpm      | `pnpm install && pnpm dev`                                |
-| 桌面端   | `apps/desktop` | Node ≥ 22.12             | `npm ci && npm run dev`（Electron）                       |
+| H5       | `apps/web`     | Node ≥ 22.22             | `npm ci && npm run dev`（`/api` 代理到 `127.0.0.1:8080`） |
+| 管理后台 | `apps/admin`   | Node ≥ 22.22 · pnpm      | `pnpm install && pnpm dev`                                |
+| 桌面端   | `apps/desktop` | Node ≥ 22.22             | `npm ci && npm run dev`（Electron）                       |
 
 ### Docker Compose 一键全栈（推荐）
 

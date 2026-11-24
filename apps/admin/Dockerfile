@@ -3,12 +3,13 @@
 # nginx 按 /admin/ 子路径服务；/api 同源反代到 compose 网络里的 server
 
 # ---------- 构建阶段 ----------
-FROM node:22-alpine AS build
+FROM node:22.22.1-alpine AS build
 
 WORKDIR /build
 
 # admin 是 pnpm 项目（preinstall 强制 only-allow pnpm）
-RUN npm install -g pnpm@10
+# pnpm 11 对齐 package.json 的 engines.pnpm >=11（pnpm 10 会触发 ERR_PNPM_UNSUPPORTED_ENGINE）
+RUN npm install -g pnpm@11
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile

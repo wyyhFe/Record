@@ -4,7 +4,7 @@
   "private": true,
   "description": "lifeRecord 单仓四端：server(Spring Boot 3.5) / web(Vue3 H5) / admin(管理后台) / desktop(Electron)",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.22.1"
   },
   "scripts": {
     "prepare": "husky",

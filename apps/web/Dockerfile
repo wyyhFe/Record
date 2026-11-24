@@ -2,7 +2,7 @@
 # nginx.conf 会把 /api 同源反代到 compose 网络里的 server 服务
 
 # ---------- 构建阶段 ----------
-FROM node:22-alpine AS build
+FROM node:22.22.1-alpine AS build
 
 WORKDIR /build
 

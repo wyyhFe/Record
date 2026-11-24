@@ -38,9 +38,7 @@ public enum ErrorCode {
     FILE_ERROR(48010, "文件业务异常"),
     KNOWLEDGE_ERROR(49010, "知识库业务异常"),
     AI_ERROR(50010, "AI 业务异常"),
-    AI_PROVIDER_NOT_BOUND(50011, "未绑定模型供应商"),
-    BILL_MAIL_ERROR(51010, "账单邮件业务异常"),
-    BILL_MAIL_PASSWORD_WRONG(51011, "解压码错误或 zip 文件损坏");
+    AI_PROVIDER_NOT_BOUND(50011, "未绑定模型供应商");
 
     private final int code;
     private final String message;

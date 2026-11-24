@@ -1,0 +1,110 @@
+# 服务器专用编排：复用机器上已有的 MySQL(3306) / Redis(6379) / Milvus(19530)，
+# 只构建并运行 server + web + admin 三个应用容器，并接入现有 docker 网络。
+# 不新建 MySQL/Redis——与仓库根 docker-compose.yml（全新机器一键全栈）区分开。
+#
+# 使用步骤见 README「部署（生产）」或：
+#   1) 确认现有网络名：docker inspect record-backend --format '{{json .NetworkSettings.Networks}}'
+#      （旧 record-backend / mysql / redis / nginx 所在的那张网络，通常形如 myproject_default）
+#   2) cp .env.example .env 并补两行：
+#        LIFERECORD_NETWORK=<上面查到的网络名>
+#        MILVUS_HOST=milvus-standalone          # 已有 milvus 容器名（默认即此）
+#      必填 MYSQL_ROOT_PASSWORD（=现库 root 密码）/ REDIS_PASSWORD（=现 redis 密码）/ APP_JWT_SECRET
+#   3) docker compose -f docker-compose.server.yml build     # 先构建，不影响运行中的旧后端
+#   4) docker stop record-backend && docker rm record-backend # 释放 8080，替换旧后端
+#   5) docker compose -f docker-compose.server.yml up -d
+#   6) 验证：docker compose -f docker-compose.server.yml ps
+#           curl http://127.0.0.1:18080/api/actuator/health
+services:
+  server:
+    build:
+      context: ./apps/server
+    container_name: liferecord-server
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: prod
+      # 现有 mysql 容器在同网络上，直接用服务名/容器名访问
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/recordlife?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?请在 .env 中设置 REDIS_PASSWORD}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?请在 .env 中设置 APP_JWT_SECRET}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-admin123456}
+      # 以下第三方能力为空时对应功能不可用，但不影响启动；
+      # application-prod.yaml 里已写死的配置照旧生效，env 只做覆盖
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      ALIOSS_ENDPOINT: ${ALIOSS_ENDPOINT:-oss-cn-hangzhou.aliyuncs.com}
+      ALIOSS_BUCKET: ${ALIOSS_BUCKET:-wyhosskey}
+      ALIOSS_ACCESS_KEY_ID: ${ALIOSS_ACCESS_KEY_ID:-}
+      ALIOSS_ACCESS_KEY_SECRET: ${ALIOSS_ACCESS_KEY_SECRET:-}
+      TENCENT_MAP_API_KEY: ${TENCENT_MAP_API_KEY:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # OAuth 回调默认指向生产域名，按实际域名在 .env 覆盖
+      OAUTH_FRONTEND_CALLBACK_URL: ${OAUTH_FRONTEND_CALLBACK_URL:-https://recordlife.top/auth/callback}
+      OAUTH_FRONTEND_BIND_RESULT_URL: ${OAUTH_FRONTEND_BIND_RESULT_URL:-https://recordlife.top/account/identities}
+      OAUTH_FRONTEND_RESET_PASSWORD_URL: ${OAUTH_FRONTEND_RESET_PASSWORD_URL:-https://recordlife.top/auth/reset-password}
+      # 服务器上已有 Milvus 栈：默认开启 AI 向量库并直连现有容器
+      APP_AI_VECTOR_ENABLED: ${APP_AI_VECTOR_ENABLED:-true}
+      MILVUS_HOST: ${MILVUS_HOST:-milvus-standalone}
+    ports:
+      # 宿主机调试用；nginx 反代走容器网络（liferecord-server:8080）
+      - '127.0.0.1:18080:8080'
+    volumes:
+      - server-logs:/app/logs
+      - server-data:/app/data
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -sf http://127.0.0.1:8080/api/actuator/health | grep -q UP']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./apps/web
+    container_name: liferecord-web
+    ports:
+      - '127.0.0.1:13000:80'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO /dev/null http://127.0.0.1/ || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  admin:
+    build:
+      context: ./apps/admin
+    container_name: liferecord-admin
+    ports:
+      - '127.0.0.1:18848:80'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO /dev/null http://127.0.0.1/admin/ || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  server-logs:
+  server-data:
+
+# 接入现有 docker 网络（旧 mysql/redis/nginx/milvus 所在网络），
+# 这样 server 可用 mysql/redis 容器名互访，nginx 可用 liferecord-* 容器名反代
+networks:
+  default:
+    name: ${LIFERECORD_NETWORK:?请在 .env 中设置 LIFERECORD_NETWORK 为现有网络名}
+    external: true

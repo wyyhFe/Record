@@ -25,7 +25,7 @@ public interface AuthService {
     /** H5 注册（手机号+密码），成功即登录（D6：默认角色 user，无管理员提权）。 */
     AuthTokenVO register(RegisterRequest request, DeviceContext device);
 
-    /** 手机号 + 密码登录（web/android/desktop 主入口）。 */
+    /** 手机号 + 密码登录（web/android 主入口）。 */
     AuthTokenVO phoneLogin(PhoneLoginRequest request, DeviceContext device);
 
     /** 管理后台用户名 + 密码登录。 */

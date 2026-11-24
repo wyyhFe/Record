@@ -13,7 +13,6 @@
 # 只起基础设施（前后端本地 dev 直启时用）：
 #   docker compose up -d mysql redis
 #
-# 桌面端是 Electron 应用，不进容器：apps/desktop 里 npm run dev / npm run dist:win。
 # Milvus（AI 知识库向量库，可选）单独一套：apps/server/docker-compose.dev.yml，
 # 起来后在 .env 设 APP_AI_VECTOR_ENABLED=true。
 services:

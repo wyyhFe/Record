@@ -15,7 +15,7 @@ public class DeviceVO {
     @Schema(description = "设备记录 ID", example = "90001")
     private Long id;
 
-    @Schema(description = "平台 code：1=WEB 2=ADMIN 3=ANDROID 4=DESKTOP", example = "1")
+    @Schema(description = "平台 code：1=WEB 2=ADMIN 3=ANDROID", example = "1")
     private Integer platform;
 
     @Schema(description = "平台展示名", example = "Web")

@@ -2,9 +2,9 @@
 
 # 🌱 生活记录 LifeRecord
 
-**单仓四端的个人生活记录系统 —— 记账、日历、日记、纪念日、知识库、AI 助手**
+**单仓三端的个人生活记录系统 —— 记账、日历、日记、纪念日、知识库、AI 助手**
 
-Spring Boot 后端 · Vue3 H5 · 管理后台 · Electron 桌面端
+Spring Boot 后端 · Vue3 H5 · 管理后台
 
 [English](./README.en.md) · [快速开始](#-快速开始) · [自动化](#-自动化cicd) · [部署](#-部署生产) · [配置](#-配置)
 
@@ -13,7 +13,6 @@ Spring Boot 后端 · Vue3 H5 · 管理后台 · Electron 桌面端
 [![Server CI](https://github.com/wyyhFe/Record/actions/workflows/server-ci.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/server-ci.yml)
 [![Web CI](https://github.com/wyyhFe/Record/actions/workflows/web-ci.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/web-ci.yml)
 [![Admin CI](https://github.com/wyyhFe/Record/actions/workflows/admin-ci.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/admin-ci.yml)
-[![Desktop CI](https://github.com/wyyhFe/Record/actions/workflows/desktop-ci.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/desktop-ci.yml)
 [![Docker Image](https://github.com/wyyhFe/Record/actions/workflows/docker-image.yml/badge.svg)](https://github.com/wyyhFe/Record/actions/workflows/docker-image.yml)
 
 </div>
@@ -22,31 +21,29 @@ Spring Boot 后端 · Vue3 H5 · 管理后台 · Electron 桌面端
 
 lifeRecord 是一套围绕「记录生活」的个人系统，采用 **单一 monorepo（单主干）** 组织：
 
-- 四端同仓（server / web / admin / desktop），一次 commit 可同时改前后端，无需跨仓同步；
+- 三端同仓（server / web / admin），一次 commit 可同时改前后端，无需跨仓同步；
 - CI 按 `apps/<端>` 路径过滤，改哪端只跑哪端的流水线；
 - 全套自动化开箱即用：CI / Docker 镜像 / 语义化发版 / 依赖升级 PR。
 
 ## 🗂 仓库结构
 
-| 目录                | 内容                                    | 技术栈                                                           |
-| ------------------- | --------------------------------------- | ---------------------------------------------------------------- |
-| `apps/server`       | 后端 API（artifactId `record`，单模块） | Java 21 · Spring Boot 3.5.3 · MySQL · Redis · Milvus · Maven     |
-| `apps/web`          | H5 用户端                               | Vue 3.5 · Vite 7 · Vant 4 · TypeScript · npm                     |
-| `apps/admin`        | 管理后台（vue-pure-admin）              | Vue 3 · Element Plus · pnpm                                      |
-| `apps/desktop`      | PC 桌面端                               | Electron 35 · electron-vite 6 · Element Plus · Tailwind v4 · npm |
-| `docs/apifox`       | 接口文档                                | —                                                                |
-| `.github/workflows` | 6 条 GitHub Actions 流水线              | —                                                                |
+| 目录                | 内容                                    | 技术栈                                                       |
+| ------------------- | --------------------------------------- | ------------------------------------------------------------ |
+| `apps/server`       | 后端 API（artifactId `record`，单模块） | Java 21 · Spring Boot 3.5.3 · MySQL · Redis · Milvus · Maven |
+| `apps/web`          | H5 用户端                               | Vue 3.5 · Vite 7 · Vant 4 · TypeScript · npm                 |
+| `apps/admin`        | 管理后台（vue-pure-admin）              | Vue 3 · Element Plus · pnpm                                  |
+| `docs/apifox`       | 接口文档                                | —                                                            |
+| `.github/workflows` | 5 条 GitHub Actions 流水线              | —                                                            |
 
 ## 🚀 快速开始
 
 ### 本地开发
 
-| 端       | 目录           | 环境                     | 命令                                                      |
-| -------- | -------------- | ------------------------ | --------------------------------------------------------- |
-| 后端     | `apps/server`  | JDK 21，MySQL/Redis 就绪 | `./mvnw spring-boot:run`（Windows `mvnw.cmd`）            |
-| H5       | `apps/web`     | Node ≥ 22.22             | `npm ci && npm run dev`（`/api` 代理到 `127.0.0.1:8080`） |
-| 管理后台 | `apps/admin`   | Node ≥ 22.22 · pnpm      | `pnpm install && pnpm dev`                                |
-| 桌面端   | `apps/desktop` | Node ≥ 22.22             | `npm ci && npm run dev`（Electron）                       |
+| 端       | 目录          | 环境                     | 命令                                                      |
+| -------- | ------------- | ------------------------ | --------------------------------------------------------- |
+| 后端     | `apps/server` | JDK 21，MySQL/Redis 就绪 | `./mvnw spring-boot:run`（Windows `mvnw.cmd`）            |
+| H5       | `apps/web`    | Node ≥ 22.22             | `npm ci && npm run dev`（`/api` 代理到 `127.0.0.1:8080`） |
+| 管理后台 | `apps/admin`  | Node ≥ 22.22 · pnpm      | `pnpm install && pnpm dev`                                |
 
 ### Docker Compose 一键全栈（推荐）
 
@@ -66,7 +63,6 @@ docker compose up -d --build
 - 端口只监听 `127.0.0.1`，不对局域网暴露；web / admin 的 nginx 会把 `/api` 同源反代到后端容器；
 - 数据持久化在 named volume（`mysql-data` / `redis-data` / `server-logs` / `server-data`）；
 - 前后端**本地开发直启**时只起基础设施：`docker compose up -d mysql redis`，然后后端覆盖数据源变量（见下）；
-- 桌面端是 Electron 应用，不进容器：`apps/desktop` 里 `npm run dev` / `npm run dist:win`；
 - Milvus（AI 知识库向量库，可选）单独一套：`apps/server/docker-compose.dev.yml`，起来后在 `.env` 设 `APP_AI_VECTOR_ENABLED=true`。
 
 后端直启时切到这套本地库（默认 dev/local 配置连的是远程服务器，启动时覆盖环境变量即可）：
@@ -97,14 +93,13 @@ REDIS_PASSWORD=<REDIS_PASSWORD> \
 
 ### 流水线一览（`.github/workflows/`）
 
-| Workflow           | 触发                           | 内容                                                                                                                       |
-| ------------------ | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `server-ci.yml`    | push/PR 影响 `apps/server/**`  | Maven `verify`（单元测试无需数据库）                                                                                       |
-| `web-ci.yml`       | push/PR 影响 `apps/web/**`     | `npm ci` + type-check + build                                                                                              |
-| `admin-ci.yml`     | push/PR 影响 `apps/admin/**`   | pnpm 安装 + typecheck + build                                                                                              |
-| `desktop-ci.yml`   | push/PR 影响 `apps/desktop/**` | `npm ci` + typecheck + electron-vite build                                                                                 |
-| `docker-image.yml` | push main（忽略 md/docs）      | 多阶段构建后端镜像（容器内 Maven 编译）并推到 **GHCR**，tag：`latest` + `sha-xxxxxxx`                                      |
-| `release.yml`      | push main                      | **semantic-release 自动发版**：按 gitmoji 规则算版本、打 tag、发 GitHub Release、更新 CHANGELOG 并自动开 CHANGELOG 合入 PR |
+| Workflow           | 触发                          | 内容                                                                                                                       |
+| ------------------ | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `server-ci.yml`    | push/PR 影响 `apps/server/**` | Maven `verify`（单元测试无需数据库）                                                                                       |
+| `web-ci.yml`       | push/PR 影响 `apps/web/**`    | `npm ci` + type-check + build                                                                                              |
+| `admin-ci.yml`     | push/PR 影响 `apps/admin/**`  | pnpm 安装 + typecheck + build                                                                                              |
+| `docker-image.yml` | push main（忽略 md/docs）     | 多阶段构建后端镜像（容器内 Maven 编译）并推到 **GHCR**，tag：`latest` + `sha-xxxxxxx`                                      |
+| `release.yml`      | push main                     | **semantic-release 自动发版**：按 gitmoji 规则算版本、打 tag、发 GitHub Release、更新 CHANGELOG 并自动开 CHANGELOG 合入 PR |
 
 ### 自动发版规则（`.releaserc.json`）
 
@@ -119,7 +114,7 @@ REDIS_PASSWORD=<REDIS_PASSWORD> \
 
 ### 自动 PR（Dependabot）
 
-`.github/dependabot.yml` 每周检查：GitHub Actions、根工具链、web、desktop、admin（pnpm）、server（Maven）的依赖升级，同生态分组合并为一条 PR，保持收件箱干净。
+`.github/dependabot.yml` 每周检查：GitHub Actions、根工具链、web、admin（pnpm）、server（Maven）的依赖升级，同生态分组合并为一条 PR，保持收件箱干净。
 
 ## 📦 部署（生产）
 
@@ -134,10 +129,6 @@ REDIS_PASSWORD=<REDIS_PASSWORD> \
 
 - **compose 部署时无需关心**：web / admin 镜像自带 nginx，`/api` 已同源反代到后端容器；
 - 手工部署：构建产物为静态文件（`apps/web/dist`、`apps/admin/dist`），由 nginx 托管并将 `/api` 同源反代到后端 8080（`.env.production` 已按 `recordlife.top` 同源方案配置；admin 产物以 `/admin/` 为 base，参考 `apps/admin/nginx.conf`）。
-
-### 桌面端
-
-`apps/desktop` 内 `npm run dist:win` 产出 Windows NSIS 安装包（CI 暂只校验构建，不产出安装包）。
 
 ## 🔧 配置
 

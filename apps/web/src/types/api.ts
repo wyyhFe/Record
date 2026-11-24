@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 后端契约类型（对应 lifeRecord-server）
  *
  * - ApiResponse 信封：common/model/ApiResponse.java（code=0 成功）
@@ -66,7 +66,7 @@ export interface IdentityItem {
 export interface DeviceItem {
   /** 后端 DeviceVO.id 为 Long 且未加 ToStringSerializer，序列化为 number */
   id: number
-  /** 1=WEB 2=ADMIN 3=ANDROID 4=DESKTOP */
+  /** 1=WEB 2=ADMIN 3=ANDROID */
   platform: number
   platformName: string
   deviceName?: string

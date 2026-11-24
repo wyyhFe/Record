@@ -17,7 +17,7 @@ Use this skill every time you write a commit message in this repo. Do not skip t
 
 - **emoji** — a gitmoji **shortcode** (`:sparkles:`) or unicode character (`✨`). Either works. Pick one that matches the _intent_ of the change.
 - **type** — exactly one of: `build`, `ci`, `chore`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, `wip`. Lowercase.
-- **scope** — optional, lowercase, no whitespace. Use an app name when the change is scoped to one (`server`, `web`, `admin`, `desktop`), or a domain like `docker`, `ci`, `repo`, `docs`.
+- **scope** — optional, lowercase, no whitespace. Use an app name when the change is scoped to one (`server`, `web`, `admin`), or a domain like `docker`, `ci`, `repo`, `docs`.
 - **subject** — imperative ("add", not "added" / "adds"). No trailing period. Whole header ≤ 108 chars.
 
 Body and footer are optional. If present, both must be preceded by a blank line.
@@ -99,7 +99,7 @@ sparkles feat add dark mode               # not a gitmoji
 1. Inspect the staged diff (`git diff --cached`) to understand intent.
 2. Pick the **emoji** that matches the intent (single, leading position).
 3. Pick the matching **type** (lowercase).
-4. Add a **scope** when the change is app-local (`server`/`web`/`admin`/`desktop`). Skip it for cross-app or repo-wide changes.
+4. Add a **scope** when the change is app-local (`server`/`web`/`admin`). Skip it for cross-app or repo-wide changes.
 5. Write the **subject** in present-imperative voice, no period.
 6. If extra context is genuinely useful, add a body (blank line, then prose).
 7. Commit. The hook will run `commitlint --edit "$1"`.

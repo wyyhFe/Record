@@ -14,9 +14,7 @@ public enum DevicePlatform implements CodeEnum {
     /** 管理后台（lifeRecord-admin）。 */
     ADMIN(2),
     /** 安卓客户端（lifeRecord-android）。 */
-    ANDROID(3),
-    /** 桌面客户端（lifeRecord-desktop，Electron 壳）。 */
-    DESKTOP(4);
+    ANDROID(3);
 
     @EnumValue
     @JsonValue

@@ -48,7 +48,7 @@
 --   MedalCategory           1=STREAK, 2=TOTAL, 3=TIME, 4=SPECIAL
 --   MenuType                1=DIRECTORY, 2=PAGE, 3=BUTTON
 --   CredentialType          1=PHONE, 2=EMAIL, 3=USERNAME
---   DevicePlatform          1=WEB, 2=ADMIN, 3=ANDROID, 4=DESKTOP
+--   DevicePlatform          1=WEB, 2=ADMIN, 3=ANDROID
 -- =====================================================================
 
 -- =====================================================================
@@ -151,7 +151,7 @@ CREATE TABLE `sys_device` (
   `account_id` BIGINT NOT NULL COMMENT '关联 sys_account.id',
   `device_key` VARCHAR(64) NOT NULL COMMENT '设备标识（客户端生成 UUID，登录时携带）',
   `device_name` VARCHAR(64) DEFAULT NULL COMMENT '设备名称（如 iPhone Chrome）',
-  `platform` TINYINT NOT NULL DEFAULT 1 COMMENT '平台：1=WEB 2=ADMIN 3=ANDROID 4=DESKTOP',
+  `platform` TINYINT NOT NULL DEFAULT 1 COMMENT '平台：1=WEB 2=ADMIN 3=ANDROID',
   `last_login_at` DATETIME DEFAULT NULL COMMENT '最近登录时间',
   `last_ip` VARCHAR(45) DEFAULT NULL COMMENT '最近登录 IP（IPv6 最长 45）',
   `status` TINYINT NOT NULL DEFAULT 1 COMMENT '状态：1=ENABLED 0=DISABLED（禁用后该设备会话失效）',

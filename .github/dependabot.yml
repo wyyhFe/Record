@@ -64,3 +64,8 @@ updates:
       maven:
         patterns:
           - '*'
+    ignore:
+      # Spring Boot 4.x 是大版本迁移（starter 重组、spring-boot-starter-aop 等构件已移除），
+      # 必须人工迁移，禁止 Dependabot 自动开 PR（否则每周都会开出一条注定失败的升级）
+      - dependency-name: 'org.springframework.boot:*'
+        versions: ['>=4.0.0']

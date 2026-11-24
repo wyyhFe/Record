@@ -30,11 +30,13 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
+          # 对齐 apps/admin/package.json 的 engines.pnpm >=11（用 pnpm 10 会硬报 ERR_PNPM_UNSUPPORTED_ENGINE）
+          version: 11
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.12.0'
+          # 对齐 engines.node >=22.22.1（22.12.0 同样触发引擎检查失败）
+          node-version: '22.22.1'
           cache: pnpm
           cache-dependency-path: apps/admin/pnpm-lock.yaml
 

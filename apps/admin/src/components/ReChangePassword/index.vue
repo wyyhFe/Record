@@ -21,7 +21,11 @@ const form = reactive({
   confirmPassword: ""
 });
 
-const validateConfirmPassword = (rule: unknown, value: string, callback: (error?: Error) => void) => {
+const validateConfirmPassword = (
+  rule: unknown,
+  value: string,
+  callback: (error?: Error) => void
+) => {
   if (value === "") {
     callback(new Error("请再次输入新密码"));
   } else if (value !== form.newPassword) {
@@ -31,7 +35,11 @@ const validateConfirmPassword = (rule: unknown, value: string, callback: (error?
   }
 };
 
-const validateNewPassword = (rule: unknown, value: string, callback: (error?: Error) => void) => {
+const validateNewPassword = (
+  rule: unknown,
+  value: string,
+  callback: (error?: Error) => void
+) => {
   if (value === "") {
     callback(new Error("请输入新密码"));
   } else if (value.length < 6) {
@@ -44,12 +52,8 @@ const validateNewPassword = (rule: unknown, value: string, callback: (error?: Er
 };
 
 const rules = reactive<FormRules>({
-  newPassword: [
-    { validator: validateNewPassword, trigger: "blur" }
-  ],
-  confirmPassword: [
-    { validator: validateConfirmPassword, trigger: "blur" }
-  ]
+  newPassword: [{ validator: validateNewPassword, trigger: "blur" }],
+  confirmPassword: [{ validator: validateConfirmPassword, trigger: "blur" }]
 });
 
 async function submit() {
@@ -84,12 +88,7 @@ async function submit() {
     :destroy-on-close="true"
     center
   >
-    <el-alert
-      type="warning"
-      :closable="false"
-      show-icon
-      class="mb-4"
-    >
+    <el-alert type="warning" :closable="false" show-icon class="mb-4">
       您的账号使用了初始密码，为了账号安全，请修改密码后再使用系统。
     </el-alert>
 

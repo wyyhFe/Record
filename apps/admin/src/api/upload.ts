@@ -21,14 +21,16 @@ type UploadResult = {
  *
  * TODO: 根据后端实际上传方案替换实现
  */
-export const uploadFile = async (file: File): Promise<ApiResult<UploadResult>> => {
+export const uploadFile = async (
+  file: File
+): Promise<ApiResult<UploadResult>> => {
   const formData = new FormData();
   formData.append("file", file);
 
   return http.request<ApiResult<UploadResult>>("post", "/files/upload", {
     data: formData,
     headers: {
-      "Content-Type": "multipart/form-data",
-    },
+      "Content-Type": "multipart/form-data"
+    }
   });
 };

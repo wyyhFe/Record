@@ -41,14 +41,14 @@ const genderOptions = [
 async function loadProfile() {
   loading.value = true;
   try {
-    const { data } = await getUserProfile();
-    if (data.code === 0) {
-      profile.value = data.data;
+    const res = await getUserProfile();
+    if (res.code === 0) {
+      profile.value = res.data;
       form.value = {
-        nickname: data.data.nickname || "",
-        gender: data.data.gender || "",
-        birthday: data.data.birthday || "",
-        signature: data.data.signature || ""
+        nickname: res.data.nickname || "",
+        gender: res.data.gender || "",
+        birthday: res.data.birthday || "",
+        signature: res.data.signature || ""
       };
     }
   } finally {
@@ -59,9 +59,9 @@ async function loadProfile() {
 async function handleSave() {
   saving.value = true;
   try {
-    const { data } = await updateUserProfile(form.value);
-    if (data.code === 0) {
-      profile.value = data.data;
+    const res = await updateUserProfile(form.value);
+    if (res.code === 0) {
+      profile.value = res.data;
       ElMessage.success("保存成功");
     }
   } finally {
@@ -73,7 +73,7 @@ onMounted(() => loadProfile());
 </script>
 
 <template>
-  <div class="account-settings" v-loading="loading">
+  <div v-loading="loading" class="account-settings">
     <el-card shadow="hover">
       <template #header>
         <span>基本信息</span>
@@ -97,11 +97,7 @@ onMounted(() => loadProfile());
         <span>编辑资料</span>
       </template>
 
-      <el-form
-        :model="form"
-        label-width="80px"
-        style="max-width: 600px"
-      >
+      <el-form :model="form" label-width="80px" style="max-width: 600px">
         <el-form-item label="昵称">
           <el-input v-model="form.nickname" placeholder="请输入昵称" />
         </el-form-item>

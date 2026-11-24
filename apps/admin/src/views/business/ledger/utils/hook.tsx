@@ -1,16 +1,8 @@
 import { message } from "@/utils/message";
-import {
-  getLedgerEntryList,
-  deleteLedgerEntry
-} from "@/api/ledger";
+import { getLedgerEntryList, deleteLedgerEntry } from "@/api/ledger";
 import { reactive, ref, onMounted } from "vue";
 import type { PaginationProps } from "@pureadmin/table";
-import {
-  createColumns,
-  formatDateTime,
-  formatDate
-} from "@/utils/table";
-import { ElTag } from "element-plus";
+import { createColumns, formatDateTime, formatDate } from "@/utils/table";
 
 export function useLedger() {
   const form = reactive({
@@ -49,8 +41,14 @@ export function useLedger() {
         prop: "amount",
         width: 120,
         cellRenderer: ({ row }) => (
-          <span style={{ color: row.type === "INCOME" ? "#67c23a" : "#f56c6c", fontWeight: "bold" }}>
-            {row.type === "INCOME" ? "+" : "-"}{row.amount.toFixed(2)}
+          <span
+            style={{
+              color: row.type === "INCOME" ? "#67c23a" : "#f56c6c",
+              fontWeight: "bold"
+            }}
+          >
+            {row.type === "INCOME" ? "+" : "-"}
+            {row.amount.toFixed(2)}
           </span>
         )
       },
@@ -60,7 +58,12 @@ export function useLedger() {
         width: 120,
         formatter: ({ entryDate }) => formatDate(entryDate)
       },
-      { label: "备注", prop: "remark", minWidth: 150, showOverflowTooltip: true },
+      {
+        label: "备注",
+        prop: "remark",
+        minWidth: 150,
+        showOverflowTooltip: true
+      },
       {
         label: "标签",
         prop: "tags",
@@ -70,7 +73,11 @@ export function useLedger() {
           return (
             <div class="flex flex-wrap gap-1">
               {row.tags.map(tag => (
-                <el-tag size="small" key={tag.id} style={{ borderColor: tag.color, color: tag.color }}>
+                <el-tag
+                  size="small"
+                  key={tag.id}
+                  style={{ borderColor: tag.color, color: tag.color }}
+                >
                   {tag.name}
                 </el-tag>
               ))}
@@ -157,7 +164,9 @@ export function useLedger() {
     for (const id of selectedIds.value) {
       await deleteLedgerEntry(id);
     }
-    message(`批量删除${selectedIds.value.length}条记录成功`, { type: "success" });
+    message(`批量删除${selectedIds.value.length}条记录成功`, {
+      type: "success"
+    });
     selectedIds.value = [];
     onSearch();
   }

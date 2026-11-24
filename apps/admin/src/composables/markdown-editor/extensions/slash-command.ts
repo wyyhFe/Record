@@ -1,6 +1,9 @@
-import { CompletionContext, type Completion, type CompletionResult } from "@codemirror/autocomplete";
+import type {
+  CompletionContext,
+  Completion,
+  CompletionResult
+} from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
-import type { EditorView } from "@codemirror/view";
 
 /**
  * Slash 命令选项列表
@@ -11,24 +14,47 @@ const slashOptions: Completion[] = [
   { label: "Heading 2", type: "keyword", apply: "## ", detail: "二级标题" },
   { label: "Heading 3", type: "keyword", apply: "### ", detail: "三级标题" },
   { label: "Heading 4", type: "keyword", apply: "#### ", detail: "四级标题" },
-  { label: "Code Block", type: "keyword", apply: "```\n$\n```", detail: "代码块" },
+  {
+    label: "Code Block",
+    type: "keyword",
+    apply: "```\n$\n```",
+    detail: "代码块"
+  },
   { label: "Quote", type: "keyword", apply: "> ", detail: "引用" },
   { label: "Link", type: "keyword", apply: "[text](url)", detail: "链接" },
   { label: "Image", type: "keyword", apply: "![alt](url)", detail: "图片" },
   { label: "Divider", type: "keyword", apply: "\n---\n", detail: "分割线" },
-  { label: "Table", type: "keyword", apply: "\n| 列1 | 列2 | 列3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |\n", detail: "表格" },
-  { label: "Task List", type: "keyword", apply: "\n- [ ] 任务\n- [ ] 任务\n", detail: "任务列表" },
+  {
+    label: "Table",
+    type: "keyword",
+    apply:
+      "\n| 列1 | 列2 | 列3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |\n",
+    detail: "表格"
+  },
+  {
+    label: "Task List",
+    type: "keyword",
+    apply: "\n- [ ] 任务\n- [ ] 任务\n",
+    detail: "任务列表"
+  },
   { label: "Bold", type: "keyword", apply: "**bold**", detail: "加粗" },
   { label: "Italic", type: "keyword", apply: "*italic*", detail: "斜体" },
-  { label: "Strikethrough", type: "keyword", apply: "~~strikethrough~~", detail: "删除线" },
-  { label: "Inline Code", type: "keyword", apply: "`code`", detail: "行内代码" },
+  {
+    label: "Strikethrough",
+    type: "keyword",
+    apply: "~~strikethrough~~",
+    detail: "删除线"
+  },
+  { label: "Inline Code", type: "keyword", apply: "`code`", detail: "行内代码" }
 ];
 
 /**
  * Slash 命令自动补全源
  * 当用户输入 / 时触发（仅在行首或空白后）
  */
-export function slashCommandSource(context: CompletionContext): CompletionResult | null {
+export function slashCommandSource(
+  context: CompletionContext
+): CompletionResult | null {
   const { state, pos } = context;
 
   // 获取当前行
@@ -52,7 +78,7 @@ export function slashCommandSource(context: CompletionContext): CompletionResult
   const query = match[1] ?? "";
 
   // 手动筛选选项（支持中文 detail 搜索）
-  const filteredOptions = slashOptions.filter((option) => {
+  const filteredOptions = slashOptions.filter(option => {
     const searchStr = query.toLowerCase();
     return (
       option.label.toLowerCase().includes(searchStr) ||
@@ -68,6 +94,6 @@ export function slashCommandSource(context: CompletionContext): CompletionResult
     to: pos,
     options: filteredOptions,
     // 关闭 CM 默认过滤（因为 range 包含 /）
-    filter: false,
+    filter: false
   };
 }

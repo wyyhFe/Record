@@ -2,8 +2,6 @@ import dayjs from "dayjs";
 import editForm from "../form.vue";
 import { handleTree } from "@/utils/tree";
 import { message } from "@/utils/message";
-import { ElMessageBox } from "element-plus";
-import { usePublicHooks } from "../../hooks";
 import { transformI18n } from "@/plugins/i18n";
 import { addDialog } from "@/components/ReDialog";
 import type { FormItemProps } from "../utils/types";
@@ -34,10 +32,8 @@ export function useRole(treeRef: Ref) {
   const loading = ref(true);
   const isLinkage = ref(false);
   const treeSearchValue = ref();
-  const switchLoadMap = ref({});
   const isExpandAll = ref(false);
   const isSelectAll = ref(false);
-  const { switchStyle } = usePublicHooks();
   const treeProps = {
     value: "id",
     label: "title",
@@ -94,45 +90,6 @@ export function useRole(treeRef: Ref) {
       slot: "operation"
     }
   ];
-
-  function onChange({ row, index }) {
-    const newStatus = row.status === "ENABLED" ? "DISABLED" : "ENABLED";
-    ElMessageBox.confirm(
-      `确认要<strong>${
-        newStatus === "DISABLED" ? "停用" : "启用"
-      }</strong><strong style='color:var(--el-color-primary)'>${
-        row.label
-      }</strong>吗?`,
-      "系统提示",
-      {
-        confirmButtonText: "确定",
-        cancelButtonText: "取消",
-        type: "warning",
-        dangerouslyUseHTMLString: true,
-        draggable: true
-      }
-    )
-      .then(async () => {
-        switchLoadMap.value[index] = Object.assign(
-          {},
-          switchLoadMap.value[index],
-          { loading: true }
-        );
-        await saveRole({ id: row.id, status: newStatus });
-        row.status = newStatus;
-        switchLoadMap.value[index] = Object.assign(
-          {},
-          switchLoadMap.value[index],
-          { loading: false }
-        );
-        message(`已${newStatus === "DISABLED" ? "停用" : "启用"}${row.label}`, {
-          type: "success"
-        });
-      })
-      .catch(() => {
-        // 取消，状态保持不变
-      });
-  }
 
   async function handleDelete(row) {
     await deleteRole(row.id);

@@ -39,7 +39,11 @@ class PureHttp {
   }
 
   /** `token`过期后，暂存待执行的请求（存储 resolve/reject 以便失败时 reject） */
-  private static requests: Array<{ resolve: (value: any) => void; reject: (error: any) => void }> = [];
+  private static requests: Array<{
+    resolve: (value: any) => void;
+    reject: (error: any) => void;
+    config: PureHttpRequestConfig;
+  }> = [];
 
   /** 防止重复刷新`token` */
   private static isRefreshing = false;

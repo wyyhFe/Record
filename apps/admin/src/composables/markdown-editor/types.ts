@@ -4,6 +4,11 @@ import type { ViewUpdate } from "@codemirror/view";
 import type MarkdownIt from "markdown-it";
 
 /**
+ * EditorView 更新回调类型
+ */
+export type UpdateHook = (update: ViewUpdate) => void;
+
+/**
  * CodeMirror 编辑器配置
  */
 export interface MarkdownEditorConfig {
@@ -40,7 +45,7 @@ export interface UseCodeMirrorReturn {
   /** 聚焦 */
   focus: () => void;
   /** 注册视图更新钩子，返回取消注册函数 */
-  onViewUpdate: (callback: (update: ViewUpdate) => void) => () => void;
+  onViewUpdate: (callback: UpdateHook) => () => void;
 }
 
 /**

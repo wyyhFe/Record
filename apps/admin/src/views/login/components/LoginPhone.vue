@@ -69,7 +69,12 @@ function onBack() {
 </script>
 
 <template>
-  <el-form ref="ruleFormRef" :model="ruleForm" :rules="phoneLoginRules" size="large">
+  <el-form
+    ref="ruleFormRef"
+    :model="ruleForm"
+    :rules="phoneLoginRules"
+    size="large"
+  >
     <Motion>
       <el-form-item prop="phone">
         <el-input

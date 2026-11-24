@@ -66,7 +66,13 @@ onMounted(loadMenus);
       <el-button type="primary" @click="handleAdd()">新增菜单</el-button>
     </div>
 
-    <el-table :data="menuTree" v-loading="loading" row-key="id" border default-expand-all>
+    <el-table
+      v-loading="loading"
+      :data="menuTree"
+      row-key="id"
+      border
+      default-expand-all
+    >
       <el-table-column prop="title" label="菜单名称" min-width="160" />
       <el-table-column prop="name" label="路由名称" min-width="120" />
       <el-table-column prop="path" label="路由路径" min-width="140" />
@@ -74,10 +80,24 @@ onMounted(loadMenus);
       <el-table-column prop="menuType" label="类型" width="100">
         <template #default="{ row }">
           <el-tag
-            :type="row.menuType === 'DIRECTORY' ? '' : row.menuType === 'PAGE' ? 'success' : 'warning'"
+            :type="
+              row.menuType === 'DIRECTORY'
+                ? 'primary'
+                : row.menuType === 'PAGE'
+                  ? 'success'
+                  : 'warning'
+            "
             size="small"
           >
-            {{ row.menuType === 'DIRECTORY' ? '目录' : row.menuType === 'PAGE' ? '页面' : row.menuType === 'BUTTON' ? '按钮' : '外链' }}
+            {{
+              row.menuType === "DIRECTORY"
+                ? "目录"
+                : row.menuType === "PAGE"
+                  ? "页面"
+                  : row.menuType === "BUTTON"
+                    ? "按钮"
+                    : "外链"
+            }}
           </el-tag>
         </template>
       </el-table-column>
@@ -86,20 +106,30 @@ onMounted(loadMenus);
       <el-table-column prop="showLink" label="显示" width="80">
         <template #default="{ row }">
           <el-tag :type="row.showLink ? 'success' : 'info'" size="small">
-            {{ row.showLink ? '是' : '否' }}
+            {{ row.showLink ? "是" : "否" }}
           </el-tag>
         </template>
       </el-table-column>
       <el-table-column label="操作" width="240" fixed="right">
         <template #default="{ row }">
-          <el-button size="small" @click="handleAdd(row.id)">添加子菜单</el-button>
-          <el-button size="small" type="primary" @click="handleEdit(row)">编辑</el-button>
-          <el-button size="small" type="danger" @click="handleDelete(row.id)">删除</el-button>
+          <el-button size="small" @click="handleAdd(row.id)"
+            >添加子菜单</el-button
+          >
+          <el-button size="small" type="primary" @click="handleEdit(row)"
+            >编辑</el-button
+          >
+          <el-button size="small" type="danger" @click="handleDelete(row.id)"
+            >删除</el-button
+          >
         </template>
       </el-table-column>
     </el-table>
 
-    <el-dialog v-model="dialogVisible" :title="menuForm.id ? '编辑菜单' : '新增菜单'" width="600px">
+    <el-dialog
+      v-model="dialogVisible"
+      :title="menuForm.id ? '编辑菜单' : '新增菜单'"
+      width="600px"
+    >
       <el-form :model="menuForm" label-width="100px">
         <el-form-item label="上级菜单">
           <el-cascader
@@ -130,33 +160,48 @@ onMounted(loadMenus);
           <el-input v-model="menuForm.title" placeholder="如：日记管理" />
         </el-form-item>
         <el-form-item label="路由名称">
-          <el-input v-model="menuForm.name" placeholder="如：Diary（唯一标识）" />
+          <el-input
+            v-model="menuForm.name"
+            placeholder="如：Diary（唯一标识）"
+          />
         </el-form-item>
-        <el-form-item label="路由路径" v-if="menuForm.menuType !== 'BUTTON'">
+        <el-form-item v-if="menuForm.menuType !== 'BUTTON'" label="路由路径">
           <el-input v-model="menuForm.path" placeholder="如：/business/diary" />
         </el-form-item>
-        <el-form-item label="组件路径" v-if="menuForm.menuType === 'PAGE'">
-          <el-input v-model="menuForm.component" placeholder="如：/business/diary/index" />
+        <el-form-item v-if="menuForm.menuType === 'PAGE'" label="组件路径">
+          <el-input
+            v-model="menuForm.component"
+            placeholder="如：/business/diary/index"
+          />
         </el-form-item>
-        <el-form-item label="重定向" v-if="menuForm.menuType === 'DIRECTORY'">
-          <el-input v-model="menuForm.redirect" placeholder="如：/business/diary" />
+        <el-form-item v-if="menuForm.menuType === 'DIRECTORY'" label="重定向">
+          <el-input
+            v-model="menuForm.redirect"
+            placeholder="如：/business/diary"
+          />
         </el-form-item>
-        <el-form-item label="外链地址" v-if="menuForm.menuType === 'LINK'">
-          <el-input v-model="menuForm.frameSrc" placeholder="如：https://example.com" />
+        <el-form-item v-if="menuForm.menuType === 'LINK'" label="外链地址">
+          <el-input
+            v-model="menuForm.frameSrc"
+            placeholder="如：https://example.com"
+          />
         </el-form-item>
-        <el-form-item label="权限标识" v-if="menuForm.menuType === 'BUTTON'">
-          <el-input v-model="menuForm.auths" placeholder="如：btn:add,btn:edit" />
+        <el-form-item v-if="menuForm.menuType === 'BUTTON'" label="权限标识">
+          <el-input
+            v-model="menuForm.auths"
+            placeholder="如：btn:add,btn:edit"
+          />
         </el-form-item>
-        <el-form-item label="图标" v-if="menuForm.menuType !== 'BUTTON'">
+        <el-form-item v-if="menuForm.menuType !== 'BUTTON'" label="图标">
           <el-input v-model="menuForm.icon" placeholder="如：ep/notebook" />
         </el-form-item>
         <el-form-item label="排序">
           <el-input-number v-model="menuForm.rank" :min="0" />
         </el-form-item>
-        <el-form-item label="是否显示" v-if="menuForm.menuType !== 'BUTTON'">
+        <el-form-item v-if="menuForm.menuType !== 'BUTTON'" label="是否显示">
           <el-switch v-model="menuForm.showLink" />
         </el-form-item>
-        <el-form-item label="是否缓存" v-if="menuForm.menuType === 'PAGE'">
+        <el-form-item v-if="menuForm.menuType === 'PAGE'" label="是否缓存">
           <el-switch v-model="menuForm.keepAlive" />
         </el-form-item>
       </el-form>

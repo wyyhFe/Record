@@ -1,5 +1,5 @@
 <template>
-  <div class="h-screen flex items-center justify-center">
+  <div class="h-screen flex-c">
     <p class="text-gray-400">Empty Page</p>
   </div>
 </template>

@@ -1,5 +1,5 @@
 import { syntaxTree } from "@codemirror/language";
-import { EditorView } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
 import type { ChangeSpec, EditorState } from "@codemirror/state";
 
 /**
@@ -16,7 +16,7 @@ const STYLES: Record<FormatType, StyleConfig> = {
   bold: { mark: "**", node: "StrongEmphasis" },
   italic: { mark: "*", node: "Emphasis" },
   code: { mark: "`", node: "InlineCode" },
-  strike: { mark: "~~", node: "Strikethrough" },
+  strike: { mark: "~~", node: "Strikethrough" }
 };
 
 // 需要避让的节点（黑名单）
@@ -25,7 +25,7 @@ const IGNORED_NODES = [
   "Blockquote",
   "HorizontalRule",
   "URL",
-  "Image",
+  "Image"
 ];
 
 /**
@@ -80,18 +80,18 @@ function unwrapStyle(view: EditorView, mark: string, nodeName: string): void {
   syntaxTree(state).iterate({
     from,
     to,
-    enter: (node) => {
+    enter: node => {
       if (node.name === nodeName) {
         const text = state.sliceDoc(node.from, node.to);
         // 确保确实是用这个标记包裹的
         if (text.startsWith(mark) && text.endsWith(mark)) {
           changes.push(
             { from: node.from, to: node.from + mark.length, insert: "" },
-            { from: node.to - mark.length, to: node.to, insert: "" },
+            { from: node.to - mark.length, to: node.to, insert: "" }
           );
         }
       }
-    },
+    }
   });
 
   if (changes.length) dispatch({ changes, userEvent: "format.unwrap" });
@@ -113,8 +113,8 @@ function wrapStyleSafe(view: EditorView, mark: string): void {
   syntaxTree(state).iterate({
     from: range.from,
     to: range.to,
-    enter: (node) => {
-      if (IGNORED_NODES.some((ignored) => node.name.includes(ignored))) {
+    enter: node => {
+      if (IGNORED_NODES.some(ignored => node.name.includes(ignored))) {
         // 处理黑名单节点之前的纯文本
         if (lastPos < node.from) {
           changes.push(...createWrapChanges(state, lastPos, node.from, mark));
@@ -123,7 +123,7 @@ function wrapStyleSafe(view: EditorView, mark: string): void {
         lastPos = node.to;
         return false; // 不再进入子节点
       }
-    },
+    }
   });
 
   // 处理剩下的部分
@@ -141,7 +141,7 @@ function createWrapChanges(
   state: EditorState,
   from: number,
   to: number,
-  mark: string,
+  mark: string
 ): ChangeSpec[] {
   const text = state.sliceDoc(from, to);
 
@@ -161,6 +161,6 @@ function createWrapChanges(
 
   return [
     { from: insertFrom, insert: mark },
-    { from: insertTo, insert: mark },
+    { from: insertTo, insert: mark }
   ];
 }

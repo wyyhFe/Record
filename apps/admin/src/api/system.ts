@@ -41,9 +41,13 @@ export const getRoleMenuIds = (data?: object) => {
 
 /** 分配角色菜单权限 */
 export const assignRoleMenus = (roleId: number, menuIds: number[]) => {
-  return http.request<any>("post", `/system/role/assign-menus?roleId=${roleId}`, {
-    data: menuIds
-  });
+  return http.request<any>(
+    "post",
+    `/system/role/assign-menus?roleId=${roleId}`,
+    {
+      data: menuIds
+    }
+  );
 };
 
 /** 获取所有角色（用户管理-分配角色用） */
@@ -72,7 +76,9 @@ export const assignUserRoles = (userId: number, roleIds: number[]) => {
 
 /** 修改用户状态 */
 export const updateUserStatus = (userId: number, status: string) => {
-  return http.request<any>("put", `/system/user/${userId}/status`, { data: { status } });
+  return http.request<any>("put", `/system/user/${userId}/status`, {
+    data: { status }
+  });
 };
 
 // ==================== 部门管理（暂不实现，保留占位） ====================

@@ -1,6 +1,6 @@
 import { defineComponent, h, ref, computed, type PropType } from "vue";
 import { ElUpload, ElIcon, ElMessage, ElImageViewer } from "element-plus";
-import { Plus, ZoomIn, Delete } from "@element-plus/icons-vue";
+import { Plus } from "@element-plus/icons-vue";
 
 /** 图片上传组件 */
 export default defineComponent({
@@ -135,9 +135,6 @@ export default defineComponent({
     };
 
     return () => {
-      const w = typeof props.width === "number" ? `${props.width}px` : props.width;
-      const h_val = typeof props.height === "number" ? `${props.height}px` : props.height;
-
       return h("div", { class: "image-upload" }, [
         h(
           ElUpload,
@@ -160,9 +157,13 @@ export default defineComponent({
             default: () =>
               fileList.value.length >= props.limit
                 ? null
-                : h(ElIcon, { size: 20, color: "#8c939d" }, {
-                    default: () => h(Plus)
-                  })
+                : h(
+                    ElIcon,
+                    { size: 20, color: "#8c939d" },
+                    {
+                      default: () => h(Plus)
+                    }
+                  )
           }
         ),
         showViewer.value

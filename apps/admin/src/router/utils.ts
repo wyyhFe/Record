@@ -86,16 +86,28 @@ function isOneOfArray(a: Array<string>, b: Array<string>) {
 function filterNoPermissionTree(data: RouteComponent[], depth = 0) {
   const currentRoles =
     storageLocal().getItem<DataInfo<number>>(userKey)?.roles ?? [];
-  console.log("[filterNoPermissionTree] depth=" + depth + " currentRoles:", currentRoles, " input:", data.map((v: any) => v.path));
+  console.log(
+    "[filterNoPermissionTree] depth=" + depth + " currentRoles:",
+    currentRoles,
+    " input:",
+    data.map((v: any) => v.path)
+  );
   const newTree = cloneDeep(data).filter((v: any) =>
     isOneOfArray(v.meta?.roles, currentRoles)
   );
-  console.log("[filterNoPermissionTree] depth=" + depth + " after role filter:", newTree.map((v: any) => v.path));
+  console.log(
+    "[filterNoPermissionTree] depth=" + depth + " after role filter:",
+    newTree.map((v: any) => v.path)
+  );
   newTree.forEach(
-    (v: any) => v.children && (v.children = filterNoPermissionTree(v.children, depth + 1))
+    (v: any) =>
+      v.children && (v.children = filterNoPermissionTree(v.children, depth + 1))
   );
   const result = filterChildrenTree(newTree);
-  console.log("[filterNoPermissionTree] depth=" + depth + " after filterChildrenTree:", result.map((v: any) => v.path));
+  console.log(
+    "[filterNoPermissionTree] depth=" + depth + " after filterChildrenTree:",
+    result.map((v: any) => v.path)
+  );
   return result;
 }
 
@@ -167,7 +179,17 @@ function handleAsyncRoutes(routeList) {
   } else {
     console.log("[handleAsyncRoutes] 收到路由:", routeList.length, "条");
     const processedRoutes = addAsyncRoutes(routeList);
-    console.log("[handleAsyncRoutes] 处理完成, 即将注册:", JSON.stringify(processedRoutes.map((r: any) => ({ path: r.path, name: r.name, hasChildren: !!r.children, componentType: typeof r.component }))));
+    console.log(
+      "[handleAsyncRoutes] 处理完成, 即将注册:",
+      JSON.stringify(
+        processedRoutes.map((r: any) => ({
+          path: r.path,
+          name: r.name,
+          hasChildren: !!r.children,
+          componentType: typeof r.component
+        }))
+      )
+    );
 
     // 递归注册路由（保持树形结构）
     function registerRoutes(routes: RouteRecordRaw[]) {
@@ -181,7 +203,14 @@ function handleAsyncRoutes(routeList) {
           console.log("[registerRoutes] 跳过重复路由:", v.path);
           return;
         } else {
-          console.log("[registerRoutes] 注册路由:", v.path, "name:", v.name, "children:", v.children?.length ?? 0);
+          console.log(
+            "[registerRoutes] 注册路由:",
+            v.path,
+            "name:",
+            v.name,
+            "children:",
+            v.children?.length ?? 0
+          );
           // 切记将路由push到routes后还需要使用addRoute，这样路由才能正常跳转
           router.options.routes[0].children.push(v);
           // 最终路由进行升序
@@ -200,9 +229,17 @@ function handleAsyncRoutes(routeList) {
     registerRoutes(processedRoutes);
 
     // 菜单使用原始的树形结构
-    console.log("[handleAsyncRoutes] 设置菜单, wholeMenus 前:", routeList.length, "条");
+    console.log(
+      "[handleAsyncRoutes] 设置菜单, wholeMenus 前:",
+      routeList.length,
+      "条"
+    );
     usePermissionStoreHook().handleWholeMenus(routeList);
-    console.log("[handleAsyncRoutes] wholeMenus 后:", usePermissionStoreHook().wholeMenus.length, "条");
+    console.log(
+      "[handleAsyncRoutes] wholeMenus 后:",
+      usePermissionStoreHook().wholeMenus.length,
+      "条"
+    );
   }
   if (!useMultiTagsStoreHook().getMultiTagsCache) {
     useMultiTagsStoreHook().handleTags("equal", [
@@ -260,14 +297,21 @@ function initRouter() {
             if (code === 0) {
               handleAsyncRoutes(cloneDeep(data));
               storageLocal().setItem(key, data);
-              console.log("[initRouter] 动态路由注册完成，共", data.length, "条");
+              console.log(
+                "[initRouter] 动态路由注册完成，共",
+                data.length,
+                "条"
+              );
             } else {
               console.warn("[initRouter] 后端返回错误 code:", code);
             }
             resolve(router);
           })
           .catch(err => {
-            console.warn("[initRouter] 获取动态路由失败（已跳过）:", err.message || err);
+            console.warn(
+              "[initRouter] 获取动态路由失败（已跳过）:",
+              err.message || err
+            );
             // 清除可能已失效的缓存
             storageLocal().removeItem(key);
             resolve(router);
@@ -288,7 +332,10 @@ function initRouter() {
           resolve(router);
         })
         .catch(err => {
-          console.warn("[initRouter] 获取动态路由失败（已跳过）:", err.message || err);
+          console.warn(
+            "[initRouter] 获取动态路由失败（已跳过）:",
+            err.message || err
+          );
           resolve(router);
         });
     });
@@ -395,7 +442,7 @@ function addAsyncRoutes(arrRoutes: Array<RouteRecordRaw>) {
     } else if (v.component) {
       // 后端 component 存储的是 views/ 下的相对路径（如 business/diary/index）
       // 与 glob key（/src/views/business/diary/index.vue）做精确匹配
-      const componentPath = (v.component as string).replace(/^\//, "");
+      const componentPath = String(v.component).replace(/^\//, "");
       const index = modulesRoutesKeys.findIndex(ev => {
         // 从 glob key 中提取 views/ 之后的路径，去掉扩展名
         const relativePath = ev
@@ -408,8 +455,8 @@ function addAsyncRoutes(arrRoutes: Array<RouteRecordRaw>) {
       } else {
         console.warn(
           `[addAsyncRoutes] 组件匹配失败: component="${v.component}", ` +
-          `期望相对路径="${componentPath}", ` +
-          `可用 glob keys=`,
+            `期望相对路径="${componentPath}", ` +
+            `可用 glob keys=`,
           modulesRoutesKeys
         );
       }

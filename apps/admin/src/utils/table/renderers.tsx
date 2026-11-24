@@ -1,6 +1,4 @@
 import dayjs from "dayjs";
-import { h } from "vue";
-import { ElTag, ElImage } from "element-plus";
 
 /** 心情映射表 */
 export const moodMap = {
@@ -28,7 +26,9 @@ export function renderMoodTag(mood: string) {
 }
 
 /** 渲染标签列表 */
-export function renderTags(tags: Array<{ id?: string; name?: string } | string>) {
+export function renderTags(
+  tags: Array<{ id?: string; name?: string } | string>
+) {
   if (!tags?.length) return "-";
   return (
     <div class="flex flex-wrap gap-1">
@@ -57,7 +57,12 @@ export function renderImagePreview(urls: string[], size = 40) {
 
 /** 渲染带数字的标签 */
 export function renderCountTag(count: number, suffix = "次") {
-  return <el-tag type="success">{count}{suffix}</el-tag>;
+  return (
+    <el-tag type="success">
+      {count}
+      {suffix}
+    </el-tag>
+  );
 }
 
 /** 通用表格列工厂 */
@@ -68,8 +73,8 @@ export function createColumns(config: {
   showId?: boolean;
   /** 额外的列 */
   extra?: any[];
-  /** 操作列 */
-  operation?: { width?: number };
+  /** 操作列：true 用默认宽度，也可传对象自定义宽度 */
+  operation?: boolean | { width?: number };
 }) {
   const cols: any[] = [];
 
@@ -89,7 +94,10 @@ export function createColumns(config: {
     cols.push({
       label: "操作",
       fixed: "right",
-      width: config.operation.width || 120,
+      width:
+        typeof config.operation === "object" && config.operation !== null
+          ? config.operation.width || 120
+          : 120,
       slot: "operation"
     });
   }

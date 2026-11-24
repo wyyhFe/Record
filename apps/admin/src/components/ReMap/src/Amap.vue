@@ -2,8 +2,6 @@
 import { reactive, getCurrentInstance, onBeforeMount, onUnmounted } from "vue";
 import { deviceDetection } from "@pureadmin/utils";
 import AMapLoader from "@amap/amap-jsapi-loader";
-import { mapJson } from "@/api/mock";
-import car from "@/assets/car.png";
 
 export interface MapConfigureInter {
   on: Fn;
@@ -65,47 +63,8 @@ onBeforeMount(() => {
       MarkerCluster = new AMap.MarkerCluster(map, [], {
         // 聚合网格像素大小
         gridSize: 80,
-        maxZoom: 14,
-        renderMarker(ctx) {
-          const { marker, data } = ctx;
-          if (Array.isArray(data) && data[0]) {
-            const { driver, plateNumber, orientation } = data[0];
-            const content = `<img style="transform: scale(1) rotate(${
-              360 - Number(orientation)
-            }deg);" src='${car}' />`;
-            marker.setContent(content);
-            marker.setLabel({
-              direction: "bottom",
-              //设置文本标注偏移量
-              offset: new AMap.Pixel(-4, 0),
-              //设置文本标注内容
-              content: `<div> ${plateNumber}(${driver})</div>`
-            });
-            marker.setOffset(new AMap.Pixel(-18, -10));
-            marker.on("click", ({ lnglat }) => {
-              map.setZoom(13); //设置地图层级
-              map.setCenter(lnglat);
-            });
-          }
-        }
+        maxZoom: 14
       });
-
-      // 获取模拟车辆信息
-      mapJson()
-        .then(({ code, data }) => {
-          if (code === 0) {
-            const points: object = data.map(v => {
-              return {
-                lnglat: [v.lng, v.lat],
-                ...v
-              };
-            });
-            if (MarkerCluster) MarkerCluster.setData(points);
-          }
-        })
-        .catch(err => {
-          console.log("err:", err);
-        });
 
       complete();
     })

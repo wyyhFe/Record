@@ -24,14 +24,14 @@ import { useMarkdownIt } from "@/composables/markdown-editor";
 const props = withDefaults(
   defineProps<{
     /** Markdown 源码 */
-    content: string;
+    content?: string;
     /** 是否深色模式 */
     dark?: boolean;
   }>(),
   {
     content: "",
-    dark: false,
-  },
+    dark: false
+  }
 );
 
 const { render } = useMarkdownIt();

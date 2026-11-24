@@ -26,12 +26,40 @@ export const usePermissionStore = defineStore("pure-permission", {
     /** 组装整体路由生成的菜单 */
     handleWholeMenus(routes: any[]) {
       const merged = this.constantMenus.concat(routes);
-      console.log("[handleWholeMenus] constantMenus:", this.constantMenus.length, "条 + routes:", routes.length, "条 =", merged.length, "条");
+      console.log(
+        "[handleWholeMenus] constantMenus:",
+        this.constantMenus.length,
+        "条 + routes:",
+        routes.length,
+        "条 =",
+        merged.length,
+        "条"
+      );
       const sorted = ascending(merged);
       const filtered = filterTree(sorted);
-      console.log("[handleWholeMenus] filterTree后:", filtered.length, "条, 明细:", filtered.map((r: any) => r.path + " (showLink=" + r.meta?.showLink + ", roles=" + JSON.stringify(r.meta?.roles) + ", children=" + (r.children?.length ?? 0) + ")"));
+      console.log(
+        "[handleWholeMenus] filterTree后:",
+        filtered.length,
+        "条, 明细:",
+        filtered.map(
+          (r: any) =>
+            r.path +
+            " (showLink=" +
+            r.meta?.showLink +
+            ", roles=" +
+            JSON.stringify(r.meta?.roles) +
+            ", children=" +
+            (r.children?.length ?? 0) +
+            ")"
+        )
+      );
       this.wholeMenus = filterNoPermissionTree(filtered);
-      console.log("[handleWholeMenus] filterNoPermissionTree后:", this.wholeMenus.length, "条, 明细:", this.wholeMenus.map((r: any) => r.path));
+      console.log(
+        "[handleWholeMenus] filterNoPermissionTree后:",
+        this.wholeMenus.length,
+        "条, 明细:",
+        this.wholeMenus.map((r: any) => r.path)
+      );
       this.flatteningRoutes = formatFlatteningRoutes(
         this.constantMenus.concat(routes) as any
       );

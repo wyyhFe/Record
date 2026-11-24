@@ -67,7 +67,10 @@ async function handleSave() {
 }
 
 function viewDocuments(row: KnowledgeBaseVO) {
-  router.push({ path: "/business/knowledge/detail", query: { id: row.id, name: row.name } });
+  router.push({
+    path: "/business/knowledge/detail",
+    query: { id: row.id, name: row.name }
+  });
 }
 
 const filteredList = ref<KnowledgeBaseVO[]>([]);
@@ -79,9 +82,14 @@ onMounted(() => {
 
 <template>
   <div class="main">
-    <el-form :inline="true" class="bg-bg_color px-8 pt-4 pb-4">
+    <el-form :inline="true" class="bg-bg_color px-8 py-4">
       <el-form-item label="知识库名称">
-        <el-input v-model="searchName" placeholder="搜索名称" clearable class="!w-[200px]" />
+        <el-input
+          v-model="searchName"
+          placeholder="搜索名称"
+          clearable
+          class="w-50!"
+        />
       </el-form-item>
       <el-form-item>
         <el-button type="primary" @click="loadList">搜索</el-button>
@@ -90,22 +98,31 @@ onMounted(() => {
     </el-form>
 
     <el-card shadow="hover" class="mx-4">
-      <el-table :data="baseList.filter(b => !searchName || b.name.includes(searchName))" v-loading="loading" stripe>
+      <el-table
+        v-loading="loading"
+        :data="baseList.filter(b => !searchName || b.name.includes(searchName))"
+        stripe
+      >
         <el-table-column label="ID" prop="id" width="80" />
         <el-table-column label="名称" prop="name" min-width="160" />
         <el-table-column label="编码" prop="code" width="140" />
-        <el-table-column label="描述" prop="description" min-width="200" show-overflow-tooltip />
+        <el-table-column
+          label="描述"
+          prop="description"
+          min-width="200"
+          show-overflow-tooltip
+        />
         <el-table-column label="状态" prop="status" width="100">
           <template #default="{ row }">
             <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'">
-              {{ row.status === 'ACTIVE' ? '启用' : row.status }}
+              {{ row.status === "ACTIVE" ? "启用" : row.status }}
             </el-tag>
           </template>
         </el-table-column>
         <el-table-column label="可见性" prop="visibility" width="100">
           <template #default="{ row }">
             <el-tag :type="row.visibility === 'PUBLIC' ? 'warning' : 'info'">
-              {{ row.visibility === 'PUBLIC' ? '公开' : '私有' }}
+              {{ row.visibility === "PUBLIC" ? "公开" : "私有" }}
             </el-tag>
           </template>
         </el-table-column>
@@ -113,23 +130,41 @@ onMounted(() => {
         <el-table-column label="创建时间" prop="createdAt" width="180" />
         <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" link @click="viewDocuments(row as unknown as KnowledgeBaseVO)">文档管理</el-button>
+            <el-button
+              type="primary"
+              link
+              @click="viewDocuments(row as unknown as KnowledgeBaseVO)"
+              >文档管理</el-button
+            >
           </template>
         </el-table-column>
       </el-table>
     </el-card>
 
     <!-- 新建/编辑知识库对话框 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑知识库' : '新建知识库'" width="500px">
+    <el-dialog
+      v-model="dialogVisible"
+      :title="isEdit ? '编辑知识库' : '新建知识库'"
+      width="500px"
+    >
       <el-form :model="formData" label-width="80px">
         <el-form-item label="名称" required>
           <el-input v-model="formData.name" placeholder="请输入知识库名称" />
         </el-form-item>
         <el-form-item label="编码">
-          <el-input v-model="formData.code" placeholder="可选，唯一标识" :disabled="isEdit" />
+          <el-input
+            v-model="formData.code"
+            placeholder="可选，唯一标识"
+            :disabled="isEdit"
+          />
         </el-form-item>
         <el-form-item label="描述">
-          <el-input v-model="formData.description" type="textarea" :rows="3" placeholder="可选" />
+          <el-input
+            v-model="formData.description"
+            type="textarea"
+            :rows="3"
+            placeholder="可选"
+          />
         </el-form-item>
         <el-form-item label="可见性">
           <el-radio-group v-model="formData.visibility">

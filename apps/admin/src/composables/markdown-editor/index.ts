@@ -6,5 +6,5 @@ export type {
   MarkdownEditorConfig,
   UseCodeMirrorReturn,
   MarkdownItConfig,
-  UseMarkdownItReturn,
+  UseMarkdownItReturn
 } from "./types";

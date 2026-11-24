@@ -46,11 +46,9 @@ type CheckinTagVO = {
 
 /** 获取打卡任务列表 */
 export const getCheckinTaskList = (params?: object) => {
-  return http.request<PageResult<CheckinTaskVO>>(
-    "get",
-    "/checkin/tasks/list",
-    { params }
-  );
+  return http.request<PageResult<CheckinTaskVO>>("get", "/checkin/tasks/list", {
+    params
+  });
 };
 
 /** 获取打卡记录列表 */

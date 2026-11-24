@@ -5,6 +5,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      time: '01:00' # UTC = 北京时间 09:00（不填则由 GitHub 随机安排，可能落在凌晨）
     groups:
       actions:
         patterns:
@@ -15,6 +16,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      time: '01:00' # UTC = 北京时间 09:00（不填则由 GitHub 随机安排，可能落在凌晨）
     groups:
       root-npm:
         patterns:
@@ -25,6 +27,7 @@ updates:
     directory: /apps/web
     schedule:
       interval: weekly
+      time: '01:00' # UTC = 北京时间 09:00（不填则由 GitHub 随机安排，可能落在凌晨）
     groups:
       web-npm:
         patterns:
@@ -34,6 +37,7 @@ updates:
     directory: /apps/desktop
     schedule:
       interval: weekly
+      time: '01:00' # UTC = 北京时间 09:00（不填则由 GitHub 随机安排，可能落在凌晨）
     groups:
       desktop-npm:
         patterns:
@@ -44,6 +48,7 @@ updates:
     directory: /apps/admin
     schedule:
       interval: weekly
+      time: '01:00' # UTC = 北京时间 09:00（不填则由 GitHub 随机安排，可能落在凌晨）
     groups:
       admin-pnpm:
         patterns:
@@ -54,6 +59,7 @@ updates:
     directory: /apps/server
     schedule:
       interval: weekly
+      time: '01:00' # UTC = 北京时间 09:00（不填则由 GitHub 随机安排，可能落在凌晨）
     groups:
       maven:
         patterns:

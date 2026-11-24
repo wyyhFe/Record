@@ -34,12 +34,32 @@ jobs:
           java-version: '21'
           cache: maven
 
+      - name: Diagnose（POM 下载与缓存状态，用于排查 CI/本地不一致）
+        working-directory: apps/server
+        run: |
+          echo "== pom 校验和与关键行（cat -A 显示不可见字符）=="
+          md5sum pom.xml
+          sed -n '48,58p' pom.xml | cat -A
+          echo "== Maven 版本 =="
+          ./mvnw --version | head -2
+          echo "== setup-java 缓存里的 spring-boot-dependencies BOM 是否含 aop 条目 =="
+          grep -n "spring-boot-starter-aop" ~/.m2/repository/org/springframework/boot/spring-boot-dependencies/3.5.3/spring-boot-dependencies-3.5.3.pom 2>/dev/null | head -3 || echo "(BOM 不在缓存中——将由本次构建首次下载)"
+
       - name: Build & verify（单元测试无需数据库）
         working-directory: apps/server
         run: |
           chmod +x mvnw
-          ./mvnw --version
           ./mvnw -B -ntp -e verify
+
+      - name: Diagnose on failure（失败后导出模型构建关键证据）
+        if: failure()
+        working-directory: apps/server
+        run: |
+          echo "== 下载后的 BOM（aop 条目 + 前 5 行）=="
+          ls -la ~/.m2/repository/org/springframework/boot/spring-boot-dependencies/3.5.3/ 2>/dev/null || echo "(BOM 目录不存在)"
+          grep -n "spring-boot-starter-aop" ~/.m2/repository/org/springframework/boot/spring-boot-dependencies/3.5.3/spring-boot-dependencies-3.5.3.pom 2>/dev/null | head -5 || echo "(BOM 无 aop 条目！)"
+          echo "== parent POM 目录 =="
+          ls -la ~/.m2/repository/org/springframework/boot/spring-boot-starter-parent/3.5.3/ 2>/dev/null || echo "(parent 目录不存在)"
 
       - name: Upload jar artifact
         if: github.event_name == 'push'

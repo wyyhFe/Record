@@ -52,6 +52,9 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aop</artifactId>
+            <!-- 显式版本：CI(ubuntu) 模型构建曾报 "version for spring-boot-starter-aop is missing"（本地复现不出），
+                 跟随父 POM 版本（${project.parent.version}），父版本升级时自动同步 -->
+            <version>${project.parent.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

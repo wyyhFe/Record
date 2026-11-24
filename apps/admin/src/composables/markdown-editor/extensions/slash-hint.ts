@@ -1,5 +1,11 @@
 import { RangeSet } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, ViewPlugin, ViewUpdate } from "@codemirror/view";
+import {
+  Decoration,
+  type DecorationSet,
+  type EditorView,
+  ViewPlugin,
+  type ViewUpdate
+} from "@codemirror/view";
 
 /**
  * 空行 Slash 提示装饰
@@ -26,7 +32,7 @@ function buildDecorations(view: EditorView): DecorationSet {
   decorations.push({
     from: line.from,
     to: line.from,
-    value: lineHint,
+    value: lineHint
   });
 
   return RangeSet.of(decorations, true);
@@ -45,8 +51,8 @@ const slashHintPlugin = ViewPlugin.fromClass(
     }
   },
   {
-    decorations: (v) => v.decorations,
-  },
+    decorations: v => v.decorations
+  }
 );
 
 export const slashHintExtension = [slashHintPlugin];

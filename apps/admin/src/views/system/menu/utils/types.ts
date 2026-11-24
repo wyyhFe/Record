@@ -1,4 +1,6 @@
 interface FormItemProps {
+  /** 菜单ID（编辑时存在，新增时为 undefined）*/
+  id?: number;
   /** 菜单类型（0代表菜单、1代表iframe、2代表外链、3代表按钮）*/
   menuType: number;
   higherMenuOptions: Record<string, unknown>[];

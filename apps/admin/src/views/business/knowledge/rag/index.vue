@@ -113,7 +113,11 @@ function onQuery() {
       <el-row :gutter="16" class="mb-4">
         <el-col :span="8">
           <el-form-item label="知识库">
-            <el-select v-model="selectedBaseId" placeholder="选择知识库" class="w-full">
+            <el-select
+              v-model="selectedBaseId"
+              placeholder="选择知识库"
+              class="w-full"
+            >
               <el-option
                 v-for="b in baseList"
                 :key="b.id"
@@ -138,7 +142,7 @@ function onQuery() {
           @keyup.enter="onQuery"
         />
         <el-button type="primary" :loading="loading" @click="onQuery">
-          {{ activeTab === 'search' ? '检索' : '问答' }}
+          {{ activeTab === "search" ? "检索" : "问答" }}
         </el-button>
       </div>
 
@@ -156,38 +160,55 @@ function onQuery() {
           </div>
 
           <div v-if="ragSources.length > 0">
-            <h4 class="text-sm text-gray-500 mb-2">参考来源（{{ ragSources.length }} 条）</h4>
+            <h4 class="text-sm text-gray-500 mb-2">
+              参考来源（{{ ragSources.length }} 条）
+            </h4>
             <div v-for="(src, i) in ragSources" :key="i" class="mb-2">
-              <el-card shadow="never" class="!border-gray-200">
+              <el-card shadow="never" class="border-gray-200!">
                 <div class="text-xs text-gray-400 mb-1">
-                  #{{ src.chunkId }} · {{ src.documentTitle }} · 切片 {{ src.chunkIndex }}
-                  <span class="ml-2">得分: {{ src.relevanceScore?.toFixed(2) }}</span>
+                  #{{ src.chunkId }} · {{ src.documentTitle }} · 切片
+                  {{ src.chunkIndex }}
+                  <span class="ml-2"
+                    >得分: {{ src.relevanceScore?.toFixed(2) }}</span
+                  >
                 </div>
                 <p class="text-sm whitespace-pre-wrap">{{ src.content }}</p>
               </el-card>
             </div>
           </div>
 
-          <el-empty v-if="!loading && !ragAnswer && !ragSources.length" description="输入问题后点击「问答」开始" />
+          <el-empty
+            v-if="!loading && !ragAnswer && !ragSources.length"
+            description="输入问题后点击「问答」开始"
+          />
         </el-tab-pane>
 
         <!-- 语义检索 -->
         <el-tab-pane label="语义检索" name="search">
-          <div v-if="searchResult.length > 0" class="mb-2 text-sm text-gray-500">
+          <div
+            v-if="searchResult.length > 0"
+            class="mb-2 text-sm text-gray-500"
+          >
             共命中 {{ searchTotal }} 条结果
           </div>
 
           <div v-for="(hit, i) in searchResult" :key="i" class="mb-2">
-            <el-card shadow="never" class="!border-gray-200">
+            <el-card shadow="never" class="border-gray-200!">
               <div class="text-xs text-gray-400 mb-1">
-                #{{ hit.chunkId }} · {{ hit.documentTitle }} · 切片 {{ hit.chunkIndex }}
-                <span class="ml-2">得分: {{ hit.relevanceScore?.toFixed(2) }}</span>
+                #{{ hit.chunkId }} · {{ hit.documentTitle }} · 切片
+                {{ hit.chunkIndex }}
+                <span class="ml-2"
+                  >得分: {{ hit.relevanceScore?.toFixed(2) }}</span
+                >
               </div>
               <p class="text-sm whitespace-pre-wrap">{{ hit.content }}</p>
             </el-card>
           </div>
 
-          <el-empty v-if="!loading && !searchResult.length" description="输入查询后点击「检索」开始" />
+          <el-empty
+            v-if="!loading && !searchResult.length"
+            description="输入查询后点击「检索」开始"
+          />
         </el-tab-pane>
       </el-tabs>
     </el-card>

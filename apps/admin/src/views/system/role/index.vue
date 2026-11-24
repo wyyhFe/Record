@@ -52,9 +52,13 @@ async function handleAssign(row: any) {
   menuList.value = handleTree(menus || []);
 
   // 加载角色已有菜单 ID
-  const { data: ids } = await http.request<any>("get", "/system/role/menu-ids", {
-    params: { id: row.id }
-  });
+  const { data: ids } = await http.request<any>(
+    "get",
+    "/system/role/menu-ids",
+    {
+      params: { id: row.id }
+    }
+  );
   checkedMenus.value = ids || [];
 
   assignDialogVisible.value = true;
@@ -66,9 +70,13 @@ async function handleAssignSave() {
   const halfChecked = menuTreeRef.value?.getHalfCheckedKeys() || [];
   const allIds = [...checked, ...halfChecked].map(Number);
 
-  await http.request("post", `/system/role/assign-menus?roleId=${assignForm.value.id}`, {
-    data: allIds
-  });
+  await http.request(
+    "post",
+    `/system/role/assign-menus?roleId=${assignForm.value.id}`,
+    {
+      data: allIds
+    }
+  );
   message("权限分配成功", { type: "success" });
   assignDialogVisible.value = false;
 }
@@ -89,33 +97,46 @@ onMounted(loadRoles);
       <el-button type="primary" @click="handleAdd()">新增角色</el-button>
     </div>
 
-    <el-table :data="roleList" v-loading="loading" border>
+    <el-table v-loading="loading" :data="roleList" border>
       <el-table-column prop="name" label="角色标识" min-width="120" />
       <el-table-column prop="label" label="角色名称" min-width="120" />
       <el-table-column prop="status" label="状态" width="100">
         <template #default="{ row }">
-          <el-tag :type="row.status === 'ENABLED' ? 'success' : 'danger'" size="small">
-            {{ row.status === 'ENABLED' ? '启用' : '禁用' }}
+          <el-tag
+            :type="row.status === 'ENABLED' ? 'success' : 'danger'"
+            size="small"
+          >
+            {{ row.status === "ENABLED" ? "启用" : "禁用" }}
           </el-tag>
         </template>
       </el-table-column>
       <el-table-column prop="remark" label="备注" min-width="200" />
       <el-table-column prop="createdAt" label="创建时间" min-width="160">
         <template #default="{ row }">
-          {{ row.createdAt?.replace('T', ' ') }}
+          {{ row.createdAt?.replace("T", " ") }}
         </template>
       </el-table-column>
       <el-table-column label="操作" width="280" fixed="right">
         <template #default="{ row }">
-          <el-button size="small" type="primary" @click="handleEdit(row)">编辑</el-button>
-          <el-button size="small" type="warning" @click="handleAssign(row)">分配权限</el-button>
-          <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
+          <el-button size="small" type="primary" @click="handleEdit(row)"
+            >编辑</el-button
+          >
+          <el-button size="small" type="warning" @click="handleAssign(row)"
+            >分配权限</el-button
+          >
+          <el-button size="small" type="danger" @click="handleDelete(row)"
+            >删除</el-button
+          >
         </template>
       </el-table-column>
     </el-table>
 
     <!-- 新增/编辑角色弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="roleForm.id ? '编辑角色' : '新增角色'" width="500px">
+    <el-dialog
+      v-model="dialogVisible"
+      :title="roleForm.id ? '编辑角色' : '新增角色'"
+      width="500px"
+    >
       <el-form :model="roleForm" label-width="100px">
         <el-form-item label="角色标识">
           <el-input v-model="roleForm.name" placeholder="如：admin" />

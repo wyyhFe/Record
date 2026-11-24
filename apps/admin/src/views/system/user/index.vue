@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import type { FormInstance } from "element-plus";
 import { useUser } from "./utils/hook";
 
 defineOptions({ name: "UserManage" });
 
 const tableRef = ref();
 const treeRef = ref();
+const formRef = ref<FormInstance>();
 
 const {
   form,
@@ -28,14 +30,14 @@ const {
       ref="formRef"
       :inline="true"
       :model="form"
-      class="bg-bg_color px-8 pt-4 pb-4"
+      class="bg-bg_color px-8 py-4"
     >
       <el-form-item label="昵称" prop="nickname">
         <el-input
           v-model="form.nickname"
           placeholder="请输入昵称"
           clearable
-          class="!w-[200px]"
+          class="w-50!"
         />
       </el-form-item>
       <el-form-item label="登录方式" prop="loginType">
@@ -43,7 +45,7 @@ const {
           v-model="form.loginType"
           placeholder="请选择"
           clearable
-          class="!w-[120px]"
+          class="w-30!"
         >
           <el-option label="微信" value="WECHAT" />
           <el-option label="GitHub" value="GITHUB" />
@@ -55,7 +57,7 @@ const {
           v-model="form.status"
           placeholder="请选择"
           clearable
-          class="!w-[120px]"
+          class="w-30!"
         >
           <el-option label="启用" value="ENABLED" />
           <el-option label="禁用" value="DISABLED" />
@@ -65,7 +67,7 @@ const {
         <el-button type="primary" :icon="Search" @click="onSearch">
           搜索
         </el-button>
-        <el-button :icon="Refresh" @click="resetForm(formRef?.formEl)">
+        <el-button :icon="Refresh" @click="resetForm(formRef)">
           重置
         </el-button>
       </el-form-item>

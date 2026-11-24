@@ -1,14 +1,35 @@
-import { ref, shallowRef } from "vue";
-import { EditorView, keymap, lineNumbers, drawSelection, highlightActiveLine, highlightActiveLineGutter } from "@codemirror/view";
+import { shallowRef } from "vue";
+import {
+  EditorView,
+  keymap,
+  lineNumbers,
+  drawSelection,
+  highlightActiveLine,
+  highlightActiveLineGutter
+} from "@codemirror/view";
 import { EditorState, Compartment } from "@codemirror/state";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { GFM, Subscript, Superscript } from "@lezer/markdown";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab
+} from "@codemirror/commands";
+import {
+  autocompletion,
+  completionKeymap,
+  closeBrackets,
+  closeBracketsKeymap
+} from "@codemirror/autocomplete";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { lintKeymap } from "@codemirror/lint";
-import { syntaxHighlighting, defaultHighlightStyle, bracketMatching, foldGutter, indentOnInput } from "@codemirror/language";
+import {
+  bracketMatching,
+  foldGutter,
+  indentOnInput
+} from "@codemirror/language";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { getThemeExtensions } from "./theme";
 import { slashCommandSource } from "./extensions/slash-command";
@@ -61,7 +82,7 @@ export function useCodeMirror(): UseCodeMirrorReturn {
       markdown({
         base: markdownLanguage,
         codeLanguages: languages,
-        extensions: [GFM, Subscript, Superscript],
+        extensions: [GFM, Subscript, Superscript]
       }),
 
       // 历史记录
@@ -71,16 +92,16 @@ export function useCodeMirror(): UseCodeMirrorReturn {
       autocompletion({
         override: [slashCommandSource],
         icons: false,
-        defaultKeymap: true,
+        defaultKeymap: true
       }),
 
       // Slash 空行提示
       slashHintExtension,
 
       // 编辑器内容变更监听 + 钩子分发
-      EditorView.updateListener.of((update) => {
+      EditorView.updateListener.of(update => {
         // 分发到所有注册的钩子
-        updateCallbacks.forEach((cb) => cb(update));
+        updateCallbacks.forEach(cb => cb(update));
 
         // 原有的 onChange 回调
         if (update.docChanged) {
@@ -96,15 +117,16 @@ export function useCodeMirror(): UseCodeMirrorReturn {
         ...closeBracketsKeymap,
         ...searchKeymap,
         ...lintKeymap,
-        indentWithTab,
-      ]),
+        indentWithTab
+      ])
     ];
 
     // 只读模式（使用 Compartment 支持动态切换）
     if (config.readOnly) {
       const readOnlyCompartment = new Compartment();
       extensions.push(readOnlyCompartment.of(EditorState.readOnly.of(true)));
-      (config as Record<string, unknown>).__readOnlyCompartment = readOnlyCompartment;
+      (config as Record<string, unknown>).__readOnlyCompartment =
+        readOnlyCompartment;
     }
 
     // 主题
@@ -125,18 +147,21 @@ export function useCodeMirror(): UseCodeMirrorReturn {
   /**
    * 初始化编辑器
    */
-  function init(container: HTMLElement, config: MarkdownEditorConfig = {}): EditorView {
+  function init(
+    container: HTMLElement,
+    config: MarkdownEditorConfig = {}
+  ): EditorView {
     // 如果已有实例，先销毁
     destroy();
 
     const state = EditorState.create({
       doc: config.initialValue ?? "",
-      extensions: buildExtensions(config),
+      extensions: buildExtensions(config)
     });
 
     const editorView = new EditorView({
       state,
-      parent: container,
+      parent: container
     });
 
     view.value = editorView;
@@ -170,8 +195,8 @@ export function useCodeMirror(): UseCodeMirrorReturn {
       changes: {
         from: 0,
         to: view.value.state.doc.length,
-        insert: content,
-      },
+        insert: content
+      }
     });
   }
 
@@ -189,7 +214,7 @@ export function useCodeMirror(): UseCodeMirrorReturn {
     getValue,
     setValue,
     focus,
-    onViewUpdate,
+    onViewUpdate
   };
 }
 
@@ -202,7 +227,9 @@ export function useCodeMirror(): UseCodeMirrorReturn {
  * - drop 事件：检测 DragEvent 中的 image 文件
  * - 上传过程中显示 loading widget placeholder
  */
-function buildImageUploadExtension(onUploadImage: (file: File) => Promise<string>) {
+function buildImageUploadExtension(
+  onUploadImage: (file: File) => Promise<string>
+) {
   return EditorView.domEventHandlers({
     paste(event, view) {
       const items = event.clipboardData?.items;
@@ -233,7 +260,7 @@ function buildImageUploadExtension(onUploadImage: (file: File) => Promise<string
           break;
         }
       }
-    },
+    }
   });
 }
 
@@ -244,7 +271,7 @@ function buildImageUploadExtension(onUploadImage: (file: File) => Promise<string
 async function handleImageUpload(
   view: EditorView,
   file: File,
-  uploadFn: (file: File) => Promise<string>,
+  uploadFn: (file: File) => Promise<string>
 ) {
   const placeholder = `![上传中... ${file.name}]()`;
 
@@ -254,20 +281,20 @@ async function handleImageUpload(
   const to = pos + placeholder.length;
 
   view.dispatch({
-    changes: { from: pos, insert: placeholder },
+    changes: { from: pos, insert: placeholder }
   });
 
   try {
     const url = await uploadFn(file);
     // 替换占位符为实际图片
     view.dispatch({
-      changes: { from, to, insert: `![${file.name}](${url})` },
+      changes: { from, to, insert: `![${file.name}](${url})` }
     });
   } catch (err) {
     console.error("图片上传失败:", err);
     // 移除占位符
     view.dispatch({
-      changes: { from, to, insert: "" },
+      changes: { from, to, insert: "" }
     });
   }
 }

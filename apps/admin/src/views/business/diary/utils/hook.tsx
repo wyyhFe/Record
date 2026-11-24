@@ -125,7 +125,9 @@ export function useDiary() {
     for (const id of selectedIds.value) {
       await deleteDiary(id);
     }
-    message(`批量删除${selectedIds.value.length}条日记成功`, { type: "success" });
+    message(`批量删除${selectedIds.value.length}条日记成功`, {
+      type: "success"
+    });
     selectedIds.value = [];
     onSearch();
   }

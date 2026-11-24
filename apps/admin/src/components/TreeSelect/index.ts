@@ -1,4 +1,4 @@
-import { defineComponent, h, ref, watch, computed, type PropType } from "vue";
+import { defineComponent, h, ref, type PropType } from "vue";
 import { ElTreeSelect } from "element-plus";
 
 /** 树形选择组件 */

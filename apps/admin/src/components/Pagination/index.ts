@@ -57,7 +57,12 @@ export default defineComponent({
       default: true
     }
   },
-  emits: ["update:currentPage", "update:pageSize", "currentChange", "sizeChange"],
+  emits: [
+    "update:currentPage",
+    "update:pageSize",
+    "currentChange",
+    "sizeChange"
+  ],
   setup(props, { emit }) {
     const computedLayout = computed(() => {
       if (!props.showSizeChanger) {
@@ -77,19 +82,23 @@ export default defineComponent({
     };
 
     return () =>
-      h("div", { class: "pagination-container", style: { padding: "10px 0" } }, [
-        h(ElPagination, {
-          currentPage: props.currentPage,
-          pageSize: props.pageSize,
-          total: props.total,
-          pageSizes: props.pageSizes,
-          layout: computedLayout.value,
-          background: props.background,
-          small: props.small,
-          hideOnSinglePage: props.hideOnSinglePage,
-          onCurrentChange: handleCurrentChange,
-          onSizeChange: handleSizeChange
-        })
-      ]);
+      h(
+        "div",
+        { class: "pagination-container", style: { padding: "10px 0" } },
+        [
+          h(ElPagination, {
+            currentPage: props.currentPage,
+            pageSize: props.pageSize,
+            total: props.total,
+            pageSizes: props.pageSizes,
+            layout: computedLayout.value,
+            background: props.background,
+            small: props.small,
+            hideOnSinglePage: props.hideOnSinglePage,
+            onCurrentChange: handleCurrentChange,
+            onSizeChange: handleSizeChange
+          })
+        ]
+      );
   }
 });

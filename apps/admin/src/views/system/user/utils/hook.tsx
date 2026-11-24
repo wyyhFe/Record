@@ -1,12 +1,9 @@
 import dayjs from "dayjs";
 import roleForm from "../form/role.vue";
-import editForm from "../form/index.vue";
-import { handleTree } from "@/utils/tree";
 import { message } from "@/utils/message";
 import { resolveImage } from "@/utils/image";
-import { usePublicHooks } from "../../hooks";
 import { addDialog } from "@/components/ReDialog";
-import type { FormItemProps, RoleFormItemProps } from "../utils/types";
+import type { RoleFormItemProps } from "../utils/types";
 import type { PaginationProps } from "@pureadmin/table";
 import { deviceDetection } from "@pureadmin/utils";
 import {
@@ -16,27 +13,16 @@ import {
   assignUserRoles,
   updateUserStatus
 } from "@/api/system";
-import {
-  type Ref,
-  h,
-  ref,
-  toRaw,
-  reactive,
-  onMounted
-} from "vue";
+import { type Ref, h, ref, toRaw, reactive, onMounted } from "vue";
 
-export function useUser(tableRef: Ref, treeRef: Ref) {
+export function useUser(_tableRef: Ref, _treeRef: Ref) {
   const form = reactive({
     nickname: "",
     loginType: "",
     status: ""
   });
-  const formRef = ref();
-  const ruleFormRef = ref();
   const dataList = ref([]);
   const loading = ref(true);
-  const switchLoadMap = ref({});
-  const { switchStyle } = usePublicHooks();
   const treeData = ref([]);
   const treeLoading = ref(false);
   const selectedNum = ref(0);
@@ -70,7 +56,13 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
           src={resolveImage(row.avatarPath)}
           class="size-6 rounded-full align-middle"
         >
-          {{ error: () => <el-icon size={24}><i class="ep:avatar" /></el-icon> }}
+          {{
+            error: () => (
+              <el-icon size={24}>
+                <i class="ep:avatar" />
+              </el-icon>
+            )
+          }}
         </el-image>
       )
     },
@@ -180,7 +172,7 @@ export function useUser(tableRef: Ref, treeRef: Ref) {
       contentRenderer: () => h(roleForm),
       beforeSure: (done, { options }) => {
         const curData = options.props.formInline as RoleFormItemProps;
-        assignUserRoles(row.id, curData.ids).then(() => {
+        assignUserRoles(row.id, curData.ids as unknown as number[]).then(() => {
           message(`角色分配成功`, { type: "success" });
           done();
         });

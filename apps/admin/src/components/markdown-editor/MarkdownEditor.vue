@@ -1,7 +1,7 @@
 <template>
   <div class="markdown-editor">
     <!-- 工具栏 -->
-    <div class="editor-toolbar" v-if="!readOnly">
+    <div v-if="!readOnly" class="editor-toolbar">
       <template v-for="item in toolbarItems" :key="item.label">
         <!-- 代码块按钮：带语言选择 popover -->
         <el-popover
@@ -14,7 +14,7 @@
         >
           <template #reference>
             <button :title="item.tooltip" class="toolbar-btn">
-              <span v-if="item.html" v-html="item.html"></span>
+              <span v-if="item.html" v-html="item.html" />
               <span v-else>{{ item.label }}</span>
             </button>
           </template>
@@ -46,13 +46,13 @@
           :class="{ divider: item.divider }"
           @click="item.action"
         >
-          <span v-if="item.html" v-html="item.html"></span>
+          <span v-if="item.html" v-html="item.html" />
           <span v-else>{{ item.label }}</span>
         </button>
       </template>
     </div>
     <!-- 编辑器容器 -->
-    <div class="cm-editor-wrapper" ref="containerRef"></div>
+    <div ref="containerRef" class="cm-editor-wrapper" />
 
     <!-- 浮动格式菜单（选中文字时出现） -->
     <EditorFloatingMenu
@@ -65,13 +65,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-  ref,
-  onMounted,
-  onBeforeUnmount,
-  watch,
-  nextTick,
-} from "vue";
+import { ref, onMounted, onBeforeUnmount, watch, nextTick } from "vue";
 import { useCodeMirror } from "@/composables/markdown-editor";
 import type { MarkdownEditorConfig } from "@/composables/markdown-editor";
 import { useFloatingMenu } from "@/composables/markdown-editor/use-floating-menu";
@@ -90,8 +84,8 @@ const props = withDefaults(
     modelValue: "",
     placeholder: "开始写作...",
     readOnly: false,
-    dark: false,
-  },
+    dark: false
+  }
 );
 
 // ========== Emits ==========
@@ -102,7 +96,8 @@ const emit = defineEmits<{
 
 // ========== CM6 实例 ==========
 const containerRef = ref<HTMLDivElement | null>(null);
-const { view, init, destroy, getValue, setValue, focus, onViewUpdate } = useCodeMirror();
+const { view, init, destroy, getValue, setValue, focus, onViewUpdate } =
+  useCodeMirror();
 
 // 浮动菜单（选中文本时出现）
 const floatingMenu = useFloatingMenu({ view, onViewUpdate });
@@ -136,7 +131,7 @@ const codeLanguages = [
   { label: "CSS", value: "css", ext: ".css" },
   { label: "Shell", value: "bash", ext: ".sh" },
   { label: "Docker", value: "docker", ext: ".dockerfile" },
-  { label: "XML", value: "xml", ext: ".xml" },
+  { label: "XML", value: "xml", ext: ".xml" }
 ];
 
 function insertAround(before: string, after: string = before) {
@@ -148,7 +143,10 @@ function insertAround(before: string, after: string = before) {
   const end = from + before.length + insertText.length + after.length;
   view.value.dispatch({
     changes: { from, to, insert: before + insertText + after },
-    selection: { anchor: start + before.length, head: start + before.length + insertText.length },
+    selection: {
+      anchor: start + before.length,
+      head: start + before.length + insertText.length
+    }
   });
   focus();
 }
@@ -195,29 +193,52 @@ function insertCodeBlock(lang: string) {
 }
 
 const toolbarItems = ref<ToolbarItem[]>([
-  { label: "B", tooltip: "加粗 (Ctrl+B)", action: () => insertAround("**", "**") },
-  { label: "I", tooltip: "斜体 (Ctrl+I)", action: () => insertAround("*", "*") },
+  {
+    label: "B",
+    tooltip: "加粗 (Ctrl+B)",
+    action: () => insertAround("**", "**")
+  },
+  {
+    label: "I",
+    tooltip: "斜体 (Ctrl+I)",
+    action: () => insertAround("*", "*")
+  },
   { label: "S", tooltip: "删除线", action: () => insertAround("~~", "~~") },
   { label: "", tooltip: "", divider: true, action: () => {} },
   { label: "H1", tooltip: "一级标题", action: () => insertAtLineStart("# ") },
   { label: "H2", tooltip: "二级标题", action: () => insertAtLineStart("## ") },
   { label: "H3", tooltip: "三级标题", action: () => insertAtLineStart("### ") },
   { label: "", tooltip: "", divider: true, action: () => {} },
-  { label: "🔗", tooltip: "链接", action: () => {
-    if (!view.value) return;
-    const { from, to } = view.value.state.selection.main;
-    const selected = view.value.state.sliceDoc(from, to);
-    const text = selected || "链接文本";
-    const snippet = `[${text}](url)`;
-    view.value.dispatch({ changes: { from, to, insert: snippet } });
-    const urlStart = from + text.length + 3;
-    view.value.dispatch({ selection: { anchor: urlStart, head: urlStart + 3 } });
-    focus();
-  }},
-  { label: "🖼", tooltip: "图片", action: () => insertSnippet("![alt](url)", 2) },
+  {
+    label: "🔗",
+    tooltip: "链接",
+    action: () => {
+      if (!view.value) return;
+      const { from, to } = view.value.state.selection.main;
+      const selected = view.value.state.sliceDoc(from, to);
+      const text = selected || "链接文本";
+      const snippet = `[${text}](url)`;
+      view.value.dispatch({ changes: { from, to, insert: snippet } });
+      const urlStart = from + text.length + 3;
+      view.value.dispatch({
+        selection: { anchor: urlStart, head: urlStart + 3 }
+      });
+      focus();
+    }
+  },
+  {
+    label: "🖼",
+    tooltip: "图片",
+    action: () => insertSnippet("![alt](url)", 2)
+  },
   { label: "", tooltip: "", divider: true, action: () => {} },
   { label: "`", tooltip: "行内代码", action: () => insertAround("`", "`") },
-  { label: "```", tooltip: "代码块", type: "codeBlock", onSelect: insertCodeBlock },
+  {
+    label: "```",
+    tooltip: "代码块",
+    type: "codeBlock",
+    onSelect: insertCodeBlock
+  },
   { label: "⊞", tooltip: "表格", action: insertTable },
   { label: "", tooltip: "", divider: true, action: () => {} },
   { label: "❝", tooltip: "引用", action: () => insertAtLineStart("> ") },
@@ -225,7 +246,7 @@ const toolbarItems = ref<ToolbarItem[]>([
   { label: "1.", tooltip: "有序列表", action: () => insertAtLineStart("1. ") },
   { label: "☑", tooltip: "任务列表", action: insertTaskItem },
   { label: "", tooltip: "", divider: true, action: () => {} },
-  { label: "—", tooltip: "分割线", action: () => insertSnippet("\n---\n") },
+  { label: "—", tooltip: "分割线", action: () => insertSnippet("\n---\n") }
 ]);
 
 // ========== 初始化 ==========
@@ -240,15 +261,15 @@ onMounted(async () => {
     placeholder: props.placeholder,
     readOnly: props.readOnly,
     dark: props.dark,
-    onChange: (content) => {
+    onChange: content => {
       isInternalUpdate = true;
       emit("update:modelValue", content);
       nextTick(() => (isInternalUpdate = false));
     },
-    onReady: (editorView) => {
+    onReady: editorView => {
       emit("ready", editorView);
     },
-    onUploadImage: props.onUploadImage,
+    onUploadImage: props.onUploadImage
   };
 
   init(containerRef.value, config);
@@ -262,13 +283,13 @@ onBeforeUnmount(() => {
 // ========== 外部内容同步 ==========
 watch(
   () => props.modelValue,
-  (newVal) => {
+  newVal => {
     if (isInternalUpdate) return;
     if (!view.value) return;
     if (newVal !== view.value.state.doc.toString()) {
       setValue(newVal ?? "");
     }
-  },
+  }
 );
 
 // ========== 深色模式切换 ==========
@@ -285,11 +306,11 @@ watch(
         placeholder: props.placeholder,
         readOnly: props.readOnly,
         dark: props.dark,
-        onChange: (c) => emit("update:modelValue", c),
-        onUploadImage: props.onUploadImage,
+        onChange: c => emit("update:modelValue", c),
+        onUploadImage: props.onUploadImage
       });
     });
-  },
+  }
 );
 
 // ========== 暴露给父组件 ==========
@@ -302,7 +323,7 @@ defineExpose({
     if (!view.value) return "";
     const { from, to } = view.value.state.selection.main;
     return view.value.state.sliceDoc(from, to);
-  },
+  }
 });
 </script>
 

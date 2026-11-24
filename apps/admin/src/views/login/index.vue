@@ -336,14 +336,14 @@ const handleOAuthLogin = (provider: string) => {
                   link
                   type="info"
                   size="small"
-                  class="!text-xs !text-gray-400"
+                  class="text-xs! text-gray-400!"
                   @click="showMoreThirdParty = !showMoreThirdParty"
                 >
                   <span class="flex items-center gap-0.5">
                     {{ showMoreThirdParty ? "收起" : "更多登录方式" }}
                     <component
                       :is="showMoreThirdParty ? ArrowUp : ArrowDown"
-                      class="inline-block w-3 h-3"
+                      class="inline-block size-3"
                     />
                   </span>
                 </el-button>

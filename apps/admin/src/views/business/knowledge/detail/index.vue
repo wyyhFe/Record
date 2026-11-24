@@ -62,17 +62,18 @@ async function handleUpload() {
   } finally {
     uploading.value = false;
   }
-
 }
 
 function viewTasks(docId: number) {
   taskLoading.value = true;
   taskDialogVisible.value = true;
-  getKnowledgeTaskList(baseId, docId).then(({ data }) => {
-    taskList.value = data || [];
-  }).finally(() => {
-    taskLoading.value = false;
-  });
+  getKnowledgeTaskList(baseId, docId)
+    .then(({ data }) => {
+      taskList.value = data || [];
+    })
+    .finally(() => {
+      taskLoading.value = false;
+    });
 }
 
 function goBack() {
@@ -92,18 +93,33 @@ onMounted(() => {
     </div>
 
     <div class="mb-4">
-      <el-button type="primary" @click="uploadDialogVisible = true">上传文档</el-button>
+      <el-button type="primary" @click="uploadDialogVisible = true"
+        >上传文档</el-button
+      >
     </div>
 
     <el-card shadow="hover">
-      <el-table :data="documentList" v-loading="loading" stripe>
+      <el-table v-loading="loading" :data="documentList" stripe>
         <el-table-column label="ID" prop="id" width="70" />
         <el-table-column label="标题" prop="title" min-width="160" />
-        <el-table-column label="文件名" prop="fileName" min-width="200" show-overflow-tooltip />
+        <el-table-column
+          label="文件名"
+          prop="fileName"
+          min-width="200"
+          show-overflow-tooltip
+        />
         <el-table-column label="类型" prop="sourceType" width="100" />
         <el-table-column label="状态" prop="status" width="120">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'VECTORIZED' ? 'success' : row.status === 'FAILED' ? 'danger' : 'warning'">
+            <el-tag
+              :type="
+                row.status === 'VECTORIZED'
+                  ? 'success'
+                  : row.status === 'FAILED'
+                    ? 'danger'
+                    : 'warning'
+              "
+            >
               {{ row.status }}
             </el-tag>
           </template>
@@ -112,7 +128,9 @@ onMounted(() => {
         <el-table-column label="上传时间" prop="createdAt" width="180" />
         <el-table-column label="操作" width="120" fixed="right">
           <template #default="{ row }">
-            <el-button type="primary" link @click="viewTasks(row.id)">任务</el-button>
+            <el-button type="primary" link @click="viewTasks(row.id)"
+              >任务</el-button
+            >
           </template>
         </el-table-column>
       </el-table>
@@ -128,7 +146,7 @@ onMounted(() => {
           <el-upload
             :auto-upload="false"
             :show-file-list="true"
-            :on-change="(e) => handleFileChange(e.raw)"
+            :on-change="e => handleFileChange(e.raw)"
             :limit="1"
           >
             <el-button type="primary">选择文件</el-button>
@@ -137,23 +155,38 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <el-button @click="uploadDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="uploading" @click="handleUpload">上传</el-button>
+        <el-button type="primary" :loading="uploading" @click="handleUpload"
+          >上传</el-button
+        >
       </template>
     </el-dialog>
 
     <!-- 任务对话框 -->
     <el-dialog v-model="taskDialogVisible" title="解析任务" width="600px">
-      <el-table :data="taskList" v-loading="taskLoading" stripe>
+      <el-table v-loading="taskLoading" :data="taskList" stripe>
         <el-table-column label="任务类型" prop="taskType" width="120" />
         <el-table-column label="状态" prop="status" width="100">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'SUCCESS' ? 'success' : row.status === 'FAILED' ? 'danger' : 'warning'">
+            <el-tag
+              :type="
+                row.status === 'SUCCESS'
+                  ? 'success'
+                  : row.status === 'FAILED'
+                    ? 'danger'
+                    : 'warning'
+              "
+            >
               {{ row.status }}
             </el-tag>
           </template>
         </el-table-column>
         <el-table-column label="重试" prop="retryCount" width="60" />
-        <el-table-column label="错误信息" prop="lastError" min-width="200" show-overflow-tooltip />
+        <el-table-column
+          label="错误信息"
+          prop="lastError"
+          min-width="200"
+          show-overflow-tooltip
+        />
         <el-table-column label="开始时间" prop="startedAt" width="170" />
         <el-table-column label="结束时间" prop="finishedAt" width="170" />
       </el-table>

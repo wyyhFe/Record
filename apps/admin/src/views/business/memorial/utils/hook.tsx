@@ -2,12 +2,7 @@ import { message } from "@/utils/message";
 import { getMemorialList, deleteMemorial } from "@/api/memorial";
 import { reactive, ref, onMounted } from "vue";
 import type { PaginationProps } from "@pureadmin/table";
-import {
-  createColumns,
-  formatDateTime,
-  formatDate
-} from "@/utils/table";
-import { ElTag } from "element-plus";
+import { createColumns, formatDateTime, formatDate } from "@/utils/table";
 
 export function useMemorial() {
   const form = reactive({
@@ -43,7 +38,10 @@ export function useMemorial() {
         prop: "type",
         width: 100,
         cellRenderer: ({ row }) => {
-          const t = typeMap[row.type] || { text: row.type || "-", type: "info" as const };
+          const t = typeMap[row.type] || {
+            text: row.type || "-",
+            type: "info" as const
+          };
           return <el-tag type={t.type}>{t.text}</el-tag>;
         }
       },
@@ -63,7 +61,12 @@ export function useMemorial() {
           </el-tag>
         )
       },
-      { label: "备注", prop: "remark", minWidth: 150, showOverflowTooltip: true },
+      {
+        label: "备注",
+        prop: "remark",
+        minWidth: 150,
+        showOverflowTooltip: true
+      },
       {
         label: "创建时间",
         prop: "createdAt",
@@ -126,7 +129,9 @@ export function useMemorial() {
     for (const id of selectedIds.value) {
       await deleteMemorial(id);
     }
-    message(`批量删除${selectedIds.value.length}条纪念日成功`, { type: "success" });
+    message(`批量删除${selectedIds.value.length}条纪念日成功`, {
+      type: "success"
+    });
     selectedIds.value = [];
     onSearch();
   }

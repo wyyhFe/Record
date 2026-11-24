@@ -116,6 +116,10 @@ export const searchKnowledgeChunks = (
 };
 
 /** RAG 问答 */
-export const askRag = (data: { knowledgeBaseId: number; query: string; topK?: number }) => {
+export const askRag = (data: {
+  knowledgeBaseId: number;
+  query: string;
+  topK?: number;
+}) => {
   return http.request<any>("post", "/knowledge/rag/ask", { data });
 };

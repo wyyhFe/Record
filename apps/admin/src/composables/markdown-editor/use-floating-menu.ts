@@ -1,5 +1,5 @@
 import { ref, type Ref } from "vue";
-import type { UpdateHook } from "../use-codemirror";
+import type { UpdateHook } from "./types";
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import { getActiveStyles, toggleFormat, type FormatType } from "./utils/ast";
 
@@ -44,7 +44,7 @@ export function useFloatingMenu({ view, onViewUpdate }: EditorContext) {
     // 更新菜单位置（在选区上方居中）
     menuPos.value = {
       left: (start.left + end.right) / 2,
-      top: start.top - 8,
+      top: start.top - 8
     };
 
     // 查询当前激活的样式
@@ -64,6 +64,6 @@ export function useFloatingMenu({ view, onViewUpdate }: EditorContext) {
     isVisible,
     menuPos,
     activeFormats,
-    executeCommand,
+    executeCommand
   };
 }

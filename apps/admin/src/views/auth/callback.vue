@@ -15,7 +15,8 @@ const route = useRoute();
 const loading = ref(true);
 
 onMounted(async () => {
-  const { accessToken, refreshToken, userId, provider, roles, expiresIn } = route.query;
+  const { accessToken, refreshToken, userId, provider, roles, expiresIn } =
+    route.query;
 
   if (!accessToken || !refreshToken) {
     message("授权失败，未获取到登录信息", { type: "error" });
@@ -60,7 +61,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="w-full h-screen flex flex-col items-center justify-center gap-4">
+  <div class="w-full h-screen flex-c flex-col gap-4">
     <el-icon class="is-loading" :size="32" color="var(--el-color-primary)">
       <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
         <path

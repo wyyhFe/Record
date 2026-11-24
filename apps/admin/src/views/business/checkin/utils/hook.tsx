@@ -49,7 +49,12 @@ export function useCheckin() {
     showId: true,
     extra: [
       { label: "任务名称", prop: "name", minWidth: 150 },
-      { label: "描述", prop: "description", minWidth: 200, showOverflowTooltip: true },
+      {
+        label: "描述",
+        prop: "description",
+        minWidth: 200,
+        showOverflowTooltip: true
+      },
       {
         label: "开始日期",
         prop: "startDate",
@@ -90,7 +95,12 @@ export function useCheckin() {
         width: 120,
         formatter: ({ checkinDate }) => formatDate(checkinDate)
       },
-      { label: "备注", prop: "remark", minWidth: 150, showOverflowTooltip: true },
+      {
+        label: "备注",
+        prop: "remark",
+        minWidth: 150,
+        showOverflowTooltip: true
+      },
       {
         label: "心情",
         prop: "mood",
@@ -172,7 +182,9 @@ export function useCheckin() {
     for (const id of selectedTaskIds.value) {
       await deleteCheckinTask(id);
     }
-    message(`批量删除${selectedTaskIds.value.length}个任务成功`, { type: "success" });
+    message(`批量删除${selectedTaskIds.value.length}个任务成功`, {
+      type: "success"
+    });
     selectedTaskIds.value = [];
     onSearchTasks();
   }
@@ -230,7 +242,9 @@ export function useCheckin() {
     for (const id of selectedRecordIds.value) {
       await deleteCheckinRecord(id);
     }
-    message(`批量删除${selectedRecordIds.value.length}条记录成功`, { type: "success" });
+    message(`批量删除${selectedRecordIds.value.length}条记录成功`, {
+      type: "success"
+    });
     selectedRecordIds.value = [];
     onSearchRecords();
   }

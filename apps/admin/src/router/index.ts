@@ -16,7 +16,6 @@ import {
 } from "@pureadmin/utils";
 import {
   ascending,
-  getTopMenu,
   initRouter,
   isOneOfArray,
   getHistoryMode,
@@ -126,7 +125,15 @@ const whiteList = ["/login", "/auth/callback"];
 const { VITE_HIDE_HOME } = import.meta.env;
 
 router.beforeEach((to: ToRouteType, _from) => {
-  console.log("[router.beforeEach]", "to:", to.path, "from:", _from?.path, "userInfo:", !!storageLocal().getItem<DataInfo<number>>(userKey));
+  console.log(
+    "[router.beforeEach]",
+    "to:",
+    to.path,
+    "from:",
+    _from?.path,
+    "userInfo:",
+    !!storageLocal().getItem<DataInfo<number>>(userKey)
+  );
 
   to.meta.loaded = loadedPaths.has(to.path);
 
@@ -185,17 +192,22 @@ router.beforeEach((to: ToRouteType, _from) => {
         usePermissionStoreHook().wholeMenus.length === 0 &&
         to.path !== "/login"
       ) {
-        console.log("[router.beforeEach] 首次进入，调用 initRouter(), to.path=", to.path);
+        console.log(
+          "[router.beforeEach] 首次进入，调用 initRouter(), to.path=",
+          to.path
+        );
         // ✅ 关键修复：必须 return Promise，路由守卫才会等待
         return initRouter().then((router: Router) => {
-          console.log("[router.beforeEach] initRouter 完成，重新跳转:", to.fullPath);
+          console.log(
+            "[router.beforeEach] initRouter 完成，重新跳转:",
+            to.fullPath
+          );
           if (!useMultiTagsStoreHook().getMultiTagsCache) {
             const { path } = to;
             const route = findRouteByPath(
               path,
               router.options.routes[0].children
             );
-            const topMenu = getTopMenu(true);
             if (route && route.meta?.title) {
               if (isAllEmpty(route.parentId) && route.meta?.backstage) {
                 // 目录类型：取第一个子路由作为标签页

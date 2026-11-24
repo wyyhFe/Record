@@ -1,5 +1,5 @@
-import { defineComponent, h, ref, computed, type PropType } from "vue";
-import { ElImage, ElImageViewer } from "element-plus";
+import { defineComponent, h, computed, type PropType } from "vue";
+import { ElImage } from "element-plus";
 
 /** 图片预览组件 */
 export default defineComponent({
@@ -34,11 +34,7 @@ export default defineComponent({
     /** 图片填充模式 */
     fit: {
       type: String as PropType<
-        | "fill"
-        | "contain"
-        | "cover"
-        | "none"
-        | "scale-down"
+        "fill" | "contain" | "cover" | "none" | "scale-down"
       >,
       default: "cover"
     },
@@ -49,8 +45,6 @@ export default defineComponent({
     }
   },
   setup(props) {
-    const showViewer = ref(false);
-
     const previewList = computed(() => {
       if (props.previewSrcList?.length > 0) {
         return props.previewSrcList;
@@ -69,8 +63,14 @@ export default defineComponent({
           class: "image-preview",
           style: {
             display: "inline-block",
-            width: typeof props.width === "number" ? `${props.width}px` : props.width,
-            height: typeof props.height === "number" ? `${props.height}px` : props.height
+            width:
+              typeof props.width === "number"
+                ? `${props.width}px`
+                : props.width,
+            height:
+              typeof props.height === "number"
+                ? `${props.height}px`
+                : props.height
           }
         },
         [
@@ -83,7 +83,10 @@ export default defineComponent({
             style: {
               width: "100%",
               height: "100%",
-              borderRadius: typeof props.radius === "number" ? `${props.radius}px` : props.radius
+              borderRadius:
+                typeof props.radius === "number"
+                  ? `${props.radius}px`
+                  : props.radius
             },
             onError: handleError
           })

@@ -10,14 +10,16 @@ const defaultConfig: Required<MarkdownItConfig> = {
   html: true,
   linkify: true,
   typographer: true,
-  highlightTheme: "github",
+  highlightTheme: "github"
 };
 
 /**
  * markdown-it 渲染器 composable
  * 封装 markdown-it 的创建、代码高亮、渲染逻辑
  */
-export function useMarkdownIt(config: MarkdownItConfig = {}): UseMarkdownItReturn {
+export function useMarkdownIt(
+  config: MarkdownItConfig = {}
+): UseMarkdownItReturn {
   const merged = { ...defaultConfig, ...config };
 
   const md = ref<MarkdownIt>(
@@ -44,8 +46,8 @@ export function useMarkdownIt(config: MarkdownItConfig = {}): UseMarkdownItRetur
           ? `<span class="code-lang-label">${langLabel}</span>`
           : "";
         return `<pre>${labelHtml}<code${langClass}>${md.value.utils.escapeHtml(str)}</code></pre>`;
-      },
-    }),
+      }
+    })
   );
 
   function render(markdown: string): string {
@@ -54,6 +56,6 @@ export function useMarkdownIt(config: MarkdownItConfig = {}): UseMarkdownItRetur
 
   return {
     md: readonly(md),
-    render,
+    render
   };
 }

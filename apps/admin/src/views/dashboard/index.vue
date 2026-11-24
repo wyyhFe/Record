@@ -19,18 +19,43 @@ const stats = ref<DashboardStatsVO>({
 
 const metricCards = [
   { key: "userCount", label: "用户总数", icon: "ep:user", color: "#409eff" },
-  { key: "diaryCount", label: "日记总数", icon: "ep:notebook", color: "#67c23a" },
-  { key: "checkinCount", label: "打卡记录", icon: "ep:checked", color: "#e6a23c" },
-  { key: "ledgerCount", label: "记账条目", icon: "ep:wallet", color: "#f56c6c" },
-  { key: "memorialCount", label: "纪念日", icon: "ep:calendar", color: "#909399" },
-  { key: "knowledgeCount", label: "知识库", icon: "ep:collection", color: "#b37feb" }
+  {
+    key: "diaryCount",
+    label: "日记总数",
+    icon: "ep:notebook",
+    color: "#67c23a"
+  },
+  {
+    key: "checkinCount",
+    label: "打卡记录",
+    icon: "ep:checked",
+    color: "#e6a23c"
+  },
+  {
+    key: "ledgerCount",
+    label: "记账条目",
+    icon: "ep:wallet",
+    color: "#f56c6c"
+  },
+  {
+    key: "memorialCount",
+    label: "纪念日",
+    icon: "ep:calendar",
+    color: "#909399"
+  },
+  {
+    key: "knowledgeCount",
+    label: "知识库",
+    icon: "ep:collection",
+    color: "#b37feb"
+  }
 ];
 
 onMounted(async () => {
   try {
-    const { data } = await getDashboardStats();
-    if (data.code === 0) {
-      stats.value = data.data;
+    const res = await getDashboardStats();
+    if (res.code === 0) {
+      stats.value = res.data;
     }
   } finally {
     loading.value = false;
@@ -42,20 +67,22 @@ onMounted(async () => {
   <div class="dashboard">
     <el-card shadow="hover">
       <div class="dashboard-header">
-        <h2 style="margin: 0; font-size: 22px; color: #303133">{{ greeting }}</h2>
+        <h2 style="margin: 0; font-size: 22px; color: #303133">
+          {{ greeting }}
+        </h2>
       </div>
     </el-card>
 
     <el-row :gutter="20" style="margin-top: 20px">
       <el-col
+        v-for="item in metricCards"
+        :key="item.key"
         :xs="12"
         :sm="8"
         :md="6"
         :lg="4"
-        v-for="item in metricCards"
-        :key="item.key"
       >
-        <el-card shadow="hover" class="metric-card" v-loading="loading">
+        <el-card v-loading="loading" shadow="hover" class="metric-card">
           <div class="metric-value" :style="{ color: item.color }">
             {{ stats[item.key] }}
           </div>

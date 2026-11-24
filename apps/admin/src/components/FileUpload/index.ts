@@ -1,6 +1,6 @@
-import { defineComponent, h, ref, computed, type PropType } from "vue";
-import { ElUpload, ElButton, ElIcon, ElMessage } from "element-plus";
-import { UploadFilled, Delete, Download } from "@element-plus/icons-vue";
+import { defineComponent, h, ref, type PropType } from "vue";
+import { ElUpload, ElButton, ElMessage } from "element-plus";
+import { UploadFilled } from "@element-plus/icons-vue";
 
 /** 文件上传组件 */
 export default defineComponent({
@@ -116,13 +116,6 @@ export default defineComponent({
       }
     };
 
-    /** 下载文件 */
-    const handleDownload = (file: any) => {
-      if (file.url) {
-        window.open(file.url, "_blank");
-      }
-    };
-
     /** 更新modelValue */
     const updateModelValue = (files: any[]) => {
       const urls = files
@@ -138,7 +131,9 @@ export default defineComponent({
     };
 
     return () => {
-      const tipText = props.tip || `支持 ${props.accept || "任意"} 格式，单个文件不超过 ${props.fileSize}MB`;
+      const tipText =
+        props.tip ||
+        `支持 ${props.accept || "任意"} 格式，单个文件不超过 ${props.fileSize}MB`;
 
       return h("div", { class: "file-upload" }, [
         h(

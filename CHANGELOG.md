@@ -2,6 +2,11 @@
 
 All notable changes to lifeRecord are documented in this file.
 
+# [v1.0.2](https://github.com/wyyhFe/Record/compare/v1.0.1...v1.0.2) (2026-11-24)
+
+## 🐛 Bug Fixes
+- [`f4ef5b2`](https://github.com/wyyhFe/Record/commit/f4ef5b2)  fix(admin): Admin CI typecheck 42 个 TS 错误修复 + 清理存量 lint 债
+
 # [v1.0.1](https://github.com/wyyhFe/Record/compare/v1.0.0...v1.0.1) (2026-11-24)
 
 ## 🐛 Bug Fixes

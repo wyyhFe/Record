@@ -13,13 +13,17 @@
 # 只起基础设施（前后端本地 dev 直启时用）：
 #   docker compose up -d mysql redis
 #
-# Milvus（AI 知识库向量库，可选）单独一套：apps/server/docker-compose.dev.yml，
-# 起来后在 .env 设 APP_AI_VECTOR_ENABLED=true。
+# Milvus（AI 知识库向量库，可选）单独一套：apps/server/docker-compose.dev.yml
+# （该套已把 19530 发布到宿主机），起来后在 .env 设 APP_AI_VECTOR_ENABLED=true，
+# MILVUS_HOST 默认经宿主机网关 host.docker.internal 连接，无需改。
 services:
   server:
     build:
       context: ./apps/server
     container_name: liferecord-server
+    # 让容器内可用 host.docker.internal 访问宿主机发布的端口（如 dev compose 的 Milvus 19530）
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     environment:
       TZ: Asia/Shanghai
       SPRING_PROFILES_ACTIVE: prod
@@ -46,9 +50,10 @@ services:
       OAUTH_FRONTEND_CALLBACK_URL: ${OAUTH_FRONTEND_CALLBACK_URL:-http://localhost:13000/auth/callback}
       OAUTH_FRONTEND_BIND_RESULT_URL: ${OAUTH_FRONTEND_BIND_RESULT_URL:-http://localhost:13000/account/identities}
       OAUTH_FRONTEND_RESET_PASSWORD_URL: ${OAUTH_FRONTEND_RESET_PASSWORD_URL:-http://localhost:13000/auth/reset-password}
-      # AI 知识库向量库（可选，默认关；Milvus 另起 apps/server/docker-compose.dev.yml）
+      # AI 知识库向量库（可选，默认关；Milvus 另起 apps/server/docker-compose.dev.yml，
+      # 经宿主机网关访问其发布的 19530 端口）
       APP_AI_VECTOR_ENABLED: ${APP_AI_VECTOR_ENABLED:-false}
-      MILVUS_HOST: ${MILVUS_HOST:-milvus}
+      MILVUS_HOST: ${MILVUS_HOST:-host.docker.internal}
     ports:
       - '127.0.0.1:18080:8080'
     volumes:

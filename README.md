@@ -65,6 +65,18 @@ docker compose up -d --build
 - 前后端**本地开发直启**时只起基础设施：`docker compose up -d mysql redis`，然后后端覆盖数据源变量（见下）；
 - Milvus（AI 知识库向量库，可选）单独一套：`apps/server/docker-compose.dev.yml`，起来后在 `.env` 设 `APP_AI_VECTOR_ENABLED=true`。
 
+### 域名 / HTTPS（可选 edge profile）
+
+对外提供域名 + HTTPS 时启用**边缘 nginx**（全站唯一对外入口，80/443；路由/证书配置已版本化在 [`deploy/edge-nginx/`](./deploy/edge-nginx)）：
+
+```bash
+# .env 配置 DOMAIN 与证书路径（.env.example 尾部有示例），然后：
+docker compose --profile edge up -d --build
+```
+
+流量结构：`https://<域名>` → edge-nginx（80/443，`/api/` 直达后端容器、`/` 进 H5、`/admin/` 进管理后台）。
+默认 `docker compose up -d --build` 不含该服务，本地开发零影响；证书续期与改动方式见 [deploy/edge-nginx/README.md](./deploy/edge-nginx/README.md)。
+
 后端直启时切到这套本地库（默认 dev/local 配置连的是远程服务器，启动时覆盖环境变量即可）：
 
 ```bash
@@ -128,6 +140,7 @@ REDIS_PASSWORD=<REDIS_PASSWORD> \
 ### 前端（web / admin）
 
 - **compose 部署时无需关心**：web / admin 镜像自带 nginx，`/api` 已同源反代到后端容器；
+- 域名流量入口由**边缘 nginx** 统一承接（`/api/` 直达后端容器、`/` 进 H5、`/admin/` 进管理后台），配置版本化在 `deploy/edge-nginx/`，服务器上无需手工维护 nginx 配置；
 - 手工部署：构建产物为静态文件（`apps/web/dist`、`apps/admin/dist`），由 nginx 托管并将 `/api` 同源反代到后端 8080（`.env.production` 已按 `recordlife.top` 同源方案配置；admin 产物以 `/admin/` 为 base，参考 `apps/admin/nginx.conf`）。
 
 ## 🔧 配置

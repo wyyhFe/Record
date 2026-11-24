@@ -10,6 +10,10 @@
 #   管理后台    http://localhost:18848/admin/
 #   后端健康    http://localhost:18080/api/actuator/health
 #
+# 域名/HTTPS 入口（可选）：边缘 nginx edge-nginx，profile=edge 时才启动
+#   docker compose --profile edge up -d --build    # .env 配置 DOMAIN 与证书，见 .env.example
+#   配置模板已版本化在 deploy/edge-nginx/
+#
 # 只起基础设施（前后端本地 dev 直启时用）：
 #   docker compose up -d mysql redis
 #
@@ -106,6 +110,27 @@ services:
       server:
         condition: service_healthy
     restart: unless-stopped
+
+  # ── 边缘 nginx：全站唯一对外入口（80/443：域名 + 证书 + 按路径分发）────────
+  # 可选组件：默认 `docker compose up -d` 不会启动；需要域名/HTTPS 时加 --profile edge。
+  edge-nginx:
+    image: nginx:1.27-alpine
+    container_name: liferecord-edge-nginx
+    # 监听宿主机真实 80/443，必须 host 网络；各容器端口经 127.0.0.1 发布，直接反代
+    network_mode: host
+    environment:
+      # 值由 .env 注入；未配置时用占位默认（容器会因证书缺失启动失败并打印原因）
+      DOMAIN: ${DOMAIN:-localhost}
+      CERT_PATH: ${CERT_PATH:-/etc/nginx/certs/fullchain.pem}
+      CERT_KEY_PATH: ${CERT_KEY_PATH:-/etc/nginx/certs/privkey.pem}
+    volumes:
+      # 配置模板（envsubst 渲染 → /etc/nginx/conf.d/default.conf）
+      - ./deploy/edge-nginx/templates:/etc/nginx/templates:ro
+      # 证书宿主机目录整体只读挂载；生产请在 .env 把 CERT_DIR 指向实际证书目录
+      - ${CERT_DIR:-./deploy/edge-nginx/certs}:/etc/nginx/certs:ro
+    restart: unless-stopped
+    profiles:
+      - edge
 
   mysql:
     image: mysql:8.0

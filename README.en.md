@@ -63,6 +63,17 @@ docker compose up -d --build
 - For local development, start only the infra: `docker compose up -d mysql redis` and point the backend at it (see below);
 - Milvus (AI vector store, optional) has its own stack: `apps/server/docker-compose.dev.yml`, then set `APP_AI_VECTOR_ENABLED=true` in `.env`.
 
+### Domain / HTTPS (optional edge profile)
+
+To serve a domain over HTTPS, enable the **edge nginx** — the single public entrypoint (ports 80/443) with routes and certificates versioned in [`deploy/edge-nginx/`](./deploy/edge-nginx):
+
+```bash
+# set DOMAIN and certificate paths in .env (see the tail of .env.example), then:
+docker compose --profile edge up -d --build
+```
+
+Traffic flow: `https://<domain>` → edge nginx (80/443; `/api/` straight to the backend container, `/` to the H5 app, `/admin/` to the admin console). The default `docker compose up -d --build` does not include this service; see [deploy/edge-nginx/README.md](./deploy/edge-nginx/README.md) for certificate renewal and day-to-day changes.
+
 Point the backend to this local stack (dev/local configs default to the remote server; override env vars when starting):
 
 ```bash
@@ -118,7 +129,8 @@ Weekly checks for: GitHub Actions, root toolchain, web, admin (pnpm), server (Ma
 - **Full stack**: clone the repo on the server + create `.env`, then `docker compose up -d --build` (same as Quick Start);
 - **Backend image**: `docker-image.yml` pushes `ghcr.io/<owner>/<repo>:latest` — `docker pull` on the server as an alternative;
 - **Backend script**: `apps/server/scripts/deploy-backend-docker.bat` (tar source → scp → remote in-container build, with **actuator health probe**, 6 retries × 10s);
-- **Frontend (web / admin)**: compose images ship their own nginx (with `/api` reverse proxy); for manual deployment serve `dist/` with nginx, same-origin `/api` (admin output is based at `/admin/`, see `apps/admin/nginx.conf`).
+- **Frontend (web / admin)**: compose images ship their own nginx (with `/api` reverse proxy); public traffic goes through the **edge nginx** (`/api/` to the backend container, `/` to H5, `/admin/` to admin), versioned in `deploy/edge-nginx/` — no hand-maintained nginx config on the server;
+- For manual deployment serve `dist/` with nginx, same-origin `/api` (admin output is based at `/admin/`, see `apps/admin/nginx.conf`).
 
 ## 🔒 Security Notes
 

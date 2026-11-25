@@ -79,7 +79,9 @@ public class SecurityConfig {
             "/webjars/**",
             "/swagger-resources/**",
             "/error",
-            "/actuator/health/**"
+            "/actuator/health/**",
+            // 服务间内部只读接口：绕过用户 JWT，改由 InternalTokenInterceptor 用 X-Internal-Token 守护
+            "/internal/**"
     };
 
     @Bean

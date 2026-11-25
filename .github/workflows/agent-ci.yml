@@ -1,0 +1,55 @@
+name: Agent CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/agent/**'
+      - '.github/workflows/agent-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/agent/**'
+      - '.github/workflows/agent-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Ruff + mypy + pytest (Python 3.12, uv)
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.12'
+          enable-cache: true
+          cache-dependency-glob: 'apps/agent/uv.lock'
+
+      - name: Sync dependencies（含 dev 工具链）
+        working-directory: apps/agent
+        run: uv sync --frozen --all-extras --dev
+
+      - name: Ruff（lint + import 排序）
+        working-directory: apps/agent
+        run: uv run ruff check .
+
+      - name: Mypy（strict 类型检查）
+        working-directory: apps/agent
+        run: uv run mypy app
+
+      - name: Pytest（纯函数单测，无需 DB/Redis/Milvus）
+        working-directory: apps/agent
+        env:
+          APP_JWT_SECRET: ci-test-secret-0123456789abcdef0123456789abcdef
+          APP_AI_PROVIDER_KEK: ci-test-kek-0123456789abcdef0123456789abcdef
+        run: uv run pytest -q

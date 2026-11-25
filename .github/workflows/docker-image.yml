@@ -1,4 +1,4 @@
-name: Build and Push Docker Image
+name: Build and Push Docker Images
 
 on:
   workflow_dispatch:
@@ -19,10 +19,22 @@ concurrency:
 
 jobs:
   build_and_push:
-    name: Build & push server image to GHCR
-    # 多阶段构建：Maven 在容器内编译（首次较慢，依赖层走 gha 缓存）
+    name: Build & push ${{ matrix.name }} image to GHCR
+    # 多阶段构建：编译/依赖安装在容器内完成（首次较慢，依赖层走 gha 缓存）
     timeout-minutes: 45
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: server
+            context: apps/server
+            image_suffix: ''
+            gha_scope: server
+          - name: agent
+            context: apps/agent
+            image_suffix: '-agent'
+            gha_scope: agent
     steps:
       - uses: actions/checkout@v4
 
@@ -39,7 +51,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ghcr.io/${{ github.repository }}${{ matrix.image_suffix }}
           tags: |
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,prefix=sha-
@@ -47,9 +59,9 @@ jobs:
       - name: Build & push
         uses: docker/build-push-action@v6
         with:
-          context: apps/server
+          context: ${{ matrix.context }}
           push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=server
-          cache-to: type=gha,scope=server,mode=max
+          cache-from: type=gha,scope=${{ matrix.gha_scope }}
+          cache-to: type=gha,scope=${{ matrix.gha_scope }},mode=max

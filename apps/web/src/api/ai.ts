@@ -1,5 +1,5 @@
-import { request } from '@/api/request'
-import { API_BASE_URL } from '@/config/env'
+import { agentRequest } from '@/api/request'
+import { AGENT_BASE_URL } from '@/config/env'
 import type { Pagination } from '@/types/api'
 import type {
   AiConversationMessage,
@@ -15,35 +15,35 @@ import { tokenStorage } from '@/utils/token-storage'
 // ==================== 会话 CRUD ====================
 
 export function fetchAiConversations() {
-  return request<AiConversationSummary[]>({ url: '/ai/conversations', method: 'GET' })
+  return agentRequest<AiConversationSummary[]>({ url: '/ai/conversations', method: 'GET' })
 }
 
 export function createAiConversation(data?: { title?: string }) {
-  return request<AiConversationSummary>({ url: '/ai/conversations', method: 'POST', data })
+  return agentRequest<AiConversationSummary>({ url: '/ai/conversations', method: 'POST', data })
 }
 
 export function fetchAiConversationMessages(conversationId: string) {
-  return request<AiConversationMessage[]>({
+  return agentRequest<AiConversationMessage[]>({
     url: `/ai/conversations/${conversationId}/messages`,
     method: 'GET'
   })
 }
 
 export function deleteAiConversation(conversationId: string) {
-  return request<boolean>({ url: `/ai/conversations/${conversationId}`, method: 'DELETE' })
+  return agentRequest<boolean>({ url: `/ai/conversations/${conversationId}`, method: 'DELETE' })
 }
 
 // ==================== 账单分析 ====================
 
 /** 发起账单分析（同步接口，3~10s，调用方需 loading 态） */
 export function requestBillAnalysis(payload: BillAnalysisPayload) {
-  return request<BillAnalysisResult>({ url: '/ai/bill-analysis', method: 'POST', data: payload })
+  return agentRequest<BillAnalysisResult>({ url: '/ai/bill-analysis', method: 'POST', data: payload })
 }
 
 /** 账单分析历史（倒序分页） */
 export function fetchBillAnalysisHistory(params?: { current?: number; size?: number }) {
   const query = `current=${params?.current ?? 1}&size=${params?.size ?? 10}`
-  return request<Pagination<BillAnalysisHistoryItem>>({
+  return agentRequest<Pagination<BillAnalysisHistoryItem>>({
     url: `/ai/bill-analysis/history?${query}`,
     method: 'GET'
   })
@@ -95,7 +95,7 @@ export function streamAiChat(options: StreamAiChatOptions): StreamController {
   let sseBuffer = ''
   let closed = false
 
-  const url = `${API_BASE_URL}/ai/chat/stream`
+  const url = `${AGENT_BASE_URL}/ai/chat/stream`
   const token = tokenStorage.getAccessToken()
 
   fetch(url, {
@@ -177,7 +177,7 @@ export function streamAiRewrite(options: StreamAiRewriteOptions): StreamControll
   let sseBuffer = ''
   let closed = false
 
-  const url = `${API_BASE_URL}/ai/rewrite/stream`
+  const url = `${AGENT_BASE_URL}/ai/rewrite/stream`
   const token = tokenStorage.getAccessToken()
 
   fetch(url, {

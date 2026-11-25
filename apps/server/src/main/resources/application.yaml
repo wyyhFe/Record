@@ -72,6 +72,9 @@ mybatis-plus:
       id-type: assign_id
 
 app:
+  # 服务间内部调用令牌（Python agent 调 Java 只读内部接口时携带 X-Internal-Token；
+  # 与 compose/.env 的 INTERNAL_TOKEN 同源，为空表示未启用内部接口鉴权，生产必须配置）
+  internal-token: ${INTERNAL_TOKEN:}
   security:
     jwt:
       issuer: life-record
@@ -115,49 +118,6 @@ app:
       - diary/
       - ledger/
       - avatar/
-  ai:
-    system-prompt: prompts/ai/system.md
-    chat:
-      memory-enabled: true
-      max-messages: 20
-      temperature: 0.2
-      max-tokens: 1200
-      timeout-ms: 60000
-    bill-analysis:
-      max-entries: 200
-      default-days: 30
-      system-prompt:
-    rag:
-      enabled: true
-      top-k: 5
-      similarity-threshold: 0.65
-      chunk-size: 600
-      chunk-overlap: 100
-      embedding-dimension: 1536
-    # LangChain4j Milvus 向量库连接（原 spring.ai.vectorstore.milvus 迁移至此）
-    # enabled=false：整个向量库不装配，启动不连 Milvus（本地没起 Milvus 也不影响应用启动），
-    # 此时知识库的文档上传/向量检索会报「向量库未启用」。
-    # 本地起了 Milvus 后改 true，或设环境变量 APP_AI_VECTOR_ENABLED=true
-    vector:
-      enabled: ${APP_AI_VECTOR_ENABLED:false}
-      milvus:
-        host: ${MILVUS_HOST:127.0.0.1}
-        port: 19530
-        username: root
-        password: milvus
-        database: default
-        collection: knowledge_chunk_vector
-        dimension: 1536
-        index-type: IVF_FLAT
-        metric-type: COSINE
-        retrieve-embeddings-on-search: false
-    # 首次启动引导：为管理员账号插入 DeepSeek 用户级供应商（key 加密入库，幂等）
-    bootstrap:
-      enabled: true
-      deepseek:
-        api-key: ${DEEPSEEK_API_KEY:}
-        base-url: https://api.deepseek.com/v1
-        chat-model: deepseek-chat
 
 alioss:
   endpoint: ${ALIOSS_ENDPOINT:oss-cn-hangzhou.aliyuncs.com}

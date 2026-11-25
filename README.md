@@ -2,9 +2,9 @@
 
 # 🌱 生活记录 LifeRecord
 
-**单仓三端的个人生活记录系统 —— 记账、日历、日记、纪念日、知识库、AI 助手**
+**单仓四端的个人生活记录系统 —— 记账、日历、日记、纪念日、知识库、AI 助手**
 
-Spring Boot 后端 · Vue3 H5 · 管理后台
+Spring Boot 后端 · FastAPI AI 域服务 · Vue3 H5 · 管理后台
 
 [English](./README.en.md) · [快速开始](#-快速开始) · [自动化](#-自动化cicd) · [部署](#-部署生产) · [配置](#-配置)
 
@@ -21,48 +21,53 @@ Spring Boot 后端 · Vue3 H5 · 管理后台
 
 lifeRecord 是一套围绕「记录生活」的个人系统，采用 **单一 monorepo（单主干）** 组织：
 
-- 三端同仓（server / web / admin），一次 commit 可同时改前后端，无需跨仓同步；
+- 四端同仓（server / agent / web / admin），一次 commit 可同时改前后端，无需跨仓同步；
 - CI 按 `apps/<端>` 路径过滤，改哪端只跑哪端的流水线；
 - 全套自动化开箱即用：CI / Docker 镜像 / 语义化发版 / 依赖升级 PR。
 
 ## 🗂 仓库结构
 
-| 目录                | 内容                                    | 技术栈                                                       |
-| ------------------- | --------------------------------------- | ------------------------------------------------------------ |
-| `apps/server`       | 后端 API（artifactId `record`，单模块） | Java 21 · Spring Boot 3.5.3 · MySQL · Redis · Milvus · Maven |
-| `apps/web`          | H5 用户端                               | Vue 3.5 · Vite 7 · Vant 4 · TypeScript · npm                 |
-| `apps/admin`        | 管理后台（vue-pure-admin）              | Vue 3 · Element Plus · pnpm                                  |
-| `docs/apifox`       | 接口文档                                | —                                                            |
-| `.github/workflows` | 5 条 GitHub Actions 流水线              | —                                                            |
+| 目录                | 内容                                         | 技术栈                                                  |
+| ------------------- | -------------------------------------------- | ------------------------------------------------------- |
+| `apps/server`       | 业务后端 API（artifactId `record`，单模块）  | Java 21 · Spring Boot 3.5.3 · MySQL · Redis · Maven     |
+| `apps/agent`        | AI 域服务（聊天/润写/账单分析/RAG/Provider） | Python 3.12 · FastAPI · SQLAlchemy · LangGraph · Milvus |
+| `apps/web`          | H5 用户端                                    | Vue 3.5 · Vite 7 · Vant 4 · TypeScript · npm            |
+| `apps/admin`        | 管理后台（vue-pure-admin）                   | Vue 3 · Element Plus · pnpm                             |
+| `docs/apifox`       | 接口文档                                     | —                                                       |
+| `.github/workflows` | 5 条 GitHub Actions 流水线                   | —                                                       |
+
+> **域分割**：AI 全归 `agent`（拥有 `ai_*` / `knowledge_*` 表，alembic 迁移），业务全归 `server`（Flyway 迁移）。同一 MySQL 实例，但每张表只有一个写入方；agent 需写业务表时调 server 的 internal 接口。
 
 ## 🚀 快速开始
 
 ### 本地开发
 
-| 端       | 目录          | 环境                     | 命令                                                       |
-| -------- | ------------- | ------------------------ | ---------------------------------------------------------- |
-| 后端     | `apps/server` | JDK 21，MySQL/Redis 就绪 | `./mvnw spring-boot:run`（Windows `mvnw.cmd`）             |
-| H5       | `apps/web`    | Node ≥ 22.22             | `npm ci && npm run dev`（`/api` 代理到 `127.0.0.1:18080`） |
-| 管理后台 | `apps/admin`  | Node ≥ 22.22 · pnpm      | `pnpm install && pnpm dev`                                 |
+| 端       | 目录          | 环境                                             | 命令                                                                     |
+| -------- | ------------- | ------------------------------------------------ | ------------------------------------------------------------------------ |
+| 后端     | `apps/server` | JDK 21，MySQL/Redis 就绪                         | `./mvnw spring-boot:run`（Windows `mvnw.cmd`）                           |
+| AI 域    | `apps/agent`  | Python ≥ 3.12 · [uv](https://docs.astral.sh/uv/) | `uv sync --dev && uv run uvicorn app.main:app --reload`（`/agent` 前缀） |
+| H5       | `apps/web`    | Node ≥ 22.22                                     | `npm ci && npm run dev`（`/api` 代理到 `127.0.0.1:18080`）               |
+| 管理后台 | `apps/admin`  | Node ≥ 22.22 · pnpm                              | `pnpm install && pnpm dev`                                               |
 
 ### Docker Compose 一键全栈（推荐）
 
-一条命令拉起 MySQL + Redis + 后端 + H5 + 管理后台——前端镜像直接由各端 Dockerfile 构建，后端为多阶段构建（容器内完成 Maven 编译），无需本地 JDK/Maven：
+一条命令拉起 MySQL + Redis + 后端 + AI 域服务 + H5 + 管理后台——前端镜像直接由各端 Dockerfile 构建，后端/agent 为多阶段构建（容器内完成编译），无需本地 JDK/Maven/Python：
 
 ```bash
 cp .env.example .env    # 填好 3 个必填项（MySQL/Redis 密码 + JWT 密钥），第三方密钥按需补
 docker compose up -d --build
 ```
 
-| 入口     | 地址                                       |
-| -------- | ------------------------------------------ |
-| H5       | http://localhost:13000                     |
-| 管理后台 | http://localhost:18848/admin/              |
-| 后端健康 | http://localhost:18080/api/actuator/health |
+| 入口      | 地址                                       |
+| --------- | ------------------------------------------ |
+| H5        | http://localhost:13000                     |
+| 管理后台  | http://localhost:18848/admin/              |
+| 后端健康  | http://localhost:18080/api/actuator/health |
+| AI 域健康 | http://localhost:18100/agent/health        |
 
-- 端口只监听 `127.0.0.1`，不对局域网暴露；web / admin 的 nginx 会把 `/api` 同源反代到后端容器；
+- 端口只监听 `127.0.0.1`，不对局域网暴露；web / admin 的 nginx 会把 `/api` 反代到后端容器、`/agent` 反代到 AI 域容器；
 - 数据持久化在 named volume（`mysql-data` / `redis-data` / `server-logs` / `server-data`）；
-- 前后端**本地开发直启**时只起基础设施：`docker compose up -d mysql redis`，然后后端覆盖数据源变量（见下）；
+- 前后端**本地开发直启**时只起基础设施：`docker compose up -d mysql redis`，然后后端/agent 覆盖数据源变量（见下）；
 - Milvus（AI 知识库向量库，可选）单独一套：`apps/server/docker-compose.dev.yml`，起来后在 `.env` 设 `APP_AI_VECTOR_ENABLED=true`。
 
 ### 域名 / HTTPS（可选 edge profile）
@@ -74,7 +79,7 @@ docker compose up -d --build
 docker compose --profile edge up -d --build
 ```
 
-流量结构：`https://<域名>` → edge-nginx（80/443，`/api/` 直达后端容器、`/` 进 H5、`/admin/` 进管理后台）。
+流量结构：`https://<域名>` → edge-nginx（80/443，`/api/` 直达后端容器、`/agent/` 直达 AI 域容器、`/` 进 H5、`/admin/` 进管理后台）。
 默认 `docker compose up -d --build` 不含该服务，本地开发零影响；证书续期与改动方式见 [deploy/edge-nginx/README.md](./deploy/edge-nginx/README.md)。
 
 后端直启时切到这套本地库（默认 dev/local 配置连的是远程服务器，启动时覆盖环境变量即可）：
@@ -108,9 +113,10 @@ REDIS_PASSWORD=<REDIS_PASSWORD> \
 | Workflow           | 触发                          | 内容                                                                                                                                                                           |
 | ------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `server-ci.yml`    | push/PR 影响 `apps/server/**` | Maven `verify`（单元测试无需数据库）                                                                                                                                           |
+| `agent-ci.yml`     | push/PR 影响 `apps/agent/**`  | uv sync + ruff + mypy + pytest（纯函数单测，无需 DB/Redis/Milvus）                                                                                                             |
 | `web-ci.yml`       | push/PR 影响 `apps/web/**`    | `npm ci` + type-check + build                                                                                                                                                  |
 | `admin-ci.yml`     | push/PR 影响 `apps/admin/**`  | pnpm 安装 + typecheck + build                                                                                                                                                  |
-| `docker-image.yml` | push main（忽略 md/docs）     | 多阶段构建后端镜像（容器内 Maven 编译）并推到 **GHCR**，tag：`latest` + `sha-xxxxxxx`                                                                                          |
+| `docker-image.yml` | push main（忽略 md/docs）     | 多阶段构建 **后端 + agent** 两个镜像（容器内 Maven 编译 / uv 装依赖）并推到 **GHCR**，tag：`latest` + `sha-xxxxxxx`                                                            |
 | `release.yml`      | push 到 main + 手动           | **semantic-release 发版**：按 gitmoji 规则算版本、打 tag、发 GitHub Release、更新 CHANGELOG（一次 push 攒批发一个版本；开发走 `feat/ fix/ chore/` 分支，merge 进 main 时发版） |
 
 ### 自动发版规则（`.releaserc.json`）

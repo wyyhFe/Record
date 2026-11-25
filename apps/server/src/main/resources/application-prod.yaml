@@ -15,12 +15,6 @@ spring:
       password: ${REDIS_PASSWORD}
       database: 0
       timeout: 3s
-  ai:
-    chat:
-      memory:
-        repository:
-          jdbc:
-            initialize-schema: never
 
 # 日志由 logback-spring.xml 全权管理（appender、格式、滚动策略）。
 # 这里只保留级别控制。

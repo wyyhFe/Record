@@ -10,7 +10,7 @@ import org.springframework.web.client.RestTemplate;
 import java.io.IOException;
 
 @Configuration
-@EnableConfigurationProperties({AppProperties.class, AliOssProperties.class, AiProperties.class})
+@EnableConfigurationProperties({AppProperties.class, AliOssProperties.class})
 public class AppConfig {
 
     @Bean

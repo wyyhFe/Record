@@ -16,6 +16,7 @@ logger = logging.getLogger("record.ai.calllog")
 
 _SCENE_CHAT_STREAM = "CHAT_STREAM"
 _SCENE_DIARY_REWRITE = "DIARY_REWRITE"
+_SCENE_BILL_ANALYSIS = "BILL_ANALYSIS"
 
 
 def _truncate(value: str | None, max_len: int) -> str | None:
@@ -94,6 +95,28 @@ def save_rewrite_call_log(
     _insert(
         session_factory,
         scene=_SCENE_DIARY_REWRITE,
+        provider=provider_tag,
+        model=model,
+        conversation_id=None,
+        success=success,
+        duration_ms=duration_ms,
+        error_message=error_message,
+    )
+
+
+def save_bill_analysis_call_log(
+    session_factory: Callable[[], Any],
+    *,
+    user_id: int,
+    provider_tag: str | None,
+    model: str | None,
+    success: bool,
+    duration_ms: int | None,
+    error_message: str | None,
+) -> None:
+    _insert(
+        session_factory,
+        scene=_SCENE_BILL_ANALYSIS,
         provider=provider_tag,
         model=model,
         conversation_id=None,

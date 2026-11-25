@@ -25,8 +25,6 @@
         <maven.compiler.encoding>UTF-8</maven.compiler.encoding>
         <mybatis-plus.version>3.5.6</mybatis-plus.version>
         <jjwt.version>0.12.5</jjwt.version>
-        <langchain4j.version>1.24.0</langchain4j.version>
-        <langchain4j-milvus.version>1.24.0-beta34</langchain4j-milvus.version>
         <!-- 账单邮件：zip4j 解密码 zip，poi-ooxml 读小米账单 xlsx -->
         <zip4j.version>2.11.6</zip4j.version>
         <poi-ooxml.version>5.3.0</poi-ooxml.version>
@@ -68,17 +66,6 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
-        </dependency>
-        <!-- LangChain4j：模型调用（OpenAI 兼容协议）+ Milvus 向量库 -->
-        <dependency>
-            <groupId>dev.langchain4j</groupId>
-            <artifactId>langchain4j-open-ai</artifactId>
-            <version>${langchain4j.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>dev.langchain4j</groupId>
-            <artifactId>langchain4j-milvus</artifactId>
-            <version>${langchain4j-milvus.version}</version>
         </dependency>
         <!-- 账单邮箱（小米钱包账单自动导入）：IMAP 收信 + 解密 zip + 解析 xlsx -->
         <dependency>

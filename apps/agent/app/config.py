@@ -76,6 +76,12 @@ class Settings(BaseSettings):
     internal_token: str = Field(default="")
     java_internal_base_url: str = "http://server:8080/api"
 
+    # ── 账单分析（对齐 Java application.yaml app.ai.bill-analysis）──
+    bill_analysis_max_entries: int = 200
+    bill_analysis_default_days: int = 30
+    bill_analysis_sample_limit: int = 12
+    bill_analysis_summary_max_length: int = 1000
+
     @property
     def chat_timeout_seconds(self) -> float:
         return self.chat_timeout_ms / 1000.0

@@ -14,8 +14,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.ai import service
+from app.ai.bill_analysis_router import router as bill_analysis_router
+from app.ai.bill_analysis_service import init_bill_analysis_service
 from app.ai.conversation_store import init_store
 from app.ai.gateway import init_gateway
+from app.ai.ledger_client import init_ledger_client
 from app.ai.provider_registry import init_registry
 from app.ai.provider_router import router as provider_router
 from app.ai.provider_service import init_provider_service
@@ -35,6 +38,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     service.set_session_factory(SessionLocal)
     init_knowledge_service(registry, gateway)
     init_provider_service(SessionLocal, registry, gateway)
+    # 账单分析依赖 Java 内部只读接口（ledger_client）
+    ledger_client = init_ledger_client()
+    init_bill_analysis_service(SessionLocal, registry, gateway, ledger_client)
     try:
         init_store()  # Redis 未就绪时不阻断启动（会话功能运行时报错）
     except Exception:  # noqa: BLE001
@@ -70,6 +76,7 @@ register_exception_handlers(app)
 app.include_router(ai_router, prefix=settings.api_prefix)
 app.include_router(knowledge_router, prefix=settings.api_prefix)
 app.include_router(provider_router, prefix=settings.api_prefix)
+app.include_router(bill_analysis_router, prefix=settings.api_prefix)
 
 
 @app.get(f"{settings.api_prefix}/health", tags=["meta"])

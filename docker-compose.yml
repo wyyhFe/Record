@@ -74,6 +74,8 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:?请在 .env 中设置 REDIS_PASSWORD}
       APP_JWT_SECRET: ${APP_JWT_SECRET:?请在 .env 中设置 APP_JWT_SECRET}
+      # 服务间内部接口令牌（agent 调 Java /api/internal/** 时校验；为空则内部接口关闭）
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-}
       BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-admin123456}
       # 以下第三方能力为空时对应功能不可用，但不影响启动

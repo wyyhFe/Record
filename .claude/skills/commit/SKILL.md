@@ -116,8 +116,23 @@ echo ":sparkles: feat(server): add bill export API" | npx commitlint
 
 Exit 0 = good. Non-zero = the printed rule tells you what to fix.
 
+## Branch workflow (repo convention)
+
+Development does **not** happen directly on `main`. Start a branch per task, named `<type>/<short-topic>`:
+
+```
+feat/oauth-client-routing
+fix/login-403
+chore/upgrade-deps
+refactor/auth-module
+```
+
+The branch type prefix should match the dominant emoji/type of the work. Commit inside the branch with normal gitmoji messages. When done, merge back to `main` — **one merge = one release** (once `release.yml` auto-release is re-enabled): all commits accumulated since the last release ship together in a single Release note. Never push one-off commits straight to `main`; that produces one tag per push.
+
+Recommended merge style: **squash merge** (one ✨/🐛 commit lands on `main` per task). `main` branch protection (Settings → Branches → disallow direct push) enforces this flow.
+
 ## Out of scope for this skill
 
 - Choosing what to stage (`git add` decisions) — that's a separate judgment.
-- Branch names, PR titles, PR body formatting — not enforced by commitlint here.
+- PR titles, PR body formatting — not enforced by commitlint here.
 - Merge commits and revert auto-messages — exempted by parser preset.

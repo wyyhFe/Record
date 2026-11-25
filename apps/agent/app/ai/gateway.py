@@ -108,6 +108,32 @@ class AiGateway:
         vectors = self.embed_all(provider, [sample_text])
         return len(vectors[0]) if vectors else 0
 
+    def test_chat(
+        self,
+        provider: ResolvedAiProvider,
+        model: str,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> str:
+        """连通性测试：用测试专用的短超时 + 小 max_tokens 走一次非流式补全（对齐 Java buildChatModel + chat）。"""
+        payload = self._build_payload(provider, model, system_prompt, user_prompt, stream=False)
+        payload["max_tokens"] = 64  # TEST_MAX_TOKENS，连通性测试只需短回复
+        with httpx.Client(
+            base_url=self._base_url(provider),
+            headers=self._test_headers(provider),
+            timeout=15.0,  # TEST_TIMEOUT_SECONDS
+        ) as client:
+            data = self._post_json(client, provider, payload)
+        content = self._extract_message_content(data)
+        return content or ""
+
+    def _test_headers(self, provider: ResolvedAiProvider) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if provider.api_key:
+            headers["Authorization"] = f"Bearer {provider.api_key}"
+        headers.update(provider.headers)
+        return headers
+
     def _embeddings_post(
         self, client: httpx.Client, provider: ResolvedAiProvider, payload: dict[str, object]
     ) -> dict[str, object]:

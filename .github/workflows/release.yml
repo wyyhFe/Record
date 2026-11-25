@@ -74,13 +74,27 @@ jobs:
 
       # CHANGELOG 直接提交回 main（:memo: 前缀不触发发版；仅 md 不触发 CI）。
       # 凭证来自 checkout 注入的 GITHUB_TOKEN（persist-credentials 默认保留）。
+      # 署名（Co-authored-by）＝ 本次合并的作者 + record-release-bot：
+      #   push 事件取本批次最后一条真实提交的作者；手动触发取点 Run 的人；
+      #   取不到就只用 bot。Co-authored-by 让提交页同时显示两个头像。
       - name: Commit CHANGELOG back to main（如有新版本）
         if: env.VERSION != ''
         run: |
+          SIGNOFF="record-release-bot"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            MERGE_AUTHOR=$(git log -1 --format='%an <%ae>')
+            if [ -n "$MERGE_AUTHOR" ]; then
+              SIGNOFF="${MERGE_AUTHOR}"
+            fi
+          else
+            SIGNOFF="${GITHUB_ACTOR} <${GITHUB_ACTOR}@users.noreply.github.com>"
+          fi
+          echo "署名: ${SIGNOFF}"
           git config user.name "record-release-bot"
           # noreply 邮箱须与 user.name 的 GitHub 用户名一致才会显示头像；
           # 无同名账号时头像为灰色占位（名字可任意，头像跟邮箱走）。
           git config user.email "record-release-bot@users.noreply.github.com"
           git add CHANGELOG.md
-          git commit -m ":memo: docs(changelog): v${VERSION}" --no-verify
+          git commit -m ":memo: docs(changelog): v${VERSION}" --no-verify \
+            -m "Co-authored-by: ${SIGNOFF}"
           git push

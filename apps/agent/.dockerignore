@@ -1,0 +1,16 @@
+# 依赖与虚拟环境
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# 本地环境
+.env
+*.log
+
+# 锁文件在构建阶段单独拷，避免源码层失效（保留 uv.lock 入库）

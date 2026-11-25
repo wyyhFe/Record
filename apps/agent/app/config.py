@@ -1,0 +1,60 @@
+"""AI 域服务配置。
+
+与 Java 侧共享同一套 .env / compose 环境变量命名，避免两套心智模型：
+- APP_JWT_SECRET：与 Java 完全同一把密钥，agent 自行验签（HS256）。
+- MYSQL_*：同一个 MySQL 实例；agent 只管 AI 域表（ai_* / knowledge_*）。
+- APP_AI_PROVIDER_KEK：API Key AES-256-GCM 主密钥（沿用 Java 侧思路）。
+- MILVUS_HOST：第 3 步 RAG 直连向量库。
+"""
+
+from __future__ import annotations
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # ── 服务 ──
+    host: str = "0.0.0.0"
+    port: int = 8100
+    # 所有业务路由挂在这个前缀下（/agent/...），与 edge-nginx / compose 网关约定一致
+    api_prefix: str = "/agent"
+
+    # ── 数据库（AI 域表归 agent 管）──
+    mysql_host: str = "127.0.0.1"
+    mysql_port: int = 3306
+    mysql_user: str = "root"
+    mysql_password: str = Field(default="")
+    mysql_database: str = "recordlife"
+
+    # ── 认证（与 Java 同一把 JWT 密钥）──
+    app_jwt_secret: str = Field(default="change-me-change-me-change-me-change-me")
+    app_jwt_issuer: str = "life-record"
+
+    # ── Provider API Key 加密主密钥（AES-256-GCM，base64 或原始串）──
+    app_ai_provider_kek: str = Field(default="")
+
+    # ── 向量库（第 3 步 RAG 启用）──
+    app_ai_vector_enabled: bool = False
+    milvus_host: str = "host.docker.internal"
+    milvus_port: int = 19530
+
+    # ── 跨域写业务表时的 internal 接口令牌（第 5 步起使用）──
+    internal_token: str = Field(default="")
+    java_internal_base_url: str = "http://server:8080/api"
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        return (
+            f"mysql+pymysql://{self.mysql_user}:{self.mysql_password}"
+            f"@{self.mysql_host}:{self.mysql_port}/{self.mysql_database}?charset=utf8mb4"
+        )
+
+
+settings = Settings()

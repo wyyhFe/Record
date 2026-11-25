@@ -1,0 +1,66 @@
+[project]
+name = "liferecord-agent"
+version = "0.1.0"
+description = "lifeRecord AI 域服务：聊天/润写/账单分析/RAG/Provider 管理/未来的导入 agent"
+requires-python = ">=3.12"
+dependencies = [
+    # Web 框架
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    # 配置
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    # 数据库（同步 SQLAlchemy + MySQL；alembic 迁移）
+    "sqlalchemy>=2.0",
+    "pymysql>=1.1",
+    "alembic>=1.13",
+    # 认证：与 Java 侧同一把 APP_JWT_SECRET（HS256）自行验签
+    "pyjwt>=2.8",
+    # HTTP 客户端（OpenAI 兼容调用 + 未来调 Java internal 接口）
+    "httpx>=0.27",
+    # API Key AES-256-GCM 加解密（沿用 Java 侧 APP_AI_PROVIDER_KEK 思路）
+    "cryptography>=42.0",
+]
+
+[project.optional-dependencies]
+# 第 3 步 RAG 再启用；先声明占位，避免骨架期装一堆用不到的包
+rag = [
+    "langchain>=0.2",
+    "langchain-milvus>=0.1",
+]
+# 真正的 agent 工具循环（导入 agent）再启用
+agent = [
+    "langgraph>=0.2",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "pytest>=8.2",
+    "pytest-asyncio>=0.23",
+]
+
+[tool.uv]
+# 锁定依赖树，保证 CI 与生产一致
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4"]
+ignore = ["B008"]  # FastAPI 依赖注入惯用 Defalt 值调用
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+# 把项目根加进 sys.path，使 `app` 包可导入（骨架期未打包安装）
+pythonpath = ["."]

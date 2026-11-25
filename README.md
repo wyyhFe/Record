@@ -39,11 +39,11 @@ lifeRecord 是一套围绕「记录生活」的个人系统，采用 **单一 mo
 
 ### 本地开发
 
-| 端       | 目录          | 环境                     | 命令                                                      |
-| -------- | ------------- | ------------------------ | --------------------------------------------------------- |
-| 后端     | `apps/server` | JDK 21，MySQL/Redis 就绪 | `./mvnw spring-boot:run`（Windows `mvnw.cmd`）            |
+| 端       | 目录          | 环境                     | 命令                                                       |
+| -------- | ------------- | ------------------------ | ---------------------------------------------------------- |
+| 后端     | `apps/server` | JDK 21，MySQL/Redis 就绪 | `./mvnw spring-boot:run`（Windows `mvnw.cmd`）             |
 | H5       | `apps/web`    | Node ≥ 22.22             | `npm ci && npm run dev`（`/api` 代理到 `127.0.0.1:18080`） |
-| 管理后台 | `apps/admin`  | Node ≥ 22.22 · pnpm      | `pnpm install && pnpm dev`                                |
+| 管理后台 | `apps/admin`  | Node ≥ 22.22 · pnpm      | `pnpm install && pnpm dev`                                 |
 
 ### Docker Compose 一键全栈（推荐）
 
@@ -105,13 +105,13 @@ REDIS_PASSWORD=<REDIS_PASSWORD> \
 
 ### 流水线一览（`.github/workflows/`）
 
-| Workflow           | 触发                          | 内容                                                                                                                       |
-| ------------------ | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `server-ci.yml`    | push/PR 影响 `apps/server/**` | Maven `verify`（单元测试无需数据库）                                                                                       |
-| `web-ci.yml`       | push/PR 影响 `apps/web/**`    | `npm ci` + type-check + build                                                                                              |
-| `admin-ci.yml`     | push/PR 影响 `apps/admin/**`  | pnpm 安装 + typecheck + build                                                                                              |
-| `docker-image.yml` | push main（忽略 md/docs）     | 多阶段构建后端镜像（容器内 Maven 编译）并推到 **GHCR**，tag：`latest` + `sha-xxxxxxx`                                      |
-| `release.yml`      | 手动触发（Actions 页）        | **semantic-release 发版**：按 gitmoji 规则算版本、打 tag、发 GitHub Release、更新 CHANGELOG（基建期暂停自动发版，上线后恢复 push 触发） |
+| Workflow           | 触发                          | 内容                                                                                                                                                                           |
+| ------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `server-ci.yml`    | push/PR 影响 `apps/server/**` | Maven `verify`（单元测试无需数据库）                                                                                                                                           |
+| `web-ci.yml`       | push/PR 影响 `apps/web/**`    | `npm ci` + type-check + build                                                                                                                                                  |
+| `admin-ci.yml`     | push/PR 影响 `apps/admin/**`  | pnpm 安装 + typecheck + build                                                                                                                                                  |
+| `docker-image.yml` | push main（忽略 md/docs）     | 多阶段构建后端镜像（容器内 Maven 编译）并推到 **GHCR**，tag：`latest` + `sha-xxxxxxx`                                                                                          |
+| `release.yml`      | push 到 main + 手动           | **semantic-release 发版**：按 gitmoji 规则算版本、打 tag、发 GitHub Release、更新 CHANGELOG（一次 push 攒批发一个版本；开发走 `feat/ fix/ chore/` 分支，merge 进 main 时发版） |
 
 ### 自动发版规则（`.releaserc.json`）
 

@@ -3,12 +3,12 @@ name: Release
 # 语义化发版（semantic-release + gitmoji）：
 #   💥 :boom: → major    ✨ :sparkles: → minor    🐛 :bug: → patch
 #   其余 gitmoji 不发版；规则见 .releaserc.json
-# 基建期暂停自动发版：只保留手动触发（Actions 页 → Release → Run workflow）。
-# 项目正式上线后恢复自动发版：把下方 push 块的注释打开即可。
+# 发版节奏：main 上的 push 即自动发版（攒批——分支开发的全部提交随一次 merge 落地一个 Release）。
+# 手动触发保留：Actions 页 → Release → Run workflow。
 on:
   workflow_dispatch:
-  # push:
-  #   branches: [main]
+  push:
+    branches: [main]
 
 permissions:
   contents: write

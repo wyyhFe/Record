@@ -19,6 +19,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -84,8 +85,19 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        // H5（localhost:5173）与管理后台（8848）跨域；生产由 nginx 同源反代，不再依赖 CORS
-        config.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        // H5（localhost:5173）与管理后台（8848）跨域；生产由 nginx 同源反代，不再依赖 CORS。
+        // 反代/多域名部署时可通过 CORS_ALLOWED_ORIGIN_PATTERNS 注入额外来源（逗号分隔，
+        // 如 https://recordlife.top），否则跨域请求会被 Spring Security 的 CORS 过滤器以 403 拒绝。
+        List<String> originPatterns = new ArrayList<>(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        String extra = System.getenv("CORS_ALLOWED_ORIGIN_PATTERNS");
+        if (extra != null && !extra.isBlank()) {
+            for (String pattern : extra.split(",")) {
+                if (!pattern.isBlank()) {
+                    originPatterns.add(pattern.trim());
+                }
+            }
+        }
+        config.setAllowedOriginPatterns(originPatterns);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setExposedHeaders(List.of("Authorization", "Content-Disposition"));

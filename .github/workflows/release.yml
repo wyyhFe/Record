@@ -1,13 +1,14 @@
 name: Release
 
-# 语义化自动发版（semantic-release + gitmoji）：
-#   💥 :boom: → major    ✨ :sparkles: → minor    🐛/♻️/💄/… → patch
-#   docs/chore/ci 不发版；规则见 .releaserc.json
-# 首次发版：包含 :sparkles:（feat）的提交合入 main 后，产出 v1.0.0
+# 语义化发版（semantic-release + gitmoji）：
+#   💥 :boom: → major    ✨ :sparkles: → minor    🐛 :bug: → patch
+#   其余 gitmoji 不发版；规则见 .releaserc.json
+# 基建期暂停自动发版：只保留手动触发（Actions 页 → Release → Run workflow）。
+# 项目正式上线后恢复自动发版：把下方 push 块的注释打开即可。
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
+  # push:
+  #   branches: [main]
 
 permissions:
   contents: write

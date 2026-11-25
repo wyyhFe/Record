@@ -42,7 +42,7 @@ lifeRecord 是一套围绕「记录生活」的个人系统，采用 **单一 mo
 | 端       | 目录          | 环境                     | 命令                                                      |
 | -------- | ------------- | ------------------------ | --------------------------------------------------------- |
 | 后端     | `apps/server` | JDK 21，MySQL/Redis 就绪 | `./mvnw spring-boot:run`（Windows `mvnw.cmd`）            |
-| H5       | `apps/web`    | Node ≥ 22.22             | `npm ci && npm run dev`（`/api` 代理到 `127.0.0.1:8080`） |
+| H5       | `apps/web`    | Node ≥ 22.22             | `npm ci && npm run dev`（`/api` 代理到 `127.0.0.1:18080`） |
 | 管理后台 | `apps/admin`  | Node ≥ 22.22 · pnpm      | `pnpm install && pnpm dev`                                |
 
 ### Docker Compose 一键全栈（推荐）
@@ -111,7 +111,7 @@ REDIS_PASSWORD=<REDIS_PASSWORD> \
 | `web-ci.yml`       | push/PR 影响 `apps/web/**`    | `npm ci` + type-check + build                                                                                              |
 | `admin-ci.yml`     | push/PR 影响 `apps/admin/**`  | pnpm 安装 + typecheck + build                                                                                              |
 | `docker-image.yml` | push main（忽略 md/docs）     | 多阶段构建后端镜像（容器内 Maven 编译）并推到 **GHCR**，tag：`latest` + `sha-xxxxxxx`                                      |
-| `release.yml`      | push main                     | **semantic-release 自动发版**：按 gitmoji 规则算版本、打 tag、发 GitHub Release、更新 CHANGELOG 并自动开 CHANGELOG 合入 PR |
+| `release.yml`      | 手动触发（Actions 页）        | **semantic-release 发版**：按 gitmoji 规则算版本、打 tag、发 GitHub Release、更新 CHANGELOG（基建期暂停自动发版，上线后恢复 push 触发） |
 
 ### 自动发版规则（`.releaserc.json`）
 
@@ -135,13 +135,13 @@ REDIS_PASSWORD=<REDIS_PASSWORD> \
 - **compose 部署**：服务器上 clone 本仓 + 配 `.env`，`docker compose up -d --build` 全栈拉起（与快速开始一致）；
 - **镜像部署**：`docker-image.yml` 自动构建并推送 GHCR 镜像 `ghcr.io/<owner>/<repo>:latest`，服务器 `docker pull` 即用；
 - **原有脚本**：`apps/server/scripts/deploy-backend-docker.bat`（本地 tar 源码 → scp → 远端容器内编译 `docker compose up -d --no-deps --build --force-recreate`），已带 **actuator 健康探活**（6 次×10s，失败自动打印容器日志并退出非 0）；
-- 健康检查地址：`http://<host>:8080/api/actuator/health`（context-path 为 `/api`）。
+- 健康检查地址：`http://<host>:18080/api/actuator/health`（context-path 为 `/api`；容器内仍是 8080，宿主映射 18080）。
 
 ### 前端（web / admin）
 
 - **compose 部署时无需关心**：web / admin 镜像自带 nginx，`/api` 已同源反代到后端容器；
 - 域名流量入口由**边缘 nginx** 统一承接（`/api/` 直达后端容器、`/` 进 H5、`/admin/` 进管理后台），配置版本化在 `deploy/edge-nginx/`，服务器上无需手工维护 nginx 配置；
-- 手工部署：构建产物为静态文件（`apps/web/dist`、`apps/admin/dist`），由 nginx 托管并将 `/api` 同源反代到后端 8080（`.env.production` 已按 `recordlife.top` 同源方案配置；admin 产物以 `/admin/` 为 base，参考 `apps/admin/nginx.conf`）。
+- 手工部署：构建产物为静态文件（`apps/web/dist`、`apps/admin/dist`），由 nginx 托管并将 `/api` 同源反代到后端（宿主 18080 / 容器内 8080）（`.env.production` 已按 `recordlife.top` 同源方案配置；admin 产物以 `/admin/` 为 base，参考 `apps/admin/nginx.conf`）。
 
 ## 🔧 配置
 

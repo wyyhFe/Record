@@ -8,7 +8,7 @@ lifeRecord H5 用户端：Vue 3 + Vite + Vue Router + Pinia + Vant 4 + TypeScrip
 
 ```bash
 npm install          # Node >= 22.22
-npm run dev          # 开发服务 http://localhost:5173，/api 代理到 127.0.0.1:8080
+npm run dev          # 开发服务 http://localhost:13000，/api 代理到 127.0.0.1:18080
 npm run type-check   # vue-tsc --noEmit
 npm run build        # 类型检查 + 产物构建（dist/）
 npm run preview      # 本地预览构建产物

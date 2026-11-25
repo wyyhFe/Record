@@ -85,7 +85,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        // H5（localhost:5173）与管理后台（8848）跨域；生产由 nginx 同源反代，不再依赖 CORS。
+        // H5（localhost:13000）与管理后台（18848）跨域；生产由 nginx 同源反代，不再依赖 CORS。
         // 反代/多域名部署时可通过 CORS_ALLOWED_ORIGIN_PATTERNS 注入额外来源（逗号分隔，
         // 如 https://recordlife.top），否则跨域请求会被 Spring Security 的 CORS 过滤器以 403 拒绝。
         List<String> originPatterns = new ArrayList<>(List.of("http://localhost:*", "http://127.0.0.1:*"));

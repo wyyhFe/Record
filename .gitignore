@@ -31,6 +31,9 @@ apps/server/src/main/resources/application-local.yaml
 # ===== 部署证书（私钥绝不入库；edge-nginx 默认挂载目录） =====
 deploy/edge-nginx/certs/
 
+# ===== 根目录 docs/（本地笔记与 apifox 导出，不入库；apps/*/docs 内的项目文档不受影响） =====
+/docs/
+
 # ===== 浏览器调试产物 =====
 .playwright-mcp/
 

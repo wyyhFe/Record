@@ -7,7 +7,7 @@
 | 命令             | 说明                                                           |
 | ---------------- | -------------------------------------------------------------- |
 | `pnpm install`   | 安装依赖（Node ≥ 22.22 · pnpm ≥ 11，preinstall 强制使用 pnpm） |
-| `pnpm dev`       | 本地开发（端口 8848）                                          |
+| `pnpm dev`       | 本地开发（端口 18848）                                         |
 | `pnpm build`     | 生产构建 → `dist/`                                             |
 | `pnpm typecheck` | vue-tsc 类型检查                                               |
 | `pnpm lint`      | eslint + prettier + stylelint                                  |

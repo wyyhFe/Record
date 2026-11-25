@@ -40,7 +40,7 @@ LifeRecord is a personal life-recording system organized as a **single monorepo*
 | End     | Directory     | Requirements        | Command                                                      |
 | ------- | ------------- | ------------------- | ------------------------------------------------------------ |
 | Backend | `apps/server` | JDK 21, MySQL/Redis | `./mvnw spring-boot:run`                                     |
-| H5      | `apps/web`    | Node ≥ 22.22        | `npm ci && npm run dev` (`/api` proxied to `127.0.0.1:8080`) |
+| H5      | `apps/web`    | Node ≥ 22.22        | `npm ci && npm run dev` (`/api` proxied to `127.0.0.1:18080`) |
 | Admin   | `apps/admin`  | Node ≥ 22.22 · pnpm | `pnpm install && pnpm dev`                                   |
 
 ### Full Stack with Docker Compose (Recommended)
@@ -107,7 +107,7 @@ Milvus (AI vector store) has its own stack: `apps/server/docker-compose.dev.yml`
 | `web-ci.yml`       | push/PR touching `apps/web/**`    | `npm ci` + type-check + build                                                                   |
 | `admin-ci.yml`     | push/PR touching `apps/admin/**`  | pnpm install + typecheck + build                                                                |
 | `docker-image.yml` | push main (md/docs ignored)       | Build backend image (multi-stage, Maven in-container) → **GHCR**, tags `latest` + `sha-xxxxxxx` |
-| `release.yml`      | push main                         | **semantic-release**: gitmoji-driven version, tag, GitHub Release, CHANGELOG auto-PR            |
+| `release.yml`      | manual (Actions page)             | **semantic-release**: gitmoji-driven version, tag, GitHub Release, CHANGELOG (auto-release paused during infra; restore push trigger when launching) |
 
 ### Release Rules (`.releaserc.json`)
 

@@ -11,11 +11,12 @@ export default defineConfig({
     }
   },
   server: {
-    port: 5173,
-    // 开发期把 /api 代理到本地后端，避免本地联调 CORS
+    // 对齐生产端口记忆（compose：web 13000 / admin 18848 / server 宿主 18080）
+    port: 13000,
+    // 开发期把 /api 代理到本地后端（本地 Spring Boot 仍是 8080），避免本地联调 CORS
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8080',
+        target: 'http://127.0.0.1:18080',
         changeOrigin: true
       }
     }

@@ -1,0 +1,233 @@
+"""AI 域服务编排 —— 对齐 Java AiServiceImpl（chat/rewrite SSE + 会话 CRUD）。
+
+关键设计：
+- 供应商/模型解析在进入 SSE 之前完成（resolve_for_request 返回 (provider, model)），
+  未绑定时抛 BusinessException → 全局 handler 转 JSON 错误信封，保证前端拿到明确 JSON 而不是半截 SSE。
+- SSE 生成器是同步函数：Starlette 用线程池迭代，与 Java 的阻塞模型一致。
+- provider / model / conversation_id 显式传参（不往 pydantic 请求对象上挂属性）。
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Iterator
+from typing import Any
+
+from app.ai import call_log as call_log_mod
+from app.ai import prompts_loader
+from app.ai.conversation_store import get_store
+from app.ai.gateway import AiGateway, get_gateway
+from app.ai.provider_registry import AiProviderRegistry, ResolvedAiProvider
+from app.common.response import BusinessException, ErrorCode
+
+logger = logging.getLogger("record.ai.service")
+
+ROLE_USER = "user"
+ROLE_ASSISTANT = "assistant"
+
+
+def format_sse(event: str, data: str) -> str:
+    """Spring ServerSentEvent 序列化等价：data 每行一个 data: 前缀，块尾空行。"""
+    data_part = "\n".join(f"data: {line}" for line in data.split("\n"))
+    return f"event: {event}\n{data_part}\n\n"
+
+
+def _describe_stream_error(error: Exception) -> str:
+    message = str(error) if str(error).strip() else "未知错误"
+    if len(message) > 200:
+        message = message[:200] + "..."
+    return f"AI 服务异常：{message}"
+
+
+def resolve_for_request(
+    registry: AiProviderRegistry,
+    gateway: AiGateway,
+    account_id: int,
+    provider_id: int | None,
+    model: str | None,
+) -> tuple[ResolvedAiProvider, str]:
+    """在进入 SSE 前解析 provider+model；未绑定/未配置时抛 JSON 错误。"""
+    provider = registry.resolve_chat_provider(account_id, provider_id)
+    resolved_model = gateway.require_chat_model(provider, model)
+    return provider, resolved_model
+
+
+def stream_chat(
+    account_id: int,
+    provider: ResolvedAiProvider,
+    model: str,
+    message: str,
+    conversation_id: str,
+    request_model: str | None,
+) -> Iterator[str]:
+    """聊天 SSE 生成器。对齐 Java streamChat：先存用户轮，流式吐 message，收尾 done/error。"""
+    store = get_store()
+    gateway = get_gateway()
+    session_factory = _session_factory()
+
+    start = time.monotonic()
+    provider_tag = gateway.provider_tag(provider)
+    history_text = store.load_chat_history(account_id, conversation_id, message)
+
+    store.save_turn(account_id, conversation_id, ROLE_USER, message)
+
+    reply_parts: list[str] = []
+    try:
+        prompt = _build_chat_prompt(message, history_text)
+        for token in gateway.chat_stream(provider, request_model, prompts_loader.get_chat_system_prompt(), prompt):
+            reply_parts.append(token)
+            yield format_sse("message", token)
+    except Exception as exc:  # noqa: BLE001 - 上游异常显式下发 error 事件
+        call_log_mod.save_chat_call_log(
+            session_factory,
+            user_id=account_id,
+            provider_tag=provider_tag,
+            model=model,
+            conversation_id=conversation_id,
+            success=False,
+            duration_ms=_elapsed_ms(start),
+            error_message=str(exc),
+        )
+        yield format_sse("error", _describe_stream_error(exc))
+        return
+
+    reply = "".join(reply_parts).strip()
+    if not reply:
+        call_log_mod.save_chat_call_log(
+            session_factory,
+            user_id=account_id,
+            provider_tag=provider_tag,
+            model=model,
+            conversation_id=conversation_id,
+            success=False,
+            duration_ms=_elapsed_ms(start),
+            error_message="AI 返回内容为空",
+        )
+        yield format_sse("error", "AI 返回内容为空，请稍后重试")
+        return
+
+    store.save_turn(account_id, conversation_id, ROLE_ASSISTANT, reply)
+    call_log_mod.save_chat_call_log(
+        session_factory,
+        user_id=account_id,
+        provider_tag=provider_tag,
+        model=model,
+        conversation_id=conversation_id,
+        success=True,
+        duration_ms=_elapsed_ms(start),
+        error_message=None,
+    )
+    yield format_sse("done", "DONE")
+
+
+def stream_rewrite(
+    account_id: int,
+    provider: ResolvedAiProvider,
+    model: str,
+    text: str,
+    mode: str,
+    request_model: str | None,
+) -> Iterator[str]:
+    """润写 SSE 生成器（不写会话，只写调用日志）。"""
+    gateway = get_gateway()
+    session_factory = _session_factory()
+
+    start = time.monotonic()
+    provider_tag = gateway.provider_tag(provider)
+    normalized_mode = prompts_loader.normalize_rewrite_mode(mode)
+
+    reply_parts: list[str] = []
+    try:
+        prompt = prompts_loader.build_rewrite_prompt(text.strip(), normalized_mode)
+        for token in gateway.chat_stream(provider, request_model, prompts_loader.get_rewrite_system_prompt(), prompt):
+            reply_parts.append(token)
+            yield format_sse("message", token)
+    except Exception as exc:  # noqa: BLE001
+        call_log_mod.save_rewrite_call_log(
+            session_factory,
+            user_id=account_id,
+            provider_tag=provider_tag,
+            model=model,
+            success=False,
+            duration_ms=_elapsed_ms(start),
+            error_message=str(exc),
+        )
+        yield format_sse("error", _describe_stream_error(exc))
+        return
+
+    reply = "".join(reply_parts).strip()
+    if not reply:
+        call_log_mod.save_rewrite_call_log(
+            session_factory,
+            user_id=account_id,
+            provider_tag=provider_tag,
+            model=model,
+            success=False,
+            duration_ms=_elapsed_ms(start),
+            error_message="AI 返回内容为空",
+        )
+        yield format_sse("error", "AI 返回内容为空，请稍后重试")
+        return
+
+    call_log_mod.save_rewrite_call_log(
+        session_factory,
+        user_id=account_id,
+        provider_tag=provider_tag,
+        model=model,
+        success=True,
+        duration_ms=_elapsed_ms(start),
+        error_message=None,
+    )
+    yield format_sse("done", "DONE")
+
+
+def _build_chat_prompt(message: str, history_text: str) -> str:
+    if not history_text.strip():
+        return message
+    return (
+        "以下是最近的会话上下文，请参考这些内容继续回答。\n"
+        f"{history_text}\n\n"
+        "当前用户消息：\n"
+        f"{message}"
+    )
+
+
+def _elapsed_ms(start: float) -> int:
+    return int((time.monotonic() - start) * 1000)
+
+
+# ── 会话 CRUD（对齐 Java listConversations/createConversation/...）──
+def list_conversations(account_id: int) -> list[dict[str, Any]]:
+    return get_store().list_conversations(account_id)
+
+
+def create_conversation(account_id: int, title: str | None) -> dict[str, Any]:
+    return get_store().create_conversation(account_id, title)
+
+
+def list_conversation_messages(account_id: int, conversation_id: str) -> list[dict[str, Any]]:
+    return get_store().list_messages(account_id, conversation_id)
+
+
+def delete_conversation(account_id: int, conversation_id: str) -> bool:
+    store = get_store()
+    summary = store.get_conversation(account_id, conversation_id)
+    if summary is None:
+        raise BusinessException(ErrorCode.NOT_FOUND, "会话不存在")
+    store.delete_conversation(account_id, conversation_id)
+    return True
+
+
+_session_factory_ref: Any = None
+
+
+def set_session_factory(factory: Any) -> None:
+    global _session_factory_ref
+    _session_factory_ref = factory
+
+
+def _session_factory() -> Any:
+    if _session_factory_ref is None:
+        raise BusinessException(ErrorCode.SYSTEM_ERROR, "数据库会话工厂未初始化")
+    return _session_factory_ref

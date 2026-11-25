@@ -6,11 +6,37 @@ compose 网关的 /agent/* 转发约定一致。/agent/health 为存活探针。
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
+from app.ai import service
+from app.ai.conversation_store import init_store
+from app.ai.gateway import init_gateway
+from app.ai.provider_registry import init_registry
+from app.ai.router import router as ai_router
+from app.common.response import register_exception_handlers
 from app.config import settings
+from app.db import SessionLocal
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    # 初始化供应商解析器 / 网关 / 会话存储 / 调用日志的 DB 会话工厂
+    init_registry(SessionLocal)
+    init_gateway()
+    service.set_session_factory(SessionLocal)
+    try:
+        init_store()  # Redis 未就绪时不阻断启动（会话功能运行时报错）
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger("record.ai").warning("Redis 会话存储初始化失败，会话功能暂不可用")
+    yield
+
 
 app = FastAPI(
     title="lifeRecord AI Agent",
@@ -20,6 +46,7 @@ app = FastAPI(
     docs_url=f"{settings.api_prefix}/docs",
     redoc_url=None,
     openapi_url=f"{settings.api_prefix}/openapi.json",
+    lifespan=lifespan,
 )
 
 # 生产同源反代下其实用不到 CORS，但本地 dev 直连（web/admin dev server）
@@ -33,6 +60,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+register_exception_handlers(app)
+app.include_router(ai_router, prefix=settings.api_prefix)
+
 
 @app.get(f"{settings.api_prefix}/health", tags=["meta"])
 def health() -> dict[str, str]:
@@ -41,6 +71,5 @@ def health() -> dict[str, str]:
 
 
 # 后续步骤在这里 include 各域路由：
-#   app.include_router(chats.router, prefix=settings.api_prefix)   # 第 2 步
 #   app.include_router(knowledge.router, prefix=settings.api_prefix)  # 第 3 步
 #   app.include_router(providers.router, prefix=settings.api_prefix)  # 第 4 步

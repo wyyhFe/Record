@@ -45,9 +45,26 @@ class Settings(BaseSettings):
     milvus_host: str = "host.docker.internal"
     milvus_port: int = 19530
 
+    # ── Redis（会话记忆，与 Java spring.data.redis 同一套实例）──
+    redis_host: str = "127.0.0.1"
+    redis_port: int = 6379
+    redis_password: str = Field(default="")
+    redis_db: int = 0
+
+    # ── AI 聊天默认参数（对齐 Java application.yaml app.ai.chat）──
+    chat_memory_enabled: bool = True
+    chat_max_messages: int = 20
+    chat_temperature: float = 0.2
+    chat_max_tokens: int = 1200
+    chat_timeout_ms: int = 60000
+
     # ── 跨域写业务表时的 internal 接口令牌（第 5 步起使用）──
     internal_token: str = Field(default="")
     java_internal_base_url: str = "http://server:8080/api"
+
+    @property
+    def chat_timeout_seconds(self) -> float:
+        return self.chat_timeout_ms / 1000.0
 
     @property
     def sqlalchemy_url(self) -> str:

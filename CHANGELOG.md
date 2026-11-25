@@ -2,6 +2,8 @@
 
 All notable changes to lifeRecord are documented in this file.
 
+# [v1.0.1](https://github.com/wyyhFe/Record/compare/v1.0.0...v1.0.1) (2026-11-25)
+
 # v1.0.0 (2026-11-25)
 
 ## ✨ New Features

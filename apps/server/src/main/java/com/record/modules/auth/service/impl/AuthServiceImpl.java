@@ -17,6 +17,7 @@ import com.record.modules.auth.mapper.AccountMapper;
 import com.record.modules.auth.mapper.DeviceMapper;
 import com.record.modules.auth.mapper.IdentityBindingMapper;
 import com.record.modules.auth.model.DeviceContext;
+import com.record.modules.auth.model.OAuthStateContext;
 import com.record.modules.auth.model.dto.AdminLoginRequest;
 import com.record.modules.auth.model.dto.ChangePasswordRequest;
 import com.record.modules.auth.model.dto.PasswordForgotRequest;
@@ -414,9 +415,11 @@ public class AuthServiceImpl implements AuthService {
     // =====================================================================
 
     @Override
-    public String buildLoginAuthorizeUrl(String provider) {
+    public String buildLoginAuthorizeUrl(String provider, String client) {
         String providerName = normalizeProvider(provider);
-        String state = oAuthStateService.issueLoginState(providerName);
+        OAuthStateContext.Client clientType = "ADMIN".equalsIgnoreCase(client)
+                ? OAuthStateContext.Client.ADMIN : OAuthStateContext.Client.WEB;
+        String state = oAuthStateService.issueLoginState(providerName, clientType);
         return oauthProvider(providerName).buildAuthorizationUrl(state);
     }
 

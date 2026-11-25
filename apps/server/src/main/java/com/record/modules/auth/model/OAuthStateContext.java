@@ -19,13 +19,18 @@ public class OAuthStateContext {
     /** 第三方平台：GITHUB / GOOGLE，便于回调时校验 path 是否被串改。 */
     private String provider;
 
+    /** 发起端：WEB（H5） / ADMIN（管理后台），回调时据此选择前端回跳地址；旧 state 缺省按 WEB。 */
+    private Client client = Client.WEB;
+
     @JsonCreator
     public OAuthStateContext(@JsonProperty("intent") Intent intent,
                              @JsonProperty("accountId") Long accountId,
-                             @JsonProperty("provider") String provider) {
+                             @JsonProperty("provider") String provider,
+                             @JsonProperty("client") Client client) {
         this.intent = intent;
         this.accountId = accountId;
         this.provider = provider;
+        this.client = client == null ? Client.WEB : client;
     }
 
     public OAuthStateContext() {
@@ -35,5 +40,12 @@ public class OAuthStateContext {
         LOGIN,
         BIND,
         RESET_PASSWORD
+    }
+
+    public enum Client {
+        /** H5 用户端。 */
+        WEB,
+        /** 管理后台。 */
+        ADMIN
     }
 }

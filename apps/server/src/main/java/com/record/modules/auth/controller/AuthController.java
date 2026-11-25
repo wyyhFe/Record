@@ -137,10 +137,12 @@ public class AuthController {
     // OAuth（LOGIN / BIND / RESET_PASSWORD 三意图，靠 state 区分）
     // =====================================================================
 
-    @Operation(summary = "第三方登录授权地址（302 跳转，state 意图 = LOGIN）")
+    @Operation(summary = "第三方登录授权地址（302 跳转，state 意图 = LOGIN；client=发起端 WEB/ADMIN，回调回跳对应前端）")
     @GetMapping("/{provider}/authorize")
-    public void authorize(@PathVariable String provider, HttpServletResponse response) throws IOException {
-        response.sendRedirect(authService.buildLoginAuthorizeUrl(provider));
+    public void authorize(@PathVariable String provider,
+                          @RequestParam(defaultValue = "WEB") String client,
+                          HttpServletResponse response) throws IOException {
+        response.sendRedirect(authService.buildLoginAuthorizeUrl(provider, client));
     }
 
     @Operation(summary = "第三方绑定授权地址（返回 JSON 由前端自跳，state 意图 = BIND）")
@@ -168,7 +170,11 @@ public class AuthController {
                             + "&expiresIn=" + token.getExpiresIn()
                             + "&nickname=" + encode(token.getNickname())
                             + "&roles=" + encode(String.join(",", token.getRoles()));
-                    response.sendRedirect(oauth.getFrontendCallbackUrl() + "?" + query);
+                    // 发起端是管理后台时回跳 admin 的回调页，H5 默认走 frontend-callback-url
+                    String loginCallbackUrl = context.getClient() == OAuthStateContext.Client.ADMIN
+                            ? oauth.getFrontendAdminCallbackUrl()
+                            : oauth.getFrontendCallbackUrl();
+                    response.sendRedirect(loginCallbackUrl + "?" + query);
                 }
                 case BIND -> {
                     authService.bindIdentity(context.getAccountId(), provider, code);

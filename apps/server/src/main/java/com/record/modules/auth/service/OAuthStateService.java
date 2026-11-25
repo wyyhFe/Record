@@ -30,19 +30,24 @@ public class OAuthStateService {
         this.objectMapper = objectMapper;
     }
 
-    /** 颁发登录意图的 state。 */
+    /** 颁发登录意图的 state（默认 H5 发起）。 */
     public String issueLoginState(String provider) {
-        return issue(new OAuthStateContext(OAuthStateContext.Intent.LOGIN, null, provider));
+        return issueLoginState(provider, OAuthStateContext.Client.WEB);
     }
 
-    /** 颁发绑定意图的 state，必须传入当前账号 ID。 */
+    /** 颁发登录意图的 state，client 标记发起端（WEB/ADMIN），回调时据此回跳对应前端。 */
+    public String issueLoginState(String provider, OAuthStateContext.Client client) {
+        return issue(new OAuthStateContext(OAuthStateContext.Intent.LOGIN, null, provider, client));
+    }
+
+    /** 颁发绑定意图的 state，必须传入当前账号 ID（目前仅 H5 有绑定入口）。 */
     public String issueBindState(String provider, Long accountId) {
-        return issue(new OAuthStateContext(OAuthStateContext.Intent.BIND, accountId, provider));
+        return issue(new OAuthStateContext(OAuthStateContext.Intent.BIND, accountId, provider, OAuthStateContext.Client.WEB));
     }
 
-    /** 颁发找回密码意图的 state（核验"手机号归属 = 第三方身份"用）。 */
+    /** 颁发找回密码意图的 state（核验"手机号归属 = 第三方身份"用，仅 H5）。 */
     public String issueResetState(String provider, Long accountId) {
-        return issue(new OAuthStateContext(OAuthStateContext.Intent.RESET_PASSWORD, accountId, provider));
+        return issue(new OAuthStateContext(OAuthStateContext.Intent.RESET_PASSWORD, accountId, provider, OAuthStateContext.Client.WEB));
     }
 
     /**

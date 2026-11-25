@@ -1,8 +1,8 @@
 # 项目公共配置。
-#  双仓库初始化
 # 这里存放所有环境共用的默认值，生产环境优先通过环境变量覆盖。
+# 本地裸跑默认 18080（与 compose 宿主映射一致）；容器内部仍是 8080，由 Dockerfile/healthcheck/nginx 反代闭环，互不影响。
 server:
-  port: 8080
+  port: 18080
   servlet:
     context-path: /api
     encoding:
@@ -10,7 +10,7 @@ server:
       enabled: true
       force: true
 
-# Actuator 健康检查：完整 URL = http://host:8080/api/actuator/health（context-path=/api）
+# Actuator 健康检查：完整 URL = http://host:18080/api/actuator/health（context-path=/api）
 # 仅暴露 health/info；show-details=never 不外泄组件明细；probes 开启 liveness/readiness 容器探针端点
 management:
   endpoints:
@@ -82,17 +82,20 @@ app:
     bootstrap-admin-username: ${BOOTSTRAP_ADMIN_USERNAME:admin}
     bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:admin123456}
   oauth:
-    frontend-callback-url: ${OAUTH_FRONTEND_CALLBACK_URL:http://localhost:5173/auth/callback}
-    frontend-bind-result-url: ${OAUTH_FRONTEND_BIND_RESULT_URL:http://localhost:5173/account/identities}
-    frontend-reset-password-url: ${OAUTH_FRONTEND_RESET_PASSWORD_URL:http://localhost:5173/auth/reset-password}
+    # 默认指向本地 H5 dev server（apps/web vite 端口 13000，对齐生产 compose 端口）
+    frontend-callback-url: ${OAUTH_FRONTEND_CALLBACK_URL:http://localhost:13000/auth/callback}
+    # 管理后台登录回调（authorize 传 client=ADMIN 时回跳；admin 为 hash 路由 + /admin/ 子路径）
+    frontend-admin-callback-url: ${OAUTH_FRONTEND_ADMIN_CALLBACK_URL:http://localhost:18848/#/auth/callback}
+    frontend-bind-result-url: ${OAUTH_FRONTEND_BIND_RESULT_URL:http://localhost:13000/account/identities}
+    frontend-reset-password-url: ${OAUTH_FRONTEND_RESET_PASSWORD_URL:http://localhost:13000/auth/reset-password}
     github:
       client-id: ${GITHUB_CLIENT_ID}
       client-secret: ${GITHUB_CLIENT_SECRET}
-      redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:8080/auth/github/callback}
+      redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:18080/auth/github/callback}
     google:
       client-id: ${GOOGLE_CLIENT_ID}
       client-secret: ${GOOGLE_CLIENT_SECRET}
-      redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:8080/auth/google/callback}
+      redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:18080/auth/google/callback}
   map:
     provider: tencent
     api-key: ${TENCENT_MAP_API_KEY}

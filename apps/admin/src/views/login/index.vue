@@ -121,8 +121,9 @@ watch(loginDay, value => {
 
 /** OAuth 登录：跳转到后端授权接口 */
 const handleOAuthLogin = (provider: string) => {
-  // 通过 vite proxy 转发到后端，后端返回 302 重定向到 OAuth 授权页
-  window.location.href = `/api/auth/${provider}/authorize`;
+  // 通过 vite proxy 转发到后端，后端返回 302 重定向到 OAuth 授权页；
+  // client=ADMIN 让回调回跳管理后台的 /auth/callback 页面（而非 H5）
+  window.location.href = `/api/auth/${provider}/authorize?client=ADMIN`;
 };
 </script>
 

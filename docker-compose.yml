@@ -56,6 +56,7 @@ services:
       CORS_ALLOWED_ORIGIN_PATTERNS: ${CORS_ALLOWED_ORIGIN_PATTERNS:-}
       # OAuth 回调指向 compose 里的 H5（默认 3000）
       OAUTH_FRONTEND_CALLBACK_URL: ${OAUTH_FRONTEND_CALLBACK_URL:-http://localhost:13000/auth/callback}
+      OAUTH_FRONTEND_ADMIN_CALLBACK_URL: ${OAUTH_FRONTEND_ADMIN_CALLBACK_URL:-http://localhost:18848/#/auth/callback}
       OAUTH_FRONTEND_BIND_RESULT_URL: ${OAUTH_FRONTEND_BIND_RESULT_URL:-http://localhost:13000/account/identities}
       OAUTH_FRONTEND_RESET_PASSWORD_URL: ${OAUTH_FRONTEND_RESET_PASSWORD_URL:-http://localhost:13000/auth/reset-password}
       # AI 知识库向量库（可选，默认关；Milvus 另起 apps/server/docker-compose.dev.yml，

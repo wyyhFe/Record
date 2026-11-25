@@ -78,11 +78,13 @@ public class AppProperties {
     @Data
     public static class OAuth {
         /** 登录完成后跳回前端的地址（H5 用户端）。 */
-        private String frontendCallbackUrl = "http://localhost:5173/auth/callback";
+        private String frontendCallbackUrl = "http://localhost:13000/auth/callback";
+        /** 登录完成后跳回前端的地址（管理后台，client=ADMIN 时回跳）。 */
+        private String frontendAdminCallbackUrl = "http://localhost:18848/#/auth/callback";
         /** 绑定第三方账号完成后跳回前端的地址（区别于登录回调）。 */
-        private String frontendBindResultUrl = "http://localhost:5173/account/identities";
+        private String frontendBindResultUrl = "http://localhost:13000/account/identities";
         /** 找回密码 OAuth 核验通过后跳回前端的地址（resetToken 通过 query 下发）。 */
-        private String frontendResetPasswordUrl = "http://localhost:5173/auth/reset-password";
+        private String frontendResetPasswordUrl = "http://localhost:13000/auth/reset-password";
         private Github github = new Github();
         private Google google = new Google();
 

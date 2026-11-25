@@ -21,14 +21,17 @@ from app.ai.router import router as ai_router
 from app.common.response import register_exception_handlers
 from app.config import settings
 from app.db import SessionLocal
+from app.knowledge.router import router as knowledge_router
+from app.knowledge.service import init_knowledge_service
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # 初始化供应商解析器 / 网关 / 会话存储 / 调用日志的 DB 会话工厂
-    init_registry(SessionLocal)
-    init_gateway()
+    registry = init_registry(SessionLocal)
+    gateway = init_gateway()
     service.set_session_factory(SessionLocal)
+    init_knowledge_service(registry, gateway)
     try:
         init_store()  # Redis 未就绪时不阻断启动（会话功能运行时报错）
     except Exception:  # noqa: BLE001
@@ -62,6 +65,7 @@ app.add_middleware(
 
 register_exception_handlers(app)
 app.include_router(ai_router, prefix=settings.api_prefix)
+app.include_router(knowledge_router, prefix=settings.api_prefix)
 
 
 @app.get(f"{settings.api_prefix}/health", tags=["meta"])

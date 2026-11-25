@@ -75,6 +75,53 @@ class AiGateway:
         if not collected:
             logger.info("流式零增量，回退到最终 message（provider=%s model=%s）", provider.describe(), model)
 
+    # ── Embeddings（第 3 步 RAG 用，直连 OpenAI 兼容 /embeddings）──
+
+    def embed_all(self, provider: ResolvedAiProvider, texts: list[str]) -> list[list[float]]:
+        """批量向量。空输入返回 []。模型取 embedding_model，缺失则报 AI_ERROR。"""
+        if not texts:
+            return []
+        model = provider.embedding_model
+        if not model:
+            raise BusinessException(
+                ErrorCode.AI_ERROR,
+                f"供应商「{provider.name}」未配置向量（embedding）模型，无法用于知识库",
+            )
+        payload: dict[str, object] = {"model": model, "input": texts}
+        with self._client(provider) as client:
+            data = self._embeddings_post(client, provider, payload)
+        rows = data.get("data")
+        if not isinstance(rows, list):
+            raise BusinessException(ErrorCode.AI_ERROR, "AI 向量响应格式异常")
+        vectors: list[list[float]] = []
+        for row in rows:
+            vec = row.get("embedding") if isinstance(row, dict) else None
+            if not isinstance(vec, list):
+                raise BusinessException(ErrorCode.AI_ERROR, "AI 向量响应格式异常")
+            vectors.append([float(x) for x in vec])
+        if len(vectors) != len(texts):
+            raise BusinessException(ErrorCode.AI_ERROR, "AI 向量返回数量与输入不一致")
+        return vectors
+
+    def embedding_dimension(self, provider: ResolvedAiProvider, sample_text: str = "维度探测") -> int:
+        """用一次真实向量探测维度（与供应商声明的 embedding_dimensions 相互校验用）。"""
+        vectors = self.embed_all(provider, [sample_text])
+        return len(vectors[0]) if vectors else 0
+
+    def _embeddings_post(
+        self, client: httpx.Client, provider: ResolvedAiProvider, payload: dict[str, object]
+    ) -> dict[str, object]:
+        with client.stream("POST", "embeddings", json=payload) as response:
+            self._raise_for_error(response, provider)
+            body = b"".join(response.iter_bytes())
+        try:
+            parsed: object = json.loads(body.decode("utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise BusinessException(ErrorCode.AI_ERROR, f"AI 向量响应解析失败：{exc}") from exc
+        if not isinstance(parsed, dict):
+            raise BusinessException(ErrorCode.AI_ERROR, "AI 向量响应格式异常")
+        return parsed
+
     # ── HTTP 组装 ──
     def _client(self, provider: ResolvedAiProvider) -> httpx.Client:
         headers = {"Content-Type": "application/json"}

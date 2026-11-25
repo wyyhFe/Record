@@ -20,15 +20,16 @@ dependencies = [
     "httpx>=0.27",
     # API Key AES-256-GCM 加解密（沿用 Java 侧 APP_AI_PROVIDER_KEK 思路）
     "cryptography>=42.0",
+    # 文档上传 multipart/form-data 解析（FastAPI Form/UploadFile 依赖）
+    "python-multipart>=0.0.9",
     # 会话记忆（与 Java spring.data.redis 共用同一套 Redis 实例）
     "redis>=5.0",
 ]
 
 [project.optional-dependencies]
-# 第 3 步 RAG 再启用；先声明占位，避免骨架期装一堆用不到的包
+# 第 3 步 RAG：直连 Milvus（pymilvus），与 Java langchain4j 建的 collection 字节兼容
 rag = [
-    "langchain>=0.2",
-    "langchain-milvus>=0.1",
+    "pymilvus>=2.4",
 ]
 # 真正的 agent 工具循环（导入 agent）再启用
 agent = [

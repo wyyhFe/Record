@@ -44,6 +44,20 @@ class Settings(BaseSettings):
     app_ai_vector_enabled: bool = False
     milvus_host: str = "host.docker.internal"
     milvus_port: int = 19530
+    milvus_username: str = "root"
+    milvus_password: str = Field(default="milvus")
+    milvus_database: str = "default"
+    milvus_collection: str = "knowledge_chunk_vector"
+    milvus_dimension: int = 1536
+    milvus_index_type: str = "IVF_FLAT"
+    milvus_metric_type: str = "COSINE"
+
+    # ── RAG 检索/切片（对齐 Java application.yaml app.ai.rag）──
+    rag_chunk_size: int = 600
+    rag_chunk_overlap: int = 100
+    rag_top_k: int = 5
+    rag_similarity_threshold: float = 0.65
+    rag_embedding_dimension: int = 1536
 
     # ── Redis（会话记忆，与 Java spring.data.redis 同一套实例）──
     redis_host: str = "127.0.0.1"

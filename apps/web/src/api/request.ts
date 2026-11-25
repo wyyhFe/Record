@@ -1,4 +1,9 @@
-﻿import axios, { type AxiosError, type AxiosRequestConfig, type AxiosResponse } from 'axios'
+import axios, {
+  type AxiosError,
+  type AxiosInstance,
+  type AxiosRequestConfig,
+  type AxiosResponse
+} from 'axios'
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -7,7 +12,7 @@ declare module 'axios' {
   }
 }
 
-import { API_BASE_URL } from '@/config/env'
+import { API_BASE_URL, AGENT_BASE_URL } from '@/config/env'
 import type { ApiResponse, AuthTokenVO } from '@/types/api'
 import { getDeviceId, getDeviceName } from '@/utils/device'
 import { tokenStorage } from '@/utils/token-storage'
@@ -38,17 +43,26 @@ export const http = axios.create({
   timeout: 15000
 })
 
-http.interceptors.request.use((config) => {
-  if (!config.skipLoadingBar) {
-    loadingBar.start()
-  }
-  const accessToken = tokenStorage.getAccessToken()
-  if (accessToken) {
-    config.headers.Authorization = `Bearer ${accessToken}`
-  }
-  Object.assign(config.headers, deviceHeaders())
-  return config
+/** AI 域（Python agent）专用实例：baseURL 指向 /agent，复用同一套鉴权/刷新拦截器 */
+export const agentHttp = axios.create({
+  baseURL: AGENT_BASE_URL,
+  timeout: 30000
 })
+
+/** 请求拦截：注入 Bearer token + 多端设备头（业务/agent 共用） */
+function attachRequestInterceptor(instance: AxiosInstance): void {
+  instance.interceptors.request.use((config) => {
+    if (!config.skipLoadingBar) {
+      loadingBar.start()
+    }
+    const accessToken = tokenStorage.getAccessToken()
+    if (accessToken) {
+      config.headers.Authorization = `Bearer ${accessToken}`
+    }
+    Object.assign(config.headers, deviceHeaders())
+    return config
+  })
+}
 
 /** 单飞刷新：并发 401 只触发一次 refresh，其余等待同一 Promise */
 let refreshingPromise: Promise<string> | null = null
@@ -84,40 +98,48 @@ async function redirectToLogin(): Promise<void> {
 /** 已触发过静默刷新重试的请求配置集合 */
 const retriedConfigs = new WeakSet<object>()
 
-http.interceptors.response.use(
-  (response: AxiosResponse) => {
-    if (!response.config.skipLoadingBar) {
-      loadingBar.done()
-    }
-    return response
-  },
-  async (error: AxiosError) => {
-    const config = error.config
-    if (config && !config.skipLoadingBar) {
-      loadingBar.done()
-    }
-    const isUnauthorized = error.response?.status === 401
-
-    if (isUnauthorized && config && !retriedConfigs.has(config)) {
-      retriedConfigs.add(config)
-      try {
-        if (!refreshingPromise) {
-          refreshingPromise = refreshAccessToken().finally(() => {
-            refreshingPromise = null
-          })
-        }
-        const accessToken = await refreshingPromise
-        config.headers.Authorization = `Bearer ${accessToken}`
-        return http.request(config)
-      } catch {
-        tokenStorage.clear()
-        await redirectToLogin()
+/** 响应拦截：loading 收尾 + 401 单飞刷新重试（重试打回各自实例） */
+function attachResponseInterceptor(instance: AxiosInstance): void {
+  instance.interceptors.response.use(
+    (response: AxiosResponse) => {
+      if (!response.config.skipLoadingBar) {
+        loadingBar.done()
       }
-    }
+      return response
+    },
+    async (error: AxiosError) => {
+      const config = error.config
+      if (config && !config.skipLoadingBar) {
+        loadingBar.done()
+      }
+      const isUnauthorized = error.response?.status === 401
 
-    return Promise.reject(error)
-  }
-)
+      if (isUnauthorized && config && !retriedConfigs.has(config)) {
+        retriedConfigs.add(config)
+        try {
+          if (!refreshingPromise) {
+            refreshingPromise = refreshAccessToken().finally(() => {
+              refreshingPromise = null
+            })
+          }
+          const accessToken = await refreshingPromise
+          config.headers.Authorization = `Bearer ${accessToken}`
+          return instance.request(config)
+        } catch {
+          tokenStorage.clear()
+          await redirectToLogin()
+        }
+      }
+
+      return Promise.reject(error)
+    }
+  )
+}
+
+;[http, agentHttp].forEach((instance) => {
+  attachRequestInterceptor(instance)
+  attachResponseInterceptor(instance)
+})
 
 /**
  * 统一请求入口：解包 ApiResponse 信封，业务失败抛 ApiError。
@@ -125,6 +147,19 @@ http.interceptors.response.use(
  */
 export async function request<T>(config: AxiosRequestConfig): Promise<T> {
   const response = await http.request<ApiResponse<T>>(config)
+  const body = response.data
+  if (body.code !== 0) {
+    throw new ApiError(body.code, body.message)
+  }
+  return body.data
+}
+
+/**
+ * AI 域请求入口：走 /agent 前缀（Python agent），同样解包 ApiResponse 信封。
+ * agent 侧保持与 Java 一致的 ApiResponse{code,message,data} 契约。
+ */
+export async function agentRequest<T>(config: AxiosRequestConfig): Promise<T> {
+  const response = await agentHttp.request<ApiResponse<T>>(config)
   const body = response.data
   if (body.code !== 0) {
     throw new ApiError(body.code, body.message)

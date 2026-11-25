@@ -18,6 +18,11 @@ export default defineConfig({
       '/api': {
         target: 'http://127.0.0.1:18080',
         changeOrigin: true
+      },
+      // AI 域（Python agent）走 /agent，本地 agent 宿主端口 18100
+      '/agent': {
+        target: 'http://127.0.0.1:18100',
+        changeOrigin: true
       }
     }
   }

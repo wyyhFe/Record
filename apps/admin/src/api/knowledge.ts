@@ -40,19 +40,26 @@ export type KnowledgeChunkTaskVO = {
   createdAt: string;
 };
 
+/** 知识库归属 AI 域（Python agent），走 /agent 前缀；按请求覆盖 baseURL 以复用鉴权/刷新拦截器 */
+const AGENT_BASE = { baseURL: "/agent" };
+
 /** 获取知识库列表 */
 export const getKnowledgeBaseList = () => {
-  return http.request<any>("get", "/knowledge/bases/list");
+  return http.request<any>("get", "/knowledge/bases/list", AGENT_BASE);
 };
 
 /** 创建知识库 */
 export const createKnowledgeBase = (data?: object) => {
-  return http.request<any>("post", "/knowledge/bases/create", { data });
+  return http.request<any>("post", "/knowledge/bases/create", {
+    ...AGENT_BASE,
+    data
+  });
 };
 
 /** 获取知识库文档列表 */
 export const getKnowledgeDocumentList = (knowledgeBaseId: number) => {
   return http.request<any>("get", "/knowledge/documents/list", {
+    ...AGENT_BASE,
     params: { knowledgeBaseId }
   });
 };
@@ -68,6 +75,7 @@ export const uploadKnowledgeDocument = (
   if (title) formData.append("title", title);
   formData.append("file", file);
   return http.request<any>("post", "/knowledge/documents/upload", {
+    ...AGENT_BASE,
     data: formData,
     headers: { "Content-Type": "multipart/form-data" }
   });
@@ -79,6 +87,7 @@ export const getKnowledgeTaskList = (
   documentId?: number
 ) => {
   return http.request<any>("get", "/knowledge/tasks/list", {
+    ...AGENT_BASE,
     params: { knowledgeBaseId, documentId }
   });
 };
@@ -111,6 +120,7 @@ export const searchKnowledgeChunks = (
   topK?: number
 ) => {
   return http.request<any>("get", "/knowledge/search", {
+    ...AGENT_BASE,
     params: { knowledgeBaseId, query, topK: topK ?? 5 }
   });
 };
@@ -121,5 +131,8 @@ export const askRag = (data: {
   query: string;
   topK?: number;
 }) => {
-  return http.request<any>("post", "/knowledge/rag/ask", { data });
+  return http.request<any>("post", "/knowledge/rag/ask", {
+    ...AGENT_BASE,
+    data
+  });
 };

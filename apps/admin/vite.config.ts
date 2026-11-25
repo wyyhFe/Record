@@ -29,6 +29,11 @@ export default async ({ mode }: ConfigEnv): Promise<UserConfigExport> => {
           target: "http://127.0.0.1:18080",
           changeOrigin: true,
           rewrite: path => path.replace(/^\/api/, "")
+        },
+        // AI 域（Python agent）走 /agent，本地 agent 宿主端口 18100；agent 自带 /agent 前缀，不 rewrite
+        "/agent": {
+          target: "http://127.0.0.1:18100",
+          changeOrigin: true
         }
       },
       // 预热文件以提前转换和缓存结果，降低启动期间的初始页面加载时长并防止转换瀑布

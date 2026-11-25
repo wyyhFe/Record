@@ -113,9 +113,10 @@ REDIS_PASSWORD=<REDIS_PASSWORD> \
 | Workflow           | 触发                          | 内容                                                                                                                                                                           |
 | ------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `server-ci.yml`    | push/PR 影响 `apps/server/**` | Maven `verify`（单元测试无需数据库）                                                                                                                                           |
+| `agent-ci.yml`     | push/PR 影响 `apps/agent/**`  | uv sync + ruff + mypy + pytest（纯函数单测，无需 DB/Redis/Milvus）                                                                                                             |
 | `web-ci.yml`       | push/PR 影响 `apps/web/**`    | `npm ci` + type-check + build                                                                                                                                                  |
 | `admin-ci.yml`     | push/PR 影响 `apps/admin/**`  | pnpm 安装 + typecheck + build                                                                                                                                                  |
-| `docker-image.yml` | push main（忽略 md/docs）     | 多阶段构建后端镜像（容器内 Maven 编译）并推到 **GHCR**，tag：`latest` + `sha-xxxxxxx`                                                                                          |
+| `docker-image.yml` | push main（忽略 md/docs）     | 多阶段构建 **后端 + agent** 两个镜像（容器内 Maven 编译 / uv 装依赖）并推到 **GHCR**，tag：`latest` + `sha-xxxxxxx`                                                            |
 | `release.yml`      | push 到 main + 手动           | **semantic-release 发版**：按 gitmoji 规则算版本、打 tag、发 GitHub Release、更新 CHANGELOG（一次 push 攒批发一个版本；开发走 `feat/ fix/ chore/` 分支，merge 进 main 时发版） |
 
 ### 自动发版规则（`.releaserc.json`）

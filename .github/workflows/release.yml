@@ -77,8 +77,10 @@ jobs:
       - name: Commit CHANGELOG back to main（如有新版本）
         if: env.VERSION != ''
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "record-release-bot"
+          # noreply 邮箱须与 user.name 的 GitHub 用户名一致才会显示头像；
+          # 无同名账号时头像为灰色占位（名字可任意，头像跟邮箱走）。
+          git config user.email "record-release-bot@users.noreply.github.com"
           git add CHANGELOG.md
           git commit -m ":memo: docs(changelog): v${VERSION}" --no-verify
           git push

@@ -13,6 +13,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 
 class ErrorCode(IntEnum):
@@ -74,11 +75,19 @@ class BusinessException(Exception):
 
 
 def register_exception_handlers(app: FastAPI) -> None:
-    """把 BusinessException / 通用异常映射为 HTTP 200 + ApiResponse 信封（对齐 Java GlobalExceptionHandler）。"""
+    """把 BusinessException / HTTPException / 通用异常映射为 ApiResponse 信封（对齐 Java GlobalExceptionHandler）。"""
 
     @app.exception_handler(BusinessException)
     async def _handle_business(_: Request, exc: BusinessException) -> JSONResponse:
         return JSONResponse(status_code=200, content=ApiResponse.failure(exc.code, exc.message))
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _handle_http_exception(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        # FastAPI 默认把 HTTPException 渲染成 {"detail": ...}，与 Java ApiResponse 信封不一致，
+        # 前端 agentHttp 解析 code 会失败。这里统一转成 ApiResponse.failure(status_code, detail)。
+        # 注意保留真实 HTTP 状态码（401/403）：前端 401 拦截器要靠状态码触发 token 刷新，不能压成 200。
+        message = exc.detail if isinstance(exc.detail, str) else "请求失败"
+        return JSONResponse(status_code=exc.status_code, content=ApiResponse.failure(exc.status_code, message))
 
     @app.exception_handler(Exception)
     async def _handle_generic(_: Request, exc: Exception) -> JSONResponse:

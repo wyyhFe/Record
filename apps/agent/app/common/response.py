@@ -27,6 +27,7 @@ class ErrorCode(IntEnum):
     SYSTEM_ERROR = 500
     AI_ERROR = 50010
     AI_PROVIDER_NOT_BOUND = 50011
+    AI_PROVIDER_MODELS_UNSUPPORTED = 50012
     KNOWLEDGE_ERROR = 49010
 
 
@@ -39,6 +40,7 @@ _DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.SYSTEM_ERROR: "服务器内部错误",
     ErrorCode.AI_ERROR: "AI 服务异常",
     ErrorCode.AI_PROVIDER_NOT_BOUND: "未绑定模型供应商",
+    ErrorCode.AI_PROVIDER_MODELS_UNSUPPORTED: "该厂商未提供模型列表接口，请手动填写模型名",
     ErrorCode.KNOWLEDGE_ERROR: "知识库业务异常",
 }
 

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref } from 'vue'
 import { showFailToast, showToast } from 'vant'
 import { useRoute, useRouter } from 'vue-router'

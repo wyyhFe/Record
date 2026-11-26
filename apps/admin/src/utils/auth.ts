@@ -11,6 +11,10 @@ export interface DataInfo<T> {
   refreshToken: string;
   /** 头像 */
   avatar?: string;
+  /** 头像相对路径（后端 AuthTokenVO 返回 avatarPath） */
+  avatarPath?: string;
+  /** 账号 ID（后端 AuthTokenVO 返回） */
+  accountId?: string;
   /** 用户名 */
   username?: string;
   /** 昵称 */
@@ -85,11 +89,17 @@ export function setToken(data: DataInfo<Date>) {
     });
   }
 
-  if (data.username && data.roles) {
-    const { username, roles } = data;
+  // 后端 AuthTokenVO 返回的是 nickname + roles（不含 username 字段），
+  // 旧判断 `data.username && data.roles` 永远为假，导致 roles 未写入 localStorage，
+  // filterNoPermissionTree 读到 roles=[] 把所有动态路由（roles:["admin"]）全部过滤掉，
+  // 只剩静态的仪表盘/异常页。这里改为：只要返回了 roles 就落库，username 用 nickname 兜底。
+  if (data.roles) {
+    const { roles } = data;
+    const resolvedUsername =
+      data.username ?? data.nickname ?? String(data.accountId ?? "");
     setUserKey({
-      avatar: data?.avatar ?? "",
-      username,
+      avatar: data?.avatarPath ?? data?.avatar ?? "",
+      username: resolvedUsername,
       nickname: data?.nickname ?? "",
       roles,
       permissions: data?.permissions ?? []

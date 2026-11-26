@@ -30,6 +30,8 @@ class AiProviderSaveRequest(BaseModel):
     models: list[AiModelSpecOut] | None = None
     headers: dict[str, str] | None = None
     is_default: bool | None = Field(default=None, alias="isDefault")
+    # 系统级供应商的启用开关（用户级表无此列，仅 admin 保存用）
+    enabled: bool | None = Field(default=None)
 
 
 class AiProviderTestRequest(BaseModel):
@@ -43,6 +45,24 @@ class AiProviderTestRequest(BaseModel):
     base_url: str | None = Field(default=None, alias="baseUrl")
     api_key: str | None = Field(default=None, alias="apiKey")
     chat_model: str | None = Field(default=None, alias="chatModel")
+
+
+class AiProviderModelsRequest(BaseModel):
+    """拉取厂商可用模型列表：providerId 传 → 用已保存配置；否则用表单草稿。"""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    provider_id: int | None = Field(default=None, alias="providerId")
+    protocol: str | None = None
+    base_url: str | None = Field(default=None, alias="baseUrl")
+    api_key: str | None = Field(default=None, alias="apiKey")
+
+
+class AiModelOptionVO(BaseModel):
+    """厂商 /models 返回的单个可选模型（下拉项）。"""
+
+    id: str
+    name: str
 
 
 class AiProviderVO(BaseModel):
@@ -61,6 +81,8 @@ class AiProviderVO(BaseModel):
     models: list[AiModelSpecOut] = []
     headers: dict[str, str] = {}
     is_default: bool | None = Field(default=None, alias="isDefault")
+    # 系统级供应商的启用开关（用户级恒为启用 true）
+    enabled: bool = True
 
 
 class AiProviderTestVO(BaseModel):

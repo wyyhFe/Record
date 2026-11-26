@@ -25,6 +25,13 @@ _IV_LEN = 12
 def _load_kek(kek: str | None) -> str:
     resolved = kek or os.environ.get(KEK_ENV, "")
     if not resolved or not resolved.strip():
+        # 本地 `uv run uvicorn` 启动时，.env 由 pydantic-settings 读进 Settings
+        # （app_ai_provider_kek），并不会注入 os.environ；这里兜底读 Settings，
+        # 避免明明配了 .env 却报"未配置"。Docker 场景走上面的 os.environ 分支。
+        from app.config import settings
+
+        resolved = settings.app_ai_provider_kek or ""
+    if not resolved or not resolved.strip():
         raise BusinessException(
             ErrorCode.SYSTEM_ERROR,
             "未配置 APP_AI_PROVIDER_KEK，无法解密供应商 API Key",

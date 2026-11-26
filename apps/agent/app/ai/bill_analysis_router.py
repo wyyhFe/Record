@@ -32,3 +32,10 @@ def bill_analysis_history(
     size: int = Query(default=10, ge=1, le=100),
 ) -> dict[str, Any]:
     return ApiResponse.success(get_bill_analysis_service().list_history(account_id, current, size))
+
+
+@router.get("/bill-analysis/{record_id}")
+def bill_analysis_detail(account_id: AccountId, record_id: str) -> dict[str, Any]:
+    """按 id 取历史分析详情 → 返回完整 BillAnalysisResponse camelCase。"""
+    response = get_bill_analysis_service().get_history_detail(account_id, record_id)
+    return ApiResponse.success(response.model_dump(by_alias=True, mode="json"))

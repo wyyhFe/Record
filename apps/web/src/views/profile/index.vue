@@ -28,8 +28,7 @@ const recordEntries = [
 const settingEntries = [
   { label: '提醒设置', tone: 'b', path: '/profile/reminder', icon: 'bell' },
   { label: '账号与安全', tone: 'c', path: '/account/security', icon: 'lock' },
-  { label: '消息通知', tone: 'd', path: '/notifications', icon: 'chat', badge: true },
-  { label: 'AI 助手', tone: 'e', path: '/ai', icon: 'ai' }
+  { label: '消息通知', tone: 'd', path: '/notifications', icon: 'chat', badge: true }
 ]
 
 const icons = {
@@ -39,8 +38,7 @@ const icons = {
   star: 'M12 3l2.4 5.4L20 9l-4 4 .9 5.8L12 16.4 7.1 18.8 8 13 4 9l5.6-.6z',
   bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10.3 21a2 2 0 0 0 3.4 0',
   lock: 'M4 10h16v10H4zM8 10V7a4 4 0 0 1 8 0v3',
-  chat: 'M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z',
-  ai: 'M4 7h16v12H4zM12 3v3M7 7l-2 5M17 7l2 5'
+  chat: 'M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z'
 } as Record<string, string>
 const checkinDays = ref(0)
 const medalCount = ref(0)

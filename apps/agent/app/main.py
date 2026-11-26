@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.ai import service
+from app.ai.admin_provider_router import router as admin_provider_router
 from app.ai.bill_analysis_router import router as bill_analysis_router
 from app.ai.bill_analysis_service import init_bill_analysis_service
 from app.ai.conversation_store import init_store
@@ -76,6 +77,7 @@ register_exception_handlers(app)
 app.include_router(ai_router, prefix=settings.api_prefix)
 app.include_router(knowledge_router, prefix=settings.api_prefix)
 app.include_router(provider_router, prefix=settings.api_prefix)
+app.include_router(admin_provider_router, prefix=settings.api_prefix)
 app.include_router(bill_analysis_router, prefix=settings.api_prefix)
 
 

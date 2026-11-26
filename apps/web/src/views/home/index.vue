@@ -1,5 +1,5 @@
-﻿<script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { fetchCalendarSummaryRecent, fetchYearlyDiaryCount } from '@/api/calendar'
@@ -8,6 +8,7 @@ import { fetchPeriodStatistics } from '@/api/ledger'
 import { fetchMemorialDays } from '@/api/memorial'
 import { useDailyInfo } from '@/composables/useDailyInfo'
 import { useGreeting } from '@/composables/useGreeting'
+import { useLedgerSheet } from '@/composables/useLedgerSheet'
 import { LedgerType } from '@/constants/enums'
 import { useAuthStore } from '@/stores/auth'
 import type { DaySummary, MemorialDay } from '@/types/domain'
@@ -16,6 +17,7 @@ import { formatAmount, formatMonthDay, formatRelativeDate, formatWeekday, format
 const router = useRouter()
 const authStore = useAuthStore()
 const { text: greeting } = useGreeting()
+const { openLedgerSheet } = useLedgerSheet()
 
 const displayName = computed(() => authStore.nickname ?? '朋友')
 
@@ -93,7 +95,7 @@ const quickEntries = [
   { label: '写日记', path: '/diary/edit', tint: 'tint--indigo', icon: 'M4 6h16M4 12h16M4 18h10' },
   {
     label: '记一笔',
-    path: '/ledger/edit',
+    path: '__ledger_sheet__',
     tint: 'tint--green',
     icon: 'M4 7h16v12H4zM4 11h16M9 4v6M17 4v6'
   },
@@ -105,6 +107,15 @@ const quickEntries = [
     icon: 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z'
   }
 ] as const
+
+/** 快捷入口点击：记一笔在当前页弹出全局记账弹窗，其余跳转路由 */
+function onQuickEntry(path: string): void {
+  if (path === '__ledger_sheet__') {
+    openLedgerSheet()
+    return
+  }
+  void router.push(path)
+}
 
 async function load(): Promise<void> {
   void authStore.loadProfile()
@@ -130,6 +141,12 @@ async function load(): Promise<void> {
 }
 
 onMounted(load)
+
+// 记账弹窗保存后刷新本月收支统计
+const { savedTick } = useLedgerSheet()
+watch(savedTick, () => {
+  void load()
+})
 </script>
 
 <template>
@@ -167,16 +184,24 @@ onMounted(load)
         </svg>
         今日 · 天气与短句
       </p>
-      <p v-if="quote" class="q">"{{ quote.text }}"</p>
-      <p v-else class="q">记录当下，就是最好的时光。</p>
-      <p v-if="quote" class="qa">
-        —— {{ quote.author || '佚名' }}{{ quote.from ? ` · 摘自《${quote.from}》` : '' }}
-      </p>
-      <div v-if="weather" class="wr">
-        <span class="text-2xl leading-none">{{ weather.emoji }}</span>
-        <span class="temp">{{ weather.temperature }}°</span>
-        <span class="desc">{{ weather.description }} · 风速 {{ weather.windSpeed }} km/h</span>
-      </div>
+      <!-- 短句：外部接口异步返回后淡入，替换占位语，避免生硬闪现 -->
+      <Transition name="daily-fade" mode="out-in">
+        <p v-if="quote" :key="quote.text" class="q">"{{ quote.text }}"</p>
+        <p v-else :key="'placeholder'" class="q">记录当下，就是最好的时光。</p>
+      </Transition>
+      <Transition name="daily-fade">
+        <p v-if="quote" class="qa">
+          —— {{ quote.author || '佚名' }}{{ quote.from ? ` · 摘自《${quote.from}》` : '' }}
+        </p>
+      </Transition>
+      <!-- 天气：定位/接口异步返回后淡入上浮 -->
+      <Transition name="daily-rise">
+        <div v-if="weather" class="wr">
+          <span class="text-2xl leading-none">{{ weather.emoji }}</span>
+          <span class="temp">{{ weather.temperature }}°</span>
+          <span class="desc">{{ weather.description }} · 风速 {{ weather.windSpeed }} km/h</span>
+        </div>
+      </Transition>
     </section>
 
     <!-- 快捷入口 -->
@@ -184,10 +209,10 @@ onMounted(load)
       <div class="grid grid-cols-4 gap-2.5 px-3 py-4">
         <button
           v-for="entry in quickEntries"
-          :key="entry.path"
+          :key="entry.label"
           type="button"
           class="flex flex-col items-center gap-1.5"
-          @click="router.push(entry.path)"
+          @click="onQuickEntry(entry.path)"
         >
           <span class="qbox" :class="entry.tint">
             <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
@@ -406,6 +431,33 @@ onMounted(load)
 .weather .wr .desc {
   font-size: 12px;
   opacity: 0.85;
+}
+
+/* 天气/短句 异步返回后的过渡动画（避免生硬闪现） */
+.daily-fade-enter-active,
+.daily-fade-leave-active {
+  transition: opacity 0.35s ease;
+}
+
+.daily-fade-enter-from,
+.daily-fade-leave-to {
+  opacity: 0;
+}
+
+.daily-rise-enter-active,
+.daily-rise-leave-active {
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s ease;
+}
+
+.daily-rise-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.daily-rise-leave-to {
+  opacity: 0;
 }
 
 /* 快捷入口图标底座 */

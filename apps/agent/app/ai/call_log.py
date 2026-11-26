@@ -12,6 +12,8 @@ from typing import Any
 
 from sqlalchemy import text
 
+from app.common.id_gen import next_id
+
 logger = logging.getLogger("record.ai.calllog")
 
 _SCENE_CHAT_STREAM = "CHAT_STREAM"
@@ -28,6 +30,7 @@ def _truncate(value: str | None, max_len: int) -> str | None:
 def _insert(
     session_factory: Callable[[], Any],
     *,
+    account_id: int | None,
     scene: str,
     provider: str | None,
     model: str | None,
@@ -39,11 +42,12 @@ def _insert(
     try:
         sql = text(
             "INSERT INTO biz_ai_call_log "
-            "(user_id, scene, provider, model, conversation_id, success_flag, duration_ms, error_message, called_at) "
-            "VALUES (:uid, :scene, :provider, :model, :cid, :ok, :dur, :err, :at)"
+            "(id, account_id, scene, provider, model, conversation_id, success_flag, duration_ms, error_message, called_at) "
+            "VALUES (:id, :uid, :scene, :provider, :model, :cid, :ok, :dur, :err, :at)"
         )
         params: dict[str, Any] = {
-            "uid": None,
+            "id": next_id(),
+            "uid": account_id,
             "scene": scene,
             "provider": provider,
             "model": _truncate(model, 64),
@@ -72,6 +76,7 @@ def save_chat_call_log(
 ) -> None:
     _insert(
         session_factory,
+        account_id=user_id,
         scene=_SCENE_CHAT_STREAM,
         provider=provider_tag,
         model=model,
@@ -94,6 +99,7 @@ def save_rewrite_call_log(
 ) -> None:
     _insert(
         session_factory,
+        account_id=user_id,
         scene=_SCENE_DIARY_REWRITE,
         provider=provider_tag,
         model=model,
@@ -116,6 +122,7 @@ def save_bill_analysis_call_log(
 ) -> None:
     _insert(
         session_factory,
+        account_id=user_id,
         scene=_SCENE_BILL_ANALYSIS,
         provider=provider_tag,
         model=model,

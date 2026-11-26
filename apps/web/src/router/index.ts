@@ -112,12 +112,6 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '记账' }
   },
   {
-    path: '/ledger/edit',
-    name: 'ledger-edit',
-    component: () => import('@/views/ledger/edit/index.vue'),
-    meta: { title: '记一笔' }
-  },
-  {
     path: '/ledger/books',
     name: 'ledger-books',
     component: () => import('@/views/ledger/books/index.vue'),
@@ -236,6 +230,18 @@ const routes: RouteRecordRaw[] = [
     name: 'ai-bill-analysis',
     component: () => import('@/views/ai/bill-analysis/index.vue'),
     meta: { title: 'AI 账单分析' }
+  },
+  {
+    path: '/ai/bill-analysis/detail/:id',
+    name: 'ai-bill-analysis-detail',
+    component: () => import('@/views/ai/bill-analysis/detail.vue'),
+    meta: { title: '分析详情' }
+  },
+  {
+    path: '/ai/model-settings',
+    name: 'ai-model-settings',
+    component: () => import('@/views/ai/model-settings/index.vue'),
+    meta: { title: '模型设置' }
   },
 
   // ==================== 兜底 ====================

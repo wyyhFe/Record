@@ -1,10 +1,11 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { fetchDiaryHall } from '@/api/diary'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import LoadMoreList from '@/components/ui/LoadMoreList.vue'
+import ScrollTopFab from '@/components/ui/ScrollTopFab.vue'
 import LineIcon from '@/components/ui/LineIcon.vue'
 import SegTabs from '@/components/ui/SegTabs.vue'
 import { usePaging } from '@/composables/usePaging'
@@ -125,6 +126,9 @@ onMounted(() => paging.loadMore())
         </article>
       </div>
     </LoadMoreList>
+
+    <!-- 右下角回到顶部 -->
+    <ScrollTopFab />
   </div>
 </template>
 

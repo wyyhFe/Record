@@ -1,34 +1,54 @@
-<script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+﻿<script setup lang="ts">
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { showFailToast } from 'vant'
 import { useRouter } from 'vue-router'
 
 import {
   createAiConversation,
+  deleteAiConversation,
   fetchAiConversationMessages,
   fetchAiConversations,
+  renameAiConversation,
   streamAiChat
 } from '@/api/ai'
 import { ApiError } from '@/api/request'
 import AppButton from '@/components/ui/AppButton.vue'
-import AppNavbar from '@/components/ui/AppNavbar.vue'
 import LineIcon from '@/components/ui/LineIcon.vue'
-import type { StreamController } from '@/types/domain'
+import type { AiConversationSummary, StreamController } from '@/types/domain'
+import ConversationDrawer from './component/ConversationDrawer.vue'
 
 interface ChatLine {
   role: 'user' | 'assistant'
   content: string
+  /** assistant 等待首包（思考中）状态 */
+  pending?: boolean
+  /** 思考型模型的推理过程（sensenova/deepseek-r1 等），流式累积展示 */
+  reasoning?: string
+  /** 思考面板是否展开（仅当有 reasoning 时有意义） */
+  reasoningOpen?: boolean
 }
 
 const router = useRouter()
 
-const conversationId = ref('')
+const activeId = ref('')
+const conversations = ref<AiConversationSummary[]>([])
 const lines = ref<ChatLine[]>([])
 const input = ref('')
 const streaming = ref(false)
 const loadingHistory = ref(false)
+const loadingList = ref(false)
+const showDrawer = ref(false)
 const scroller = ref<HTMLDivElement | null>(null)
 let controller: StreamController | null = null
+
+/** 是否已离开消息区底部（距底部 > 60px），控制「回到底部」按钮显隐 */
+const awayFromBottom = ref(false)
+
+/** 顶部标题跟随当前会话（无会话/新会话时回落「AI 助手」） */
+const activeTitle = computed(() => {
+  const current = conversations.value.find((item) => item.id === activeId.value)
+  return current?.title?.trim() || 'AI 助手'
+})
 
 async function scrollToBottom(): Promise<void> {
   await nextTick()
@@ -37,35 +57,124 @@ async function scrollToBottom(): Promise<void> {
   }
 }
 
-async function loadHistory(): Promise<void> {
+/** 消息区滚动回调：仅更新「回到底部」按钮显隐，不阻塞滚动 */
+function onScrollerScroll(): void {
+  const el = scroller.value
+  if (!el) return
+  awayFromBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight > 60
+}
+
+async function loadConversations(): Promise<void> {
+  loadingList.value = true
+  try {
+    conversations.value = await fetchAiConversations()
+  } catch (error) {
+    if (!(error instanceof ApiError && error.code === 0)) {
+      showFailToast('会话列表加载失败')
+    }
+  } finally {
+    loadingList.value = false
+  }
+}
+
+async function openConversation(id: string): Promise<void> {
+  activeId.value = id
   loadingHistory.value = true
   try {
-    const conversations = await fetchAiConversations()
-    if (conversations.length === 0) {
-      return
-    }
-    conversationId.value = conversations[0].id
-    const messages = await fetchAiConversationMessages(conversationId.value)
+    const messages = await fetchAiConversationMessages(id)
     lines.value = messages.map((message) => ({
       role: message.role === 'user' ? 'user' : 'assistant',
       content: message.content
     }))
     await scrollToBottom()
   } catch (error) {
-    if (error instanceof ApiError && error.code === 0) {
-      return
+    if (!(error instanceof ApiError && error.code === 0)) {
+      showFailToast('会话内容加载失败')
     }
   } finally {
     loadingHistory.value = false
   }
 }
 
+/** 进入页面：拉取会话列表并打开最近一条 */
+async function initChat(): Promise<void> {
+  await loadConversations()
+  const latest = conversations.value[0]
+  if (latest) {
+    await openConversation(latest.id)
+  } else {
+    lines.value = []
+    activeId.value = ''
+  }
+}
+
+/** 新建一条会话并切换过去 */
+async function onCreateConversation(): Promise<void> {
+  if (streaming.value) {
+    controller?.close()
+    controller = null
+    streaming.value = false
+  }
+  try {
+    const created = await createAiConversation()
+    conversations.value.unshift(created)
+    activeId.value = created.id
+    lines.value = []
+    input.value = ''
+    showDrawer.value = false
+  } catch (error) {
+    showFailToast(error instanceof ApiError ? error.message : '新建会话失败')
+  }
+}
+
+function onSelectConversation(id: string): void {
+  if (streaming.value) {
+    controller?.close()
+    controller = null
+    streaming.value = false
+  }
+  void openConversation(id)
+}
+
+async function onDeleteConversation(id: string): Promise<void> {
+  try {
+    await deleteAiConversation(id)
+  } catch (error) {
+    showFailToast(error instanceof ApiError ? error.message : '删除失败')
+    return
+  }
+  const wasActive = id === activeId.value
+  conversations.value = conversations.value.filter((item) => item.id !== id)
+  if (wasActive) {
+    const next = conversations.value[0]
+    if (next) {
+      await openConversation(next.id)
+    } else {
+      activeId.value = ''
+      lines.value = []
+    }
+  }
+}
+
+async function onRenameConversation(payload: { id: string; title: string }): Promise<void> {
+  try {
+    await renameAiConversation(payload.id, payload.title)
+    const target = conversations.value.find((item) => item.id === payload.id)
+    if (target) {
+      target.title = payload.title
+    }
+  } catch (error) {
+    showFailToast(error instanceof ApiError ? error.message : '重命名失败（后端接口待接入）')
+  }
+}
+
 async function ensureConversation(): Promise<string> {
-  if (conversationId.value !== '') {
-    return conversationId.value
+  if (activeId.value !== '') {
+    return activeId.value
   }
   const created = await createAiConversation()
-  conversationId.value = created.id
+  activeId.value = created.id
+  conversations.value.unshift(created)
   return created.id
 }
 
@@ -76,7 +185,7 @@ async function onSend(): Promise<void> {
   }
   input.value = ''
   lines.value.push({ role: 'user', content: text })
-  const assistantLine: ChatLine = { role: 'assistant', content: '' }
+  const assistantLine = reactive<ChatLine>({ role: 'assistant', content: '', pending: true })
   lines.value.push(assistantLine)
   streaming.value = true
   await scrollToBottom()
@@ -87,22 +196,44 @@ async function onSend(): Promise<void> {
       conversationId: id,
       message: text,
       onMessage: (chunk) => {
+        assistantLine.pending = false
         assistantLine.content += chunk
         void scrollToBottom()
       },
+      onReasoning: (chunk) => {
+        // 首个 reasoning 增量到达时自动展开思考面板（流式期间实时可见，像 DeepSeek-R1）
+        if (!assistantLine.reasoning) {
+          assistantLine.reasoningOpen = true
+        }
+        assistantLine.reasoning = (assistantLine.reasoning ?? '') + chunk
+        void scrollToBottom()
+      },
       onDone: () => {
+        assistantLine.pending = false
         streaming.value = false
         controller = null
+        // 首轮对话后刷新列表，让新会话及其自动标题出现在侧边栏
+        void loadConversations()
       },
       onError: (message) => {
         showFailToast(message)
+        // 报错时移除还没产出任何内容的「思考中」气泡，避免假 loading 卡住
+        const idx = lines.value.indexOf(assistantLine)
+        if (idx !== -1 && assistantLine.content === '') {
+          lines.value.splice(idx, 1)
+        } else {
+          assistantLine.pending = false
+        }
         streaming.value = false
         controller = null
       }
     })
   } catch (error) {
     showFailToast(error instanceof ApiError ? error.message : '发送失败')
-    lines.value.pop()
+    const idx = lines.value.indexOf(assistantLine)
+    if (idx !== -1) {
+      lines.value.splice(idx, 1)
+    }
     streaming.value = false
   }
 }
@@ -113,13 +244,28 @@ function onStop(): void {
   streaming.value = false
 }
 
-onMounted(loadHistory)
+onMounted(initChat)
 </script>
 
 <template>
-  <div class="page-shell--flat flex h-screen flex-col">
-    <AppNavbar title="AI 助手">
+  <div class="relative flex h-screen flex-col overflow-hidden bg-page text-ink">
+    <van-nav-bar fixed placeholder safe-area-inset-top>
+      <template #title>
+        <span class="chat-title">{{ activeTitle }}</span>
+      </template>
+      <template #left>
+        <!-- 对齐 DeepSeek/千问：三横杠 + 新会话按钮 -->
+        <div class="flex items-center">
+          <button type="button" class="nav-icon-btn pressable" @click="showDrawer = true">
+            <LineIcon name="list" :size="21" />
+          </button>
+          <button type="button" class="nav-icon-btn pressable" @click="onCreateConversation">
+            <LineIcon name="plus" :size="21" />
+          </button>
+        </div>
+      </template>
       <template #right>
+        <!-- 设置入口已移入侧边栏底部 -->
         <AppButton size="small" variant="soft" @click="router.push('/ai/bill-analysis')">
           <template #icon>
             <LineIcon name="chart" :size="15" />
@@ -127,13 +273,13 @@ onMounted(loadHistory)
           账单分析
         </AppButton>
       </template>
-    </AppNavbar>
+    </van-nav-bar>
 
-    <div ref="scroller" class="flex-1 overflow-y-auto pb-3">
+    <div ref="scroller" class="relative flex-1 overflow-y-auto px-4 pb-4" @scroll.passive="onScrollerScroll">
       <van-loading v-if="loadingHistory" class="py-16" vertical>加载中…</van-loading>
 
-      <div v-else class="mt-3 flex flex-col gap-4">
-        <p v-if="lines.length === 0" class="mt-8 text-center text-caption text-ink-3">
+      <div v-else class="flex flex-col gap-4 pt-3">
+        <p v-if="lines.length === 0" class="mt-10 text-center text-caption text-ink-3">
           和 AI 聊聊你的生活记录、心情或理财想法
         </p>
 
@@ -160,38 +306,175 @@ onMounted(loadHistory)
                 : 'border border-line bg-surface text-ink shadow-card'
             "
           >
-            {{ line.content || '思考中…' }}
+            <span
+              v-if="line.role === 'assistant' && line.pending && line.content === '' && !line.reasoning"
+              class="flex items-center gap-1.5 text-ink-3"
+            >
+              <van-loading :size="14" />思考中…
+            </span>
+            <!-- 思考型模型：推理过程折叠面板（DeepSeek-R1 风格） -->
+            <template v-else-if="line.role === 'assistant' && line.reasoning">
+              <button
+                type="button"
+                class="pressable -my-0.5 mb-1.5 flex items-center gap-1 text-caption text-ink-3"
+                @click="line.reasoningOpen = !line.reasoningOpen"
+              >
+                <van-loading v-if="line.pending && line.content === ''" :size="12" />
+                <LineIcon
+                  v-else
+                  name="chevRight"
+                  :size="12"
+                  class="transition-transform"
+                  :class="line.reasoningOpen ? 'rotate-90' : ''"
+                />
+                {{ line.pending && line.content === '' ? '深度思考中…' : '已深度思考' }}
+              </button>
+              <p
+                v-if="line.reasoningOpen"
+                class="reasoning-body whitespace-pre-wrap border-l-2 border-line pl-2 text-caption leading-relaxed text-ink-3"
+              >{{ line.reasoning }}</p>
+              <template v-if="line.content">{{ line.content }}</template>
+            </template>
+            <template v-else>{{ line.content }}</template>
           </div>
         </div>
       </div>
     </div>
 
-    <div class="flex items-center gap-2.5 border-t border-line bg-surface px-4 py-2.5 pb-safe">
-      <div class="flex h-11 flex-1 items-center rounded-[23px] border border-line bg-page px-4">
+    <!-- 回到底部：离开消息区底部时出现，底部居中悬浮 -->
+    <Transition name="to-bottom">
+      <button
+        v-if="awayFromBottom"
+        type="button"
+        class="to-bottom-btn pressable"
+        aria-label="回到底部"
+        @click="scrollToBottom"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14" />
+          <path d="M19 12l-7 7-7-7" />
+        </svg>
+      </button>
+    </Transition>
+
+    <div class="chat-input-bar shrink-0 border-t border-line bg-surface px-3 pt-2.5">
+      <div class="flex items-center gap-2 rounded-full border border-line bg-page py-2 pl-4 pr-2">
         <input
           v-model="input"
-          class="w-full bg-transparent text-body outline-none placeholder:text-ink-4"
+          class="h-8 min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-ink-4"
           placeholder="继续和 AI 聊聊…"
           @keyup.enter="onSend"
         />
+        <button
+          v-if="streaming"
+          class="pressable flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-hover text-danger"
+          type="button"
+          @click="onStop"
+        >
+          <LineIcon name="close" :size="15" />
+        </button>
+        <button
+          v-else
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-btn disabled:opacity-40"
+          type="button"
+          :disabled="input.trim() === ''"
+          @click="onSend"
+        >
+          <LineIcon name="send" :size="16" />
+        </button>
       </div>
-      <button
-        v-if="streaming"
-        class="h-11 w-11 shrink-0 rounded-full border border-line text-meta text-danger"
-        type="button"
-        @click="onStop"
-      >
-        停
-      </button>
-      <button
-        v-else
-        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-btn disabled:opacity-50"
-        type="button"
-        :disabled="input.trim() === ''"
-        @click="onSend"
-      >
-        <LineIcon name="send" :size="18" />
-      </button>
     </div>
-  </div>
+
+    <!-- 历史会话侧边栏 -->
+    <ConversationDrawer
+      v-model:show="showDrawer"
+      :conversations="conversations"
+      :active-id="activeId"
+      :loading="loadingList"
+      @select="onSelectConversation"
+      @create="onCreateConversation"
+      @delete="onDeleteConversation"
+      @rename="onRenameConversation"
+    />  </div>
 </template>
+
+<style scoped>
+/* 导航栏内容区不需要像内容区域一样的左右内边距 */
+:deep(.van-nav-bar__content) {
+  padding: 0 4px;
+}
+
+.nav-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-ink);
+}
+
+/* 顶部会话标题：居中 + 超长省略 */
+.chat-title {
+  display: inline-block;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* 底部输入区：兜住 iOS 安全区，避免被 home 条遮挡 */
+.chat-input-bar {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+
+/* 深度思考面板：限制最大高度，超长内容内部滚动，不撑爆整个气泡 */
+.reasoning-body {
+  max-height: 160px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 回到底部：底部居中悬浮于输入栏上方 */
+.to-bottom-btn {
+  position: absolute;
+  bottom: calc(86px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  box-shadow: 0 6px 18px rgb(26 26 34 / 12%);
+  cursor: pointer;
+  transform: translateX(-50%);
+}
+
+.to-bottom-btn:active {
+  transform: translateX(-50%) scale(0.9);
+}
+
+.to-bottom-btn svg {
+  width: 16px;
+  height: 16px;
+  stroke: var(--color-ink-2);
+  stroke-width: 1.8;
+}
+
+.to-bottom-enter-active,
+.to-bottom-leave-active {
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.to-bottom-enter-from,
+.to-bottom-leave-to {
+  opacity: 0;
+  transform: translateX(-50%) scale(0.7) translateY(8px);
+}
+</style>

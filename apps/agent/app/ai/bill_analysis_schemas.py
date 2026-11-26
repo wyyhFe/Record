@@ -74,6 +74,7 @@ class BillAnalysisResponse(BaseModel):
     observations: list[str] = Field(default_factory=list)
     risks: list[str] = Field(default_factory=list)
     suggestions: list[str] = Field(default_factory=list)
+    created_at: datetime | None = Field(default=None, alias="createdAt")
 
 
 class BillAnalysisHistoryVO(BaseModel):

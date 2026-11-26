@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -6,6 +6,7 @@ import { fetchDiaryList } from '@/api/diary'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import SkeletonDiaryList from '@/components/ui/SkeletonDiaryList.vue'
 import LoadMoreList from '@/components/ui/LoadMoreList.vue'
+import ScrollTopFab from '@/components/ui/ScrollTopFab.vue'
 import { usePaging } from '@/composables/usePaging'
 import { Visibility, VISIBILITY_LABELS } from '@/constants/enums'
 import type { DiaryItem } from '@/types/domain'
@@ -222,6 +223,9 @@ function previewOf(item: DiaryItem): string {
         />
       </template>
     </LoadMoreList>
+
+    <!-- 右下角回到顶部 -->
+    <ScrollTopFab />
   </div>
 </template>
 

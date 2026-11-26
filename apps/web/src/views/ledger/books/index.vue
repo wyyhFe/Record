@@ -114,13 +114,20 @@ onMounted(load)
     </div>
 
     <van-popup v-model:show="creating" position="bottom" round>
-      <div class="sheet p-4">
+      <div class="sheet px-5 pt-4">
+        <div class="sheet-hairline" />
         <p class="sheet-title mb-4">新建账本</p>
-        <div class="flex flex-col gap-3">
-          <input v-model="newName" class="field-box" type="text" maxlength="30" placeholder="账本名称（如：日常、旅行）" />
-          <input v-model="newDescription" class="field-box" type="text" maxlength="60" placeholder="描述（选填）" />
+        <div class="flex flex-col gap-4">
+          <label class="field">
+            <span class="field-label">账本名称</span>
+            <input v-model="newName" class="field-box" type="text" maxlength="30" placeholder="如：日常、旅行、学习" />
+          </label>
+          <label class="field">
+            <span class="field-label">描述 <em>选填</em></span>
+            <input v-model="newDescription" class="field-box" type="text" maxlength="60" placeholder="一句话说明这个账本的用途" />
+          </label>
         </div>
-        <div class="mt-4 flex gap-3">
+        <div class="mt-5 flex gap-3">
           <AppButton block variant="soft" @click="creating = false">取消</AppButton>
           <AppButton block :loading="submitting" @click="onCreate">创建</AppButton>
         </div>
@@ -143,5 +150,47 @@ onMounted(load)
   border: 1.5px dashed #c9ccd8;
   border-radius: 16px;
   cursor: pointer;
+}
+
+/* 新建账本弹窗：带标签的输入框（名称 / 描述 视觉分组） */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.field-label em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-ink-4);
+}
+
+.field-box {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  font-size: 15px;
+  color: var(--color-ink);
+  background: var(--color-surface-soft, #f5f6fa);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  outline: none;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.field-box:focus {
+  border-color: var(--color-primary);
+  background: #fff;
+}
+
+.field-box::placeholder {
+  color: var(--color-ink-4, #b3b8c2);
 }
 </style>

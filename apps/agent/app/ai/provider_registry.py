@@ -106,6 +106,10 @@ class AiProviderRegistry:
             "请先在「模型设置」中绑定模型供应商后再使用 AI 功能",
         )
 
+    def resolve_all_for_owner(self, user_id: int) -> list[ResolvedAiProvider]:
+        """用户级 + 系统级全部可用供应商（拉模型/管理场景按 id 定位用）。"""
+        return self._load_user_rows(user_id) + self._load_system_rows()
+
     def resolve_embedding_provider(self, user_id: int, requested_provider_id: int | None) -> ResolvedAiProvider:
         if requested_provider_id:
             candidates = self._load_user_rows(user_id) + self._load_system_rows()
@@ -166,7 +170,7 @@ class AiProviderRegistry:
         return out
 
     def _query_system_rows(self) -> list[ResolvedAiProvider]:
-        sql = text("SELECT * FROM biz_ai_provider WHERE enabled = 1 ORDER BY id ASC")
+        sql = text("SELECT * FROM biz_ai_provider WHERE enabled = 1 ORDER BY is_default DESC, id ASC")
         out: list[ResolvedAiProvider] = []
         with self._session_factory() as session:
             for row in session.execute(sql).mappings():

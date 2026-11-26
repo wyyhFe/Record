@@ -1,7 +1,6 @@
 -- =====================================================================
 -- lifeRecord V1__baseline.sql
 -- 新库 recordlife 全量基底（全新部署，不迁数据）
--- 源头：旧库 life_record 的 schema.sql + V20260604_2/8/9/10/12/13/14/15/16/17/19/24/25 迁移终态
 -- =====================================================================
 -- 设计决策（与 docs/h5-refactor/01-改动清单.md §0 对应）：
 --   D4/D6  全新库不迁数据；微信通道整体移除（无 openid / login_type / 公众号字段）
@@ -23,7 +22,7 @@
 --             无 admin_only / platform 冗余列；权限口径 = meta.roles + sys_role_menu
 --   菜单权限 provider 用 VARCHAR（GITHUB/GOOGLE 为外部稳定契约，不做内部枚举）
 --   外键    仅 sys_* 关系表与 notification→delivery 建 FK；biz_* 业务表沿用
---             应用层完整性（与旧库一致，规避软删/回收站流程与 FK 冲突）
+--             应用层完整性（规避软删/回收站流程与 FK 冲突）
 -- =====================================================================
 -- 枚举取值对照（B 阶段 Java enum 与此严格一致）：
 --   CommonStatus            1=ENABLED, 0=DISABLED
@@ -228,13 +227,13 @@ CREATE TABLE `sys_role_menu` (
   CONSTRAINT `fk_role_menu_menu` FOREIGN KEY (`menu_id`) REFERENCES `sys_menu` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色-菜单关联表';
 
--- 种子：角色（与旧库一致 + 新增 user 角色：H5 普通用户注册默认角色，不挂任何后台菜单）
+-- 种子：角色（admin/editor + user：H5 普通用户注册默认角色，不挂任何后台菜单）
 INSERT INTO `sys_role` (`id`, `name`, `label`, `remark`) VALUES
 (1, 'admin', '管理员', '拥有所有权限'),
 (2, 'editor', '编辑者', '可管理业务数据，不可管理系统配置'),
 (3, 'user', '用户', 'H5 注册默认角色，仅使用业务功能');
 
--- 种子：菜单（终态 = 旧库 V16 重构 + V17 账本 + V19 roles 修复后的现行数据）
+-- 种子：菜单（系统管理目录 + 业务目录 + 业务页面终态）
 -- 说明：Home/Dashboard(id=1,2) 不入库（admin 前端 home.ts 静态提供）；无 admin_only/platform 列
 -- 系统管理目录与子页（roles=admin）
 INSERT INTO `sys_menu` (`id`, `parent_id`, `name`, `path`, `component`, `redirect`, `meta`, `menu_type`, `status`) VALUES
@@ -243,7 +242,7 @@ INSERT INTO `sys_menu` (`id`, `parent_id`, `name`, `path`, `component`, `redirec
 (22, 20,   'RoleManage',   '/system/role', '/system/role/index',   NULL,           '{"title":"角色管理","icon":"ep:user","rank":2,"showLink":true,"roles":["admin"]}',     2, 1),
 (23, 20,   'UserManage',   '/system/user', '/system/user/index',   NULL,           '{"title":"用户管理","icon":"ep:avatar","rank":3,"showLink":true,"roles":["admin"]}',   2, 1);
 
--- 业务顶级目录（旧 V16 重构后的形态：/diary /checkin /memorial /ledger /knowledge）
+-- 业务顶级目录（/diary /checkin /memorial /ledger /knowledge）
 INSERT INTO `sys_menu` (`id`, `parent_id`, `name`, `path`, `component`, `redirect`, `meta`, `menu_type`, `status`) VALUES
 (30, NULL, 'DiaryDir',     '/diary',     NULL, '/diary/list',     '{"title":"日记管理","icon":"ep:notebook","rank":10,"showLink":true,"roles":["admin","editor"]}', 1, 1),
 (31, NULL, 'CheckinDir',   '/checkin',   NULL, '/checkin/list',   '{"title":"打卡管理","icon":"ep:checked","rank":11,"showLink":true,"roles":["admin","editor"]}', 1, 1),
@@ -262,8 +261,8 @@ INSERT INTO `sys_menu` (`id`, `parent_id`, `name`, `path`, `component`, `redirec
 (46, 34, 'KnowledgeDetail',  '/knowledge/detail',  'business/knowledge/detail/index', NULL, '{"title":"文档管理","rank":99,"showLink":false,"roles":["admin","editor"]}', 2, 1),
 (47, 33, 'LedgerBooks',      '/ledger/books',      'business/ledger/books/index', NULL, '{"title":"账本管理","rank":2,"showLink":true,"showParent":true,"roles":["admin","editor"]}', 2, 1);
 
--- 种子：角色-菜单（沿用旧库现行 ID；editor 的 role_menu 行与 admin 相同集合，
--- RAG 分析(45) 行存在但 meta.roles=["admin"] 会在服务端过滤，与旧库行为一致）
+-- 种子：角色-菜单（admin = 全部菜单；editor 的 role_menu 行与 admin 相同集合，
+-- RAG 分析(45) 行存在但 meta.roles=["admin"] 会在服务端过滤）
 INSERT INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES
 -- admin = 全部菜单
 (120, 1, 20), (121, 1, 21), (122, 1, 22), (123, 1, 23),
@@ -624,6 +623,7 @@ CREATE TABLE `biz_ai_bill_analysis_record` (
   `entry_count` INT NOT NULL DEFAULT 0 COMMENT '分析账单条数',
   `question` VARCHAR(255) DEFAULT NULL COMMENT '补充分析问题',
   `summary` VARCHAR(1000) DEFAULT NULL COMMENT '分析摘要',
+  `result_json` JSON DEFAULT NULL COMMENT '完整分析结果 JSON（BillAnalysisResponse camelCase），详情页用',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `created_by` BIGINT NOT NULL DEFAULT 0 COMMENT '创建人账号 ID，系统任务写 0',
@@ -636,7 +636,7 @@ CREATE TABLE `biz_ai_bill_analysis_record` (
 CREATE TABLE `biz_ai_call_log` (
   `id` BIGINT NOT NULL COMMENT '日志 ID',
   `account_id` BIGINT DEFAULT NULL COMMENT '所属账号 ID（匿名调用为空）',
-  `scene` TINYINT NOT NULL COMMENT '调用场景：1=CHAT 2=CHAT_STREAM 3=BILL_ANALYSIS',
+  `scene` VARCHAR(32) NOT NULL COMMENT '调用场景：CHAT / CHAT_STREAM / BILL_ANALYSIS',
   `provider` VARCHAR(32) DEFAULT NULL COMMENT '模型提供方（外部动态名，字符串存储）',
   `model` VARCHAR(64) DEFAULT NULL COMMENT '模型名称',
   `conversation_id` VARCHAR(64) DEFAULT NULL COMMENT '会话 ID',
@@ -652,6 +652,51 @@ CREATE TABLE `biz_ai_call_log` (
   KEY `idx_ai_call_log_account_called` (`account_id`, `called_at`),
   KEY `idx_ai_call_log_scene_called` (`scene`, `called_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI 调用日志表';
+
+CREATE TABLE `biz_ai_provider` (
+    `id`                  BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `name`                VARCHAR(64)  NOT NULL COMMENT '展示名，唯一',
+    `protocol`            VARCHAR(32)  NOT NULL DEFAULT 'openai-compatible' COMMENT '协议：openai-compatible（预留 anthropic / ollama）',
+    `base_url`            VARCHAR(512) NOT NULL COMMENT '网关地址（完整前缀，含 /v1 等路径段）',
+    `api_key_cipher`      VARCHAR(2048) NOT NULL COMMENT 'API Key AES-256-GCM 密文',
+    `key_hint`            VARCHAR(16)  NULL COMMENT '明文尾 4 位展示 hint',
+    `chat_model`          VARCHAR(128) NULL COMMENT '默认聊天模型',
+    `embedding_model`     VARCHAR(128) NULL COMMENT '默认向量模型；NULL 表示不支持 RAG',
+    `embedding_dimensions` INT          NULL COMMENT '向量维度；NULL 用模型默认',
+    `models_json`         JSON         NULL COMMENT '可用模型列表 [{id,name,contextWindow,maxTokens}]',
+    `headers_json`        JSON         NULL COMMENT '自定义请求头 {"X-Title":"..."}',
+    `enabled`             TINYINT      NOT NULL DEFAULT 1 COMMENT '启用开关：1 启用 / 0 停用',
+    `is_default`          TINYINT      NOT NULL DEFAULT 0 COMMENT '是否系统默认供应商：1 是（全局唯一，service 层保证）',
+    `created_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `updated_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `created_by`          BIGINT       NOT NULL DEFAULT 0 COMMENT '创建人用户 ID，系统任务写 0',
+    `updated_by`          BIGINT       NOT NULL DEFAULT 0 COMMENT '更新人用户 ID，系统任务写 0',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_ai_provider_name` (`name`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT 'AI 系统级模型供应商';
+
+CREATE TABLE `biz_ai_user_provider` (
+    `id`                  BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `user_id`             BIGINT       NOT NULL COMMENT '所属用户（sys_account.id）',
+    `name`                VARCHAR(64)  NOT NULL COMMENT '展示名，同用户内唯一',
+    `protocol`            VARCHAR(32)  NOT NULL DEFAULT 'openai-compatible' COMMENT '协议：openai-compatible（预留 anthropic / ollama）',
+    `base_url`            VARCHAR(512) NOT NULL COMMENT '网关地址（完整前缀，含 /v1 等路径段）',
+    `api_key_cipher`      VARCHAR(2048) NOT NULL COMMENT 'API Key AES-256-GCM 密文',
+    `key_hint`            VARCHAR(16)  NULL COMMENT '明文尾 4 位展示 hint',
+    `chat_model`          VARCHAR(128) NULL COMMENT '默认聊天模型',
+    `embedding_model`     VARCHAR(128) NULL COMMENT '默认向量模型；NULL 表示不支持 RAG',
+    `embedding_dimensions` INT          NULL COMMENT '向量维度；NULL 用模型默认',
+    `models_json`         JSON         NULL COMMENT '可用模型列表 [{id,name,contextWindow,maxTokens}]',
+    `headers_json`        JSON         NULL COMMENT '自定义请求头 {"X-Title":"..."}',
+    `is_default`          TINYINT      NOT NULL DEFAULT 0 COMMENT '是否默认绑定：1 是（同用户唯一，service 层保证）',
+    `created_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `updated_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `created_by`          BIGINT       NOT NULL DEFAULT 0 COMMENT '创建人用户 ID',
+    `updated_by`          BIGINT       NOT NULL DEFAULT 0 COMMENT '更新人用户 ID',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_ai_user_provider_user_name` (`user_id`, `name`),
+    KEY `idx_ai_user_provider_user` (`user_id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT 'AI 用户级模型供应商绑定';
 
 -- =====================================================================
 -- 十、知识库（RAG）
@@ -715,7 +760,7 @@ CREATE TABLE `biz_knowledge_chunk_task` (
   KEY `idx_knowledge_chunk_task_kb_type` (`knowledge_base_id`, `task_type`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='知识库切片与向量任务表';
 
--- 全库唯一 AUTO_INCREMENT 表（切片量大，沿用旧库自增策略）
+-- 全库唯一 AUTO_INCREMENT 表（切片量大，采用自增主键）
 CREATE TABLE `biz_knowledge_chunk` (
   `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键 ID',
   `document_id` BIGINT NOT NULL COMMENT '所属文档 ID',
@@ -771,7 +816,7 @@ CREATE TABLE `biz_user_medal` (
 -- 种子数据
 -- =====================================================================
 
--- 打卡系统预设标签 20 个（沿用旧库 V14）
+-- 打卡系统预设标签 20 个
 INSERT INTO `biz_checkin_tag` (`id`, `account_id`, `name`, `icon`, `is_system`) VALUES
 (1, NULL, '运动出汗', '💪', 1),
 (2, NULL, '跑步', '🏃', 1),
@@ -794,7 +839,7 @@ INSERT INTO `biz_checkin_tag` (`id`, `account_id`, `name`, `icon`, `is_system`) 
 (19, NULL, '不刷手机', '📵', 1),
 (20, NULL, '断舍离', '✨', 1);
 
--- 勋章定义 12 个（沿用旧库 V15）
+-- 勋章定义 12 个
 INSERT INTO `biz_achievement_medal` (`id`, `code`, `name`, `description`, `icon`, `category`, `difficulty`, `condition_value`, `sort_order`) VALUES
 (1, 'streak_3', '初心者', '连续打卡 3 天', '🔥', 1, 1, 3, 1),
 (2, 'streak_7', '小坚持', '连续打卡 7 天', '🔥', 1, 2, 7, 2),

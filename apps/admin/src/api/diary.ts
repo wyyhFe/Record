@@ -27,15 +27,15 @@ type DiaryVO = {
 
 /** 获取日记列表 */
 export const getDiaryList = (params?: object) => {
-  return http.request<PageResult<DiaryVO>>("get", "/diary/list", { params });
+  return http.request<PageResult<DiaryVO>>("get", "/diaries/list", { params });
 };
 
 /** 获取日记详情 */
 export const getDiaryDetail = (id: number) => {
-  return http.request<ApiResult<DiaryVO>>("get", `/diary/${id}`);
+  return http.request<ApiResult<DiaryVO>>("get", `/diaries/detail/${id}`);
 };
 
 /** 删除日记 */
 export const deleteDiary = (id: number) => {
-  return http.request<ApiResult<void>>("delete", `/diary/${id}`);
+  return http.request<ApiResult<void>>("delete", `/diaries/delete/${id}`);
 };

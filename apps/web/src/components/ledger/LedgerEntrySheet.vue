@@ -1,7 +1,6 @@
-﻿<script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
-import { useRoute, useRouter } from 'vue-router'
 
 import { fetchBooks } from '@/api/books'
 import { fetchMonthLedger } from '@/api/ledger'
@@ -11,11 +10,16 @@ import { LedgerType } from '@/constants/enums'
 import type { LedgerBook } from '@/types/domain'
 import { formatDate, formatMonthDay } from '@/utils/format'
 
-const route = useRoute()
-const router = useRouter()
+const props = defineProps<{
+  show: boolean
+  /** 传入为编辑该流水，空串为记一笔 */
+  entryId?: string
+}>()
 
-const editingId = computed(() => (typeof route.query.id === 'string' ? route.query.id : ''))
-const isEdit = computed(() => editingId.value !== '')
+const emit = defineEmits<{
+  (e: 'update:show', value: boolean): void
+  (e: 'saved'): void
+}>()
 
 const amount = ref('')
 const remark = ref('')
@@ -28,6 +32,7 @@ const showBookPicker = ref(false)
 const showDatePicker = ref(false)
 const datePickerValue = ref<string[]>(entryDate.value.split('-'))
 
+const isEdit = computed(() => !!props.entryId)
 const bookColumns = computed(() => books.value.map((book) => ({ text: book.name, value: book.id })))
 const selectedBookName = computed(
   () => books.value.find((book) => book.id === bookId.value)?.name ?? '选择账本'
@@ -52,7 +57,7 @@ async function loadBooks(): Promise<void> {
   try {
     const page = await fetchBooks()
     books.value = page.list ?? []
-    if (books.value.length > 0) {
+    if (books.value.length > 0 && bookId.value === '') {
       bookId.value = books.value[0].id
     }
   } catch {
@@ -91,8 +96,17 @@ function onDateConfirm(): void {
   showDatePicker.value = false
 }
 
-function onCancel(): void {
-  router.back()
+function close(): void {
+  emit('update:show', false)
+}
+
+function resetForm(): void {
+  amount.value = ''
+  remark.value = ''
+  type.value = LedgerType.EXPENSE
+  entryDate.value = formatDate(new Date())
+  datePickerValue.value = entryDate.value.split('-')
+  activeCategory.value = '食品'
 }
 
 async function onSubmit(): Promise<void> {
@@ -116,13 +130,14 @@ async function onSubmit(): Promise<void> {
       tagIds: [] as string[]
     }
     if (isEdit.value) {
-      await updateLedgerEntry(editingId.value, payload)
+      await updateLedgerEntry(props.entryId as string, payload)
       showSuccessToast('已保存')
     } else {
       await createLedgerEntry(payload)
       showSuccessToast('记账成功')
     }
-    await router.back()
+    emit('saved')
+    close()
   } catch (error) {
     showFailToast(error instanceof ApiError ? error.message : '保存失败')
   } finally {
@@ -130,116 +145,119 @@ async function onSubmit(): Promise<void> {
   }
 }
 
-onMounted(async () => {
-  await loadBooks()
-  if (isEdit.value) {
-    await loadEntry(editingId.value)
+watch(
+  () => props.show,
+  async (open) => {
+    if (!open) {
+      return
+    }
+    if (books.value.length === 0) {
+      await loadBooks()
+    }
+    if (props.entryId) {
+      await loadEntry(props.entryId)
+    } else {
+      resetForm()
+    }
   }
-})
+)
 </script>
 
 <template>
-  <div class="page-shell--flat">
-    <div class="ledger-bg">
-      <div class="h">记账</div>
-      <div class="c" />
-    </div>
-    <div class="ledger-mask" />
-
-    <van-popup
-      :show="true"
-      position="bottom"
-      round
-      :style="{ background: 'transparent' }"
-      class="ledger-sheet-wrap"
-    >
-      <div class="sheet">
-        <div class="sheet-handle" />
-        <div class="sheet-head">
-          <span class="sheet-title">{{ isEdit ? '编辑流水' : '记一笔' }}</span>
-          <button type="button" class="sheet-close" @click="onCancel">✕</button>
-        </div>
-
-        <!-- 金额 -->
-        <div class="amount-row">
-          <span class="amount-sym">¥</span>
-          <input v-model="amount" class="amount-input" type="text" inputmode="decimal" placeholder="0.00" />
-          <span class="amount-cursor" />
-        </div>
-
-        <!-- 支出/收入 -->
-        <div class="seg">
-          <button
-            type="button"
-            class="seg-item"
-            :class="{ 'seg-item--on': type === LedgerType.EXPENSE }"
-            @click="type = LedgerType.EXPENSE"
-          >
-            支出
-          </button>
-          <button
-            type="button"
-            class="seg-item"
-            :class="{ 'seg-item--on': type === LedgerType.INCOME }"
-            @click="type = LedgerType.INCOME"
-          >
-            收入
-          </button>
-        </div>
-
-        <!-- 分类 -->
-        <p class="cat-title">选择分类</p>
-        <div class="cats">
-          <button
-            v-for="cat in categories"
-            :key="cat.label"
-            type="button"
-            class="cat"
-            :class="{ 'cat--on': activeCategory === cat.label }"
-            @click="activeCategory = cat.label"
-          >
-            <span class="cat-ic"><svg viewBox="0 0 24 24"><path :d="cat.icon" /></svg></span>
-            <span class="cat-lb">{{ cat.label }}</span>
-          </button>
-        </div>
-
-        <!-- 备注/日期/账本 -->
-        <div class="rows">
-          <div class="row">
-            <span class="row-ic">
-              <svg viewBox="0 0 24 24"><path d="M4 6h16v12H4zM8 10h8" /></svg>
-            </span>
-            <input v-model="remark" class="row-input" type="text" maxlength="100" placeholder="写点什么…" />
-          </div>
-          <button type="button" class="row" @click="showDatePicker = true">
-            <span class="row-ic">
-              <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
-            </span>
-            <span class="row-label">日期</span>
-            <span class="row-value">{{ formatMonthDay(entryDate) }}</span>
-            <span class="row-chev">›</span>
-          </button>
-          <button type="button" class="row" @click="showBookPicker = true">
-            <span class="row-ic">
-              <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
-            </span>
-            <span class="row-label">账本</span>
-            <span class="row-value">{{ selectedBookName }}</span>
-            <span class="row-chev">›</span>
-          </button>
-        </div>
-
-        <!-- 底部按钮 -->
-        <div class="foot">
-          <button type="button" class="btn btn--cancel" @click="onCancel">取消</button>
-          <button type="button" class="btn btn--ok" :disabled="saving" @click="onSubmit">
-            {{ saving ? '保存中…' : '保存这笔' }}
-          </button>
-        </div>
+  <van-popup
+    :show="show"
+    position="bottom"
+    round
+    class="les-wrap"
+    :overlay-style="{ background: 'rgba(17, 18, 26, 0.45)' }"
+    @update:show="emit('update:show', $event)"
+  >
+    <div class="sheet">
+      <div class="sheet-handle" />
+      <div class="sheet-head">
+        <span class="sheet-title">{{ isEdit ? '编辑流水' : '记一笔' }}</span>
+        <button type="button" class="sheet-close" @click="close">✕</button>
       </div>
-    </van-popup>
 
-    <van-popup v-model:show="showBookPicker" position="bottom" round>
+      <!-- 金额 -->
+      <div class="amount-row">
+        <span class="amount-sym">¥</span>
+        <input v-model="amount" class="amount-input" type="text" inputmode="decimal" placeholder="0.00" />
+        <span class="amount-cursor" />
+      </div>
+
+      <!-- 支出/收入 -->
+      <div class="seg">
+        <button
+          type="button"
+          class="seg-item"
+          :class="{ 'seg-item--on': type === LedgerType.EXPENSE }"
+          @click="type = LedgerType.EXPENSE"
+        >
+          支出
+        </button>
+        <button
+          type="button"
+          class="seg-item"
+          :class="{ 'seg-item--on': type === LedgerType.INCOME }"
+          @click="type = LedgerType.INCOME"
+        >
+          收入
+        </button>
+      </div>
+
+      <!-- 分类 -->
+      <p class="cat-title">选择分类</p>
+      <div class="cats">
+        <button
+          v-for="cat in categories"
+          :key="cat.label"
+          type="button"
+          class="cat"
+          :class="{ 'cat--on': activeCategory === cat.label }"
+          @click="activeCategory = cat.label"
+        >
+          <span class="cat-ic"><svg viewBox="0 0 24 24"><path :d="cat.icon" /></svg></span>
+          <span class="cat-lb">{{ cat.label }}</span>
+        </button>
+      </div>
+
+      <!-- 备注/日期/账本 -->
+      <div class="rows">
+        <div class="row">
+          <span class="row-ic">
+            <svg viewBox="0 0 24 24"><path d="M4 6h16v12H4zM8 10h8" /></svg>
+          </span>
+          <input v-model="remark" class="row-input" type="text" maxlength="100" placeholder="写点什么…" />
+        </div>
+        <button type="button" class="row" @click="showDatePicker = true">
+          <span class="row-ic">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+          </span>
+          <span class="row-label">日期</span>
+          <span class="row-value">{{ formatMonthDay(entryDate) }}</span>
+          <span class="row-chev">›</span>
+        </button>
+        <button type="button" class="row" @click="showBookPicker = true">
+          <span class="row-ic">
+            <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+          </span>
+          <span class="row-label">账本</span>
+          <span class="row-value">{{ selectedBookName }}</span>
+          <span class="row-chev">›</span>
+        </button>
+      </div>
+
+      <!-- 底部按钮 -->
+      <div class="foot">
+        <button type="button" class="btn btn--cancel" @click="close">取消</button>
+        <button type="button" class="btn btn--ok" :disabled="saving" @click="onSubmit">
+          {{ saving ? '保存中…' : '保存这笔' }}
+        </button>
+      </div>
+    </div>
+
+    <van-popup v-model:show="showBookPicker" position="bottom" round teleport="body">
       <van-picker
         :columns="bookColumns"
         title="选择账本"
@@ -248,7 +266,7 @@ onMounted(async () => {
       />
     </van-popup>
 
-    <van-popup v-model:show="showDatePicker" position="bottom" round>
+    <van-popup v-model:show="showDatePicker" position="bottom" round teleport="body">
       <van-date-picker
         v-model="datePickerValue"
         title="选择日期"
@@ -258,55 +276,17 @@ onMounted(async () => {
         @cancel="showDatePicker = false"
       />
     </van-popup>
-  </div>
+  </van-popup>
 </template>
 
 <style scoped>
-.page-shell--flat {
-  position: relative;
-  min-height: 100vh;
-  background: #1a1a22;
-  overflow: hidden;
-}
-
-.ledger-bg {
-  position: absolute;
-  inset: 0;
-  background: #f5f6fa;
-  opacity: 0.35;
-  filter: blur(2px);
-}
-
-.ledger-bg .h {
-  padding: 52px 20px 0;
-  font-size: 24px;
-  font-weight: 800;
-  color: #1a1a22;
-}
-
-.ledger-bg .c {
-  height: 280px;
-  margin: 16px 20px;
-  background: #fff;
-  border: 1px solid #eceef3;
-  border-radius: 18px;
-}
-
-.ledger-mask {
-  position: absolute;
-  inset: 0;
-  background: rgb(26 26 34 / 50%);
-}
-
-.ledger-sheet-wrap {
-  display: flex;
-  align-items: flex-end;
+.les-wrap {
   background: transparent;
 }
 
 .sheet {
   width: 100%;
-  padding: 16px 20px 30px;
+  padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
   background: #fff;
   border-radius: 28px 28px 0 0;
   box-shadow: 0 -10px 40px rgb(0 0 0 / 20%);

@@ -1,4 +1,4 @@
-# 项目公共配置。
+﻿# 项目公共配置。
 # 这里存放所有环境共用的默认值，生产环境优先通过环境变量覆盖。
 # 本地裸跑默认 18080（与 compose 宿主映射一致）；容器内部仍是 8080，由 Dockerfile/healthcheck/nginx 反代闭环，互不影响。
 server:
@@ -52,9 +52,8 @@ spring:
     locations: classpath:db/migration
     encoding: UTF-8
     baseline-on-migrate: false
-    # 基线脚本 V1 曾做过内容清理（删 biz_ai_chat_memory / biz_user_follow 建表段），
-    # 老库 flyway_schema_history 里记录的是旧校验和，validate 会挡启动；
-    # 开发阶段先关校验（V3 等新脚本照常执行）。需要恢复严格校验时先对库做 repair 或重放基线。
+    # 全新库 recordlife 用 V1 一次建全。已手动初始化的库（flyway_schema_history 插入过 V1 记录）
+    # 会跳过 V1；此处关闭 validate，避免手工插入的 checksum 与脚本不一致时挡启动。
     validate-on-migrate: false
     clean-disabled: true
   jackson:
@@ -81,9 +80,10 @@ app:
       secret: ${APP_JWT_SECRET:change-me-change-me-change-me-change-me}
       access-token-expire-minutes: 240
       refresh-token-expire-days: 30
-    # 新库首个管理员：AdminBootstrap 启动时按此账号创建/补全（幂等），首登后请立即改密码
-    bootstrap-admin-username: ${BOOTSTRAP_ADMIN_USERNAME:admin}
-    bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:admin123456}
+    # 超管账号从环境变量注入，不在代码中落明文（AdminBootstrap 启动按此 USERNAME）
+    # 凭证查找/补全 admin 角色（幂等）。原 bootstrap 的 admin 账号已停用退役。
+    bootstrap-admin-username: ${BOOTSTRAP_ADMIN_USERNAME:}
+    bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
   oauth:
     # 默认指向本地 H5 dev server（apps/web vite 端口 13000，对齐生产 compose 端口）
     frontend-callback-url: ${OAUTH_FRONTEND_CALLBACK_URL:http://localhost:13000/auth/callback}

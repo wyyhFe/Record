@@ -2,8 +2,11 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { useLedgerSheet } from '@/composables/useLedgerSheet'
+
 const route = useRoute()
 const router = useRouter()
+const { openLedgerSheet } = useLedgerSheet()
 
 type TabItem = { name: string; label: string; path: string; paths: string[] }
 
@@ -40,7 +43,7 @@ const showQuickActions = ref(false)
 
 const quickActions = [
   { name: '写日记', subname: '记录今天', emoji: '📝', path: '/diary/edit' },
-  { name: '记一笔', subname: '收支流水', emoji: '💰', path: '/ledger/edit' },
+  { name: '记一笔', subname: '收支流水', emoji: '💰', path: '__ledger_sheet__' },
   { name: '看看勋章', subname: '打卡成就', emoji: '🏅', path: '/checkin/medals' }
 ]
 
@@ -50,6 +53,11 @@ function go(path: string): void {
 
 function onQuickAction(path: string): void {
   showQuickActions.value = false
+  // 记一笔：在当前页面之上弹出全局记账弹窗，不跳转路由（保留底层页面层级）
+  if (path === '__ledger_sheet__') {
+    openLedgerSheet()
+    return
+  }
   go(path)
 }
 </script>

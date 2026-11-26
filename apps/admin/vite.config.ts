@@ -25,10 +25,11 @@ export default async ({ mode }: ConfigEnv): Promise<UserConfigExport> => {
       host: "0.0.0.0",
       // 代理后端 Spring Boot API
       proxy: {
+        // 后端 Spring Boot context-path=/api（application.yaml），故 /api 前缀必须保留、不能 rewrite，
+        // 否则 /api/auth/login 会被改写成 /auth/login 而命中 404。
         "/api": {
           target: "http://127.0.0.1:18080",
-          changeOrigin: true,
-          rewrite: path => path.replace(/^\/api/, "")
+          changeOrigin: true
         },
         // AI 域（Python agent）走 /agent，本地 agent 宿主端口 18100；agent 自带 /agent 前缀，不 rewrite
         "/agent": {

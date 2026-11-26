@@ -28,12 +28,12 @@ type MemorialVO = {
 
 /** 获取纪念日列表 */
 export const getMemorialList = (params?: object) => {
-  return http.request<PageResult<MemorialVO>>("get", "/memorial/list", {
+  return http.request<PageResult<MemorialVO>>("get", "/memorial-days/list", {
     params
   });
 };
 
 /** 删除纪念日 */
 export const deleteMemorial = (id: number) => {
-  return http.request<ApiResult<void>>("delete", `/memorial/${id}`);
+  return http.request<ApiResult<void>>("delete", `/memorial-days/delete/${id}`);
 };

@@ -29,6 +29,10 @@ class CreateConversationRequest(BaseModel):
     title: str | None = None
 
 
+class RenameConversationRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=50, description="会话标题不能为空")
+
+
 def ok(data: Any = None) -> dict[str, Any]:
     from app.common.response import ApiResponse
 

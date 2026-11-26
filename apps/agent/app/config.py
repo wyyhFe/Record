@@ -69,7 +69,9 @@ class Settings(BaseSettings):
     chat_memory_enabled: bool = True
     chat_max_messages: int = 20
     chat_temperature: float = 0.2
-    chat_max_tokens: int = 1200
+    # 思考型模型（sensenova-6.8 等）思考 token 与输出共享配额，官方建议思考模式 ≥ 4096；
+    # 1200 会被推理阶段耗光导致正文为空。Java 侧如同步需改 application.yaml app.ai.chat.max-tokens。
+    chat_max_tokens: int = 4096
     chat_timeout_ms: int = 60000
 
     # ── 跨域写业务表时的 internal 接口令牌（第 5 步起使用）──

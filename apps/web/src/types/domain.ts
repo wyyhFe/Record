@@ -394,6 +394,8 @@ export interface StreamAiChatOptions {
   conversationId?: string
   message: string
   onMessage: (text: string) => void
+  /** 思考型模型的推理（reasoning）增量，可选 */
+  onReasoning?: (text: string) => void
   onDone?: () => void
   onError?: (message: string) => void
 }

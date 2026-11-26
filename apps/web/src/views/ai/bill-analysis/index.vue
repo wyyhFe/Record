@@ -1,5 +1,6 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { showFailToast } from 'vant'
 
 import { fetchBillAnalysisHistory, requestBillAnalysis } from '@/api/ai'
@@ -13,6 +14,7 @@ import { formatShortDateTime } from '@/utils/format'
 
 const BAR_COLORS = ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#8a8f9c']
 
+const router = useRouter()
 const now = new Date()
 const year = ref(now.getFullYear())
 const month = ref(now.getMonth() + 1)
@@ -22,6 +24,37 @@ const history = ref<BillAnalysisHistoryItem[]>([])
 const loadingHistory = ref(false)
 
 const monthLabel = computed(() => `${year.value} 年 ${month.value} 月`)
+
+/** 历史按日期分组（今天/昨天/M月D日），构成时间线 */
+const historyGroups = computed(() => {
+  const buckets = new Map<string, BillAnalysisHistoryItem[]>()
+  for (const item of history.value) {
+    const label = groupLabel(item.createdAt)
+    const list = buckets.get(label)
+    if (list) {
+      list.push(item)
+    } else {
+      buckets.set(label, [item])
+    }
+  }
+  return [...buckets.entries()].map(([label, items]) => ({ label, items }))
+})
+
+function groupLabel(createdAt: string): string {
+  const day = createdAt?.slice(0, 10) ?? ''
+  const today = new Date()
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+  const yesterday = new Date(today.getTime() - 86400000)
+  const yesterdayKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`
+  if (day === todayKey) return '今天'
+  if (day === yesterdayKey) return '昨天'
+  const [, m, d] = day.split('-')
+  return m && d ? `${Number(m)}月${Number(d)}日` : day
+}
+
+function goDetail(id: string | number): void {
+  void router.push(`/ai/bill-analysis/detail/${id}`)
+}
 
 const breakdown = computed(() => {
   const r = result.value
@@ -151,19 +184,33 @@ onMounted(loadHistory)
       </div>
     </section>
 
-    <!-- 历史分析 -->
+    <!-- 历史分析（时间线） -->
     <section class="mt-4 pb-8">
       <p class="section-title mb-2">历史分析</p>
       <van-loading v-if="loadingHistory" class="py-8" vertical>加载中…</van-loading>
       <EmptyState v-else-if="history.length === 0" emoji="📊" title="还没有分析记录" />
-      <div v-else class="flex flex-col gap-2">
-        <article v-for="item in history" :key="item.id" class="card card--hover">
-          <div class="flex items-center gap-2">
-            <LineIcon name="clock" :size="13" />
-            <span class="text-meta text-ink-3">{{ formatShortDateTime(item.createdAt) }}</span>
+      <div v-else class="timeline flex flex-col">
+        <div v-for="group in historyGroups" :key="group.label" class="tl-group">
+          <div class="tl-day">
+            <span class="tl-dot" />
+            <span class="text-meta font-bold text-ink-2">{{ group.label }}</span>
           </div>
-          <p class="mt-1.5 text-caption leading-relaxed text-ink-2 ellipsis-2">{{ item.summary }}</p>
-        </article>
+          <div class="tl-items">
+            <article
+              v-for="item in group.items"
+              :key="item.id"
+              class="card card--hover pressable"
+              @click="goDetail(item.id)"
+            >
+              <div class="flex items-center gap-2">
+                <LineIcon name="clock" :size="13" />
+                <span class="text-meta text-ink-3">{{ formatShortDateTime(item.createdAt) }}</span>
+                <LineIcon name="chevRight" :size="14" class="ml-auto text-ink-4" />
+              </div>
+              <p class="mt-1.5 text-caption leading-relaxed text-ink-2 ellipsis-2">{{ item.summary }}</p>
+            </article>
+          </div>
+        </div>
       </div>
     </section>
   </div>
@@ -197,5 +244,50 @@ onMounted(loadHistory)
   height: 170px;
   background: rgb(255 255 255 / 13%);
   border-radius: 50%;
+}
+
+/* ── 历史时间线 ── */
+.timeline {
+  position: relative;
+  padding-left: 14px;
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 4px;
+  width: 2px;
+  background: var(--color-line, #eceef3);
+  border-radius: 1px;
+}
+
+.tl-group + .tl-group {
+  margin-top: 16px;
+}
+
+.tl-day {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tl-dot {
+  position: absolute;
+  left: -14px;
+  width: 10px;
+  height: 10px;
+  background: var(--color-primary, #4f46e5);
+  border: 2px solid var(--color-surface, #fff);
+  border-radius: 50%;
+}
+
+.tl-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 </style>

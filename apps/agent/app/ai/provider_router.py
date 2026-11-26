@@ -6,7 +6,11 @@ from typing import Any
 
 from fastapi import APIRouter
 
-from app.ai.provider_schemas import AiProviderSaveRequest, AiProviderTestRequest
+from app.ai.provider_schemas import (
+    AiProviderModelsRequest,
+    AiProviderSaveRequest,
+    AiProviderTestRequest,
+)
 from app.ai.provider_service import get_provider_service
 from app.common.response import ApiResponse
 from app.deps import AccountId
@@ -44,3 +48,9 @@ def set_default_provider(provider_id: int, account_id: AccountId) -> dict[str, A
 def test_provider(request: AiProviderTestRequest, account_id: AccountId) -> dict[str, Any]:
     svc = get_provider_service()
     return ApiResponse.success(svc.test(account_id, request))
+
+
+@router.post("/models")
+def list_provider_models(request: AiProviderModelsRequest, account_id: AccountId) -> dict[str, Any]:
+    svc = get_provider_service()
+    return ApiResponse.success(svc.list_models(account_id, request))

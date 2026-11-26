@@ -1,8 +1,9 @@
-"""供应商绑定管理 —— 对齐 Java AiProviderServiceImpl。
+"""供应商管理 —— 用户级绑定 + 系统级内置（admin 维护）。
 
-写操作后统一 registry.invalidate(user_id) 保证缓存一致性。
-list/save/delete/set_default 操作 biz_ai_user_provider（用户级）；
-biz_ai_provider（系统级）本期只读展示，不暴露管理接口。
+- 用户级（biz_ai_user_provider）：save/list/delete/set_default/list_models/test，按 user_id 归属。
+- 系统级（biz_ai_provider）：admin 专用 save_system/list_system/delete_system/set_system_default，
+  作为全局兜底；由 admin_provider_router（AdminId 守卫）暴露。
+写操作后统一 registry.invalidate 保证缓存一致性。
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from typing import Any
 from sqlalchemy import text
 
 from app.ai import crypto
-from app.ai.gateway import AiGateway
+from app.ai.gateway import PROTOCOL_ANTHROPIC, AiGateway
 from app.ai.provider_registry import (
     DEFAULT_PROTOCOL,
     SCOPE_SYSTEM,
@@ -25,7 +26,9 @@ from app.ai.provider_registry import (
     ResolvedAiProvider,
 )
 from app.ai.provider_schemas import (
+    AiModelOptionVO,
     AiModelSpecOut,
+    AiProviderModelsRequest,
     AiProviderSaveRequest,
     AiProviderTestRequest,
     AiProviderTestVO,
@@ -38,6 +41,9 @@ logger = logging.getLogger("record.ai.provider")
 TEST_MAX_TOKENS = 64
 TEST_TIMEOUT_SECONDS = 15.0
 _TEST_SYSTEM = "你是连通性测试助手，收到任何消息都只回复：OK"
+
+# 本期支持的协议（对齐 gateway 实现）
+SUPPORTED_PROTOCOLS = (DEFAULT_PROTOCOL, PROTOCOL_ANTHROPIC)
 
 Row = dict[str, Any]
 
@@ -236,6 +242,145 @@ class AiProviderService:
             logger.info("供应商测试异常：%s", exc)
             return fail(model, exc.__class__.__name__)
 
+    # ── 拉取厂商可用模型（用户级 + 系统级共用；草稿或已存均可）──
+    def list_models(self, user_id: int, request: AiProviderModelsRequest) -> list[AiModelOptionVO]:
+        """按协议调厂商 /models，返回可选模型下拉项。provider_id 传则用已存配置，否则用草稿。
+
+        user_id：用户级已存 provider 的归属（系统级/草稿忽略此值）。
+        """
+        provider = self._resolve_for_models(user_id, request)
+        options = self._gateway.list_models(provider)
+        return [AiModelOptionVO(id=opt["id"], name=opt["name"]) for opt in options]
+
+    def _resolve_for_models(
+        self, user_id: int, request: AiProviderModelsRequest
+    ) -> ResolvedAiProvider:
+        if request.provider_id is not None:
+            # 先按用户级找，再回落系统级（与 registry 解析优先级一致）
+            for row in self._registry.resolve_all_for_owner(user_id):
+                if row.id == request.provider_id:
+                    return row
+            raise BusinessException(ErrorCode.NOT_FOUND, "模型供应商不存在或不可用")
+        protocol = self._normalize_protocol(request.protocol)
+        base_url = (request.base_url or "").strip()
+        api_key = (request.api_key or "").strip()
+        if not base_url or not api_key:
+            raise BusinessException(ErrorCode.BAD_REQUEST, "拉取模型列表需要 baseUrl 与 apiKey")
+        return ResolvedAiProvider(
+            id=0, scope="DRAFT", name="draft", protocol=protocol,
+            base_url=base_url, api_key=api_key,
+            chat_model="", embedding_model=None, embedding_dimensions=None,
+            models=[], headers={}, is_default=False,
+            config_fingerprint=str(time.monotonic_ns()),
+        )
+
+    # ── 系统级内置供应商（admin 维护，全局兜底）──
+    def list_system(self) -> list[AiProviderVO]:
+        return [self._to_vo(row, SCOPE_SYSTEM) for row in self._select_system_rows()]
+
+    def save_system(self, request: AiProviderSaveRequest) -> AiProviderVO:
+        protocol = self._normalize_protocol(request.protocol)
+        is_create = request.id is None
+        if is_create and not (request.api_key and request.api_key.strip()):
+            raise BusinessException(ErrorCode.BAD_REQUEST, "API Key 不能为空")
+        if not is_create:
+            entity = self._select_system_row_by_id(request.id)
+            if entity is None:
+                raise BusinessException(ErrorCode.NOT_FOUND, "系统供应商不存在")
+        now = time.strftime("%Y-%m-%d %H:%M:%S")
+        cipher = crypto.encrypt(request.api_key) if request.api_key and request.api_key.strip() else None
+        key_hint = crypto.hint(request.api_key) if request.api_key and request.api_key.strip() else None
+        # enabled 是独立的启用开关（admin 表单），不能从 isDefault 推导
+        enabled = 1 if request.enabled is not False else 0
+
+        if is_create:
+            sql = text(
+                "INSERT INTO biz_ai_provider "
+                "(name, protocol, base_url, api_key_cipher, key_hint, chat_model, "
+                "embedding_model, embedding_dimensions, models_json, headers_json, enabled, "
+                "is_default, created_at, updated_at) "
+                "VALUES (:name, :protocol, :base_url, :cipher, :hint, :chat, "
+                ":emb, :dims, :models, :headers, :enabled, 0, :now, :now)"
+            )
+            params: dict[str, Any] = self._system_params(request, protocol, cipher, key_hint, enabled, now)
+            with self._session_factory() as session, session.begin():
+                cursor = session.execute(sql, params)
+                new_id = int(cursor.lastrowid)
+        else:
+            assert request.id is not None, "编辑分支 request.id 不能为空"
+            edit_id = int(request.id)
+            sets = [
+                "name=:name", "protocol=:protocol", "base_url=:base_url",
+                "chat_model=:chat", "embedding_model=:emb", "embedding_dimensions=:dims",
+                "models_json=:models", "headers_json=:headers", "enabled=:enabled", "updated_at=:now",
+            ]
+            params = self._system_params(request, protocol, cipher, key_hint, enabled, now)
+            params["id"] = edit_id
+            if cipher is not None:
+                sets.append("api_key_cipher=:cipher")
+                sets.append("key_hint=:hint")
+            with self._session_factory() as session, session.begin():
+                session.execute(text(f"UPDATE biz_ai_provider SET {', '.join(sets)} WHERE id=:id"), params)
+            new_id = edit_id
+        if request.is_default:
+            self._clear_other_system_defaults(new_id)
+            with self._session_factory() as session, session.begin():
+                session.execute(text("UPDATE biz_ai_provider SET is_default=1 WHERE id=:id"), {"id": new_id})
+        self._registry.invalidate()
+        row = self._select_system_row_by_id(new_id)
+        if row is None:
+            raise BusinessException(ErrorCode.SYSTEM_ERROR, "系统供应商保存后读取失败")
+        return self._to_vo(row, SCOPE_SYSTEM)
+
+    def delete_system(self, provider_id: int) -> None:
+        entity = self._select_system_row_by_id(provider_id)
+        if entity is None:
+            raise BusinessException(ErrorCode.NOT_FOUND, "系统供应商不存在")
+        with self._session_factory() as session, session.begin():
+            session.execute(text("DELETE FROM biz_ai_provider WHERE id=:id"), {"id": provider_id})
+        self._registry.invalidate()
+
+    def set_system_default(self, provider_id: int) -> None:
+        entity = self._select_system_row_by_id(provider_id)
+        if entity is None:
+            raise BusinessException(ErrorCode.NOT_FOUND, "系统供应商不存在")
+        self._clear_other_system_defaults(provider_id)
+        with self._session_factory() as session, session.begin():
+            session.execute(text("UPDATE biz_ai_provider SET is_default=1 WHERE id=:id"), {"id": provider_id})
+        self._registry.invalidate()
+
+    @staticmethod
+    def _system_params(
+        request: AiProviderSaveRequest, protocol: str, cipher: str | None,
+        key_hint: str | None, enabled: int, now: str,
+    ) -> dict[str, Any]:
+        return {
+            "name": request.name.strip(), "protocol": protocol,
+            "base_url": request.base_url.strip(), "cipher": cipher, "hint": key_hint,
+            "chat": request.chat_model.strip() if request.chat_model else None,
+            "emb": request.embedding_model.strip() if request.embedding_model else None,
+            "dims": request.embedding_dimensions,
+            "models": json.dumps([m.model_dump(by_alias=True) for m in request.models], ensure_ascii=False)
+            if request.models else None,
+            "headers": json.dumps(request.headers, ensure_ascii=False) if request.headers else None,
+            "enabled": enabled, "now": now,
+        }
+
+    def _clear_other_system_defaults(self, keep_id: int) -> None:
+        with self._session_factory() as session, session.begin():
+            session.execute(
+                text("UPDATE biz_ai_provider SET is_default=0 WHERE is_default=1 AND id<>:kid"),
+                {"kid": keep_id},
+            )
+
+    def _select_system_row_by_id(self, provider_id: int | None) -> Row | None:
+        if provider_id is None:
+            return None
+        sql = text("SELECT * FROM biz_ai_provider WHERE id=:id")
+        with self._session_factory() as session:
+            row = session.execute(sql, {"id": provider_id}).mappings().first()
+            return dict(row) if row else None
+
     # ── 内部查询 ──
     def _select_user_rows(self, user_id: int) -> list[Row]:
         sql = text(
@@ -246,7 +391,7 @@ class AiProviderService:
             return [dict(r) for r in session.execute(sql, {"uid": user_id}).mappings()]
 
     def _select_system_rows(self) -> list[Row]:
-        sql = text("SELECT * FROM biz_ai_provider WHERE enabled=1 ORDER BY id ASC")
+        sql = text("SELECT * FROM biz_ai_provider WHERE enabled=1 ORDER BY is_default DESC, id ASC")
         with self._session_factory() as session:
             return [dict(r) for r in session.execute(sql).mappings()]
 
@@ -308,16 +453,18 @@ class AiProviderService:
             models=self._parse_models(models_json),
             headers=self._parse_headers(row.get("headers_json") or ""),
             is_default=bool(row.get("is_default")),
+            # 用户级表无 enabled 列 -> 默认启用；系统级读实际值
+            enabled=bool(row.get("enabled", 1)) if "enabled" in row else True,
         )
 
     # ── 工具 ──
     def _normalize_protocol(self, protocol: str | None) -> str:
         value = (protocol or "").strip() or DEFAULT_PROTOCOL
-        # 本期仅支持 openai-compatible（对齐 Java protocolMap 单实现）
-        if value != DEFAULT_PROTOCOL:
+        supported = list(SUPPORTED_PROTOCOLS)
+        if value not in supported:
             raise BusinessException(
                 ErrorCode.BAD_REQUEST,
-                f"不支持的协议：{value}（当前支持 ['{DEFAULT_PROTOCOL}']）",
+                f"不支持的协议：{value}（当前支持 {supported}）",
             )
         return value
 

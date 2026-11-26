@@ -105,29 +105,8 @@ class BillAnalysisService:
             error_message = str(exc) or exc.__class__.__name__
             output = AiAnalysisOutput.fallback("AI 分析失败：" + (error_message or "未知错误"))
 
-        # 写历史记录（失败忽略）
-        summary = self._truncate(output.summary, settings.bill_analysis_summary_max_length)
-        try:
-            self._insert_record(
-                user_id=user_id, book_id=book_id, book_name=book_name,
-                start_date=start_date, end_date=end_date, entry_count=len(entries),
-                question=question, summary=summary,
-            )
-        except Exception:  # noqa: BLE001
-            logger.exception("写入账单分析历史失败")
-
-        # 写调用日志（scene=BILL_ANALYSIS）
-        call_log.save_bill_analysis_call_log(
-            self._session_factory,
-            user_id=user_id,
-            provider_tag=self._gateway.provider_tag(provider) if provider else None,
-            model=model,
-            success=error_message is None,
-            duration_ms=int((time.monotonic() - start_time) * 1000),
-            error_message=call_log.short_error_message(error_message),
-        )
-
-        return BillAnalysisResponse(
+        # 完整分析响应（先构造，落库 + 返回复用同一份）
+        response = BillAnalysisResponse(
             start_date=start_date,
             end_date=end_date,
             book_id=book_id,
@@ -144,6 +123,30 @@ class BillAnalysisService:
             risks=output.risks,
             suggestions=output.suggestions,
         )
+
+        # 写历史记录（失败忽略）；result_json 存完整结果供详情页还原
+        summary = self._truncate(output.summary, settings.bill_analysis_summary_max_length)
+        try:
+            self._insert_record(
+                user_id=user_id, book_id=book_id, book_name=book_name,
+                start_date=start_date, end_date=end_date, entry_count=len(entries),
+                question=question, summary=summary, result=response,
+            )
+        except Exception:  # noqa: BLE001
+            logger.exception("写入账单分析历史失败")
+
+        # 写调用日志（scene=BILL_ANALYSIS）
+        call_log.save_bill_analysis_call_log(
+            self._session_factory,
+            user_id=user_id,
+            provider_tag=self._gateway.provider_tag(provider) if provider else None,
+            model=model,
+            success=error_message is None,
+            duration_ms=int((time.monotonic() - start_time) * 1000),
+            error_message=call_log.short_error_message(error_message),
+        )
+
+        return response
 
     # ── 窗口/limit 解析 ──
     def _resolve_window(self, request: BillAnalysisRequest) -> tuple[date, date]:
@@ -389,6 +392,34 @@ class BillAnalysisService:
             "list": [item.model_dump(by_alias=True, mode="json") for item in items],
         }
 
+    def get_history_detail(self, user_id: int, record_id: str) -> BillAnalysisResponse:
+        """按 id 取单条历史详情：result_json 还原完整 BillAnalysisResponse。"""
+        from sqlalchemy import text
+
+        with self._session_factory() as session:
+            row = session.execute(
+                text(
+                    "SELECT id, created_at, start_date, end_date, book_id, book_name, "
+                    "entry_count, summary, question, result_json "
+                    "FROM biz_ai_bill_analysis_record "
+                    "WHERE account_id = :uid AND id = :rid"
+                ),
+                {"uid": user_id, "rid": record_id},
+            ).mappings().first()
+        if row is None:
+            raise BusinessException(ErrorCode.NOT_FOUND, "分析记录不存在")
+        data = row.get("result_json")
+        created = _parse_datetime(row.get("created_at"))
+        if not (isinstance(data, str) and data.strip()):
+            raise BusinessException(ErrorCode.NOT_FOUND, "分析详情数据不存在")
+        try:
+            result = BillAnalysisResponse.model_validate_json(data)
+        except (ValueError, TypeError) as e:
+            logger.error("解析 result_json 失败，record_id=%s", record_id, exc_info=e)
+            raise BusinessException(ErrorCode.NOT_FOUND, "分析详情数据异常")
+        result.created_at = created or result.created_at
+        return result
+
     @staticmethod
     def _to_history_vo(row: dict[str, Any]) -> BillAnalysisHistoryVO:
         created = row.get("created_at")
@@ -422,16 +453,26 @@ class BillAnalysisService:
         entry_count: int,
         question: str | None,
         summary: str,
+        result: BillAnalysisResponse,
     ) -> None:
         from sqlalchemy import text
 
+        from app.common.id_gen import next_id
+
         sql = text(
             "INSERT INTO biz_ai_bill_analysis_record "
-            "(account_id, book_id, book_name, start_date, end_date, entry_count, question, summary, created_at) "
-            "VALUES (:uid, :book_id, :book_name, :start_date, :end_date, :entry_count, "
-            ":question, :summary, :created_at)"
+            "(id, account_id, book_id, book_name, start_date, end_date, entry_count, question, "
+            "summary, result_json, created_at) "
+            "VALUES (:id, :uid, :book_id, :book_name, :start_date, :end_date, :entry_count, "
+            ":question, :summary, :result_json, :created_at)"
+        )
+        # 完整结果 camelCase JSON 落库，供详情页还原（分类占比/建议/风险等）
+        result_json = json.dumps(
+            result.model_dump(by_alias=True, mode="json"),
+            ensure_ascii=False,
         )
         params: dict[str, Any] = {
+            "id": next_id(),
             "uid": user_id,
             "book_id": book_id,
             "book_name": book_name,
@@ -440,6 +481,7 @@ class BillAnalysisService:
             "entry_count": entry_count,
             "question": question,
             "summary": summary,
+            "result_json": result_json,
             "created_at": datetime.now(),
         }
         with self._session_factory() as session, session.begin():
@@ -472,6 +514,19 @@ def _parse_date(value: Any) -> date | None:
     if isinstance(value, str):
         try:
             return date.fromisoformat(value)
+        except ValueError:
+            return None
+    return None
+
+
+def _parse_datetime(value: Any) -> datetime | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        try:
+            return datetime.fromisoformat(value)
         except ValueError:
             return None
     return None

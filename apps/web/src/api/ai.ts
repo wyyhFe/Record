@@ -7,6 +7,7 @@ import type {
   BillAnalysisHistoryItem,
   BillAnalysisPayload,
   BillAnalysisResult,
+  Id,
   StreamAiChatOptions,
   StreamController
 } from '@/types/domain'
@@ -33,6 +34,19 @@ export function deleteAiConversation(conversationId: string) {
   return agentRequest<boolean>({ url: `/ai/conversations/${conversationId}`, method: 'DELETE' })
 }
 
+/**
+ * 重命名会话。
+ * TODO(backend): 后端 agent 服务需补 PUT /ai/conversations/{id}（body: { title }）。
+ * 当前该接口在前端已接入，后端未实现前重命名不会持久化。
+ */
+export function renameAiConversation(conversationId: string, title: string) {
+  return agentRequest<AiConversationSummary>({
+    url: `/ai/conversations/${conversationId}`,
+    method: 'PUT',
+    data: { title }
+  })
+}
+
 // ==================== 账单分析 ====================
 
 /** 发起账单分析（同步接口，3~10s，调用方需 loading 态） */
@@ -45,6 +59,14 @@ export function fetchBillAnalysisHistory(params?: { current?: number; size?: num
   const query = `current=${params?.current ?? 1}&size=${params?.size ?? 10}`
   return agentRequest<Pagination<BillAnalysisHistoryItem>>({
     url: `/ai/bill-analysis/history?${query}`,
+    method: 'GET'
+  })
+}
+
+/** 账单分析历史详情（按 id，返回完整分析结果） */
+export function fetchBillAnalysisDetail(id: Id) {
+  return agentRequest<BillAnalysisResult>({
+    url: `/ai/bill-analysis/${id}`,
     method: 'GET'
   })
 }
@@ -89,6 +111,30 @@ export function parseSseBuffer(
   return remain
 }
 
+/**
+ * 流式接口兜底：后端若返回 JSON 错误信封（Content-Type: application/json）而非 SSE 流，
+ * 解析出 message 交给 onError。返回 true 表示已按错误信封处理，调用方应停止后续 SSE 解析。
+ * （正常 SSE 流的 Content-Type 是 text/event-stream，不会进这里）
+ */
+async function handleJsonErrorEnvelope(
+  response: Response,
+  onError?: (message: string) => void
+): Promise<boolean> {
+  const contentType = response.headers.get('Content-Type') ?? ''
+  if (!contentType.includes('application/json')) {
+    return false
+  }
+  let message = '请求失败'
+  try {
+    const envelope = await response.json()
+    message = envelope?.message || message
+  } catch {
+    // body 非 JSON（罕见），保留默认提示
+  }
+  onError?.(message)
+  return true
+}
+
 /** 流式聊天（H5：fetch + ReadableStream + AbortController） */
 export function streamAiChat(options: StreamAiChatOptions): StreamController {
   const controller = new AbortController()
@@ -115,6 +161,10 @@ export function streamAiChat(options: StreamAiChatOptions): StreamController {
         options.onError?.(`流式请求失败（HTTP ${response.status}）`)
         return
       }
+      // 后端返回 JSON 错误信封（而非 SSE 流）时，直接弹窗并终止，避免 SSE 解析吞错
+      if (await handleJsonErrorEnvelope(response, options.onError)) {
+        return
+      }
 
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
@@ -132,6 +182,10 @@ export function streamAiChat(options: StreamAiChatOptions): StreamController {
           }
           if (event === 'error') {
             options.onError?.(dataText || '聊天请求失败')
+            return
+          }
+          if (event === 'reasoning') {
+            if (dataText) options.onReasoning?.(dataText)
             return
           }
           if (dataText) {
@@ -194,6 +248,10 @@ export function streamAiRewrite(options: StreamAiRewriteOptions): StreamControll
         options.onError?.(`润写请求失败（HTTP ${response.status}）`)
         return
       }
+      // 后端返回 JSON 错误信封（而非 SSE 流）时，直接弹窗并终止，避免 SSE 解析吞错
+      if (await handleJsonErrorEnvelope(response, options.onError)) {
+        return
+      }
 
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
@@ -235,4 +293,99 @@ export function streamAiRewrite(options: StreamAiRewriteOptions): StreamControll
       controller.abort()
     }
   }
+}
+
+// ==================== 模型供应商管理（用户级） ====================
+
+/** 供应商协议 */
+export type AiProviderProtocol = 'openai-compatible' | 'anthropic'
+
+/** 供应商视图对象（后端 camelCase，此处保持一致） */
+export interface AiProviderVO {
+  id: number
+  scope: 'USER' | 'SYSTEM'
+  name: string
+  protocol: AiProviderProtocol
+  baseUrl: string
+  keyHint: string | null
+  hasKey: boolean
+  chatModel: string | null
+  embeddingModel: string | null
+  embeddingDimensions: number | null
+  models: AiModelSpec[]
+  headers: Record<string, string>
+  isDefault: boolean | null
+}
+
+export interface AiModelSpec {
+  id: string
+  name: string
+  contextWindow?: number | null
+  maxTokens?: number | null
+}
+
+/** 拉取到的厂商可选模型（下拉项） */
+export interface AiModelOption {
+  id: string
+  name: string
+}
+
+/** 新建/编辑供应商载荷（apiKey 编辑留空沿用旧 Key） */
+export interface AiProviderSavePayload {
+  id?: number | null
+  name: string
+  protocol: AiProviderProtocol
+  baseUrl: string
+  apiKey?: string
+  chatModel?: string
+  embeddingModel?: string
+  embeddingDimensions?: number
+  isDefault?: boolean
+}
+
+/** 用户级供应商列表（含系统级兜底，前端按 scope 区分展示） */
+export function fetchAiProviders() {
+  return agentRequest<AiProviderVO[]>({ url: '/ai/providers', method: 'GET' })
+}
+
+/** 新建/编辑用户级供应商 */
+export function saveAiProvider(data: AiProviderSavePayload) {
+  return agentRequest<AiProviderVO>({ url: '/ai/providers', method: 'POST', data })
+}
+
+/** 删除用户级供应商 */
+export function deleteAiProvider(providerId: number) {
+  return agentRequest<boolean>({ url: `/ai/providers/${providerId}`, method: 'DELETE' })
+}
+
+/** 设为默认供应商 */
+export function setDefaultAiProvider(providerId: number) {
+  return agentRequest<boolean>({ url: `/ai/providers/${providerId}/default`, method: 'PUT' })
+}
+
+/** 拉取厂商可用模型（按协议调 /models，返回下拉项）。草稿用 baseUrl+apiKey，已存用 providerId */
+export function fetchAiProviderModels(params: {
+  providerId?: number
+  protocol?: AiProviderProtocol
+  baseUrl?: string
+  apiKey?: string
+}) {
+  return agentRequest<AiModelOption[]>({ url: '/ai/providers/models', method: 'POST', data: params })
+}
+
+/** 连通性测试 */
+export function testAiProvider(params: {
+  providerId?: number
+  protocol?: AiProviderProtocol
+  baseUrl?: string
+  apiKey?: string
+  chatModel?: string
+}) {
+  return agentRequest<{
+    ok: boolean
+    latencyMs: number
+    model: string | null
+    reply: string | null
+    error: string | null
+  }>({ url: '/ai/providers/test', method: 'POST', data: params })
 }

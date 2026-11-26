@@ -75,9 +75,13 @@ def stream_chat(
     reply_parts: list[str] = []
     try:
         prompt = _build_chat_prompt(message, history_text)
-        for token in gateway.chat_stream(provider, request_model, prompts_loader.get_chat_system_prompt(), prompt):
-            reply_parts.append(token)
-            yield format_sse("message", token)
+        for kind, text in gateway.chat_stream(provider, request_model, prompts_loader.get_chat_system_prompt(), prompt):
+            if kind == "content":
+                reply_parts.append(text)
+                yield format_sse("message", text)
+            else:
+                # 思考型模型的 reasoning 增量：单独事件下发，前端可展示"思考中"过程
+                yield format_sse("reasoning", text)
     except Exception as exc:  # noqa: BLE001 - 上游异常显式下发 error 事件
         call_log_mod.save_chat_call_log(
             session_factory,
@@ -104,7 +108,8 @@ def stream_chat(
             duration_ms=_elapsed_ms(start),
             error_message="AI 返回内容为空",
         )
-        yield format_sse("error", "AI 返回内容为空，请稍后重试")
+        # 思考型模型推理耗光配额时正文为空：给出更明确的提示
+        yield format_sse("error", "模型思考过程过长，未生成正文内容，请重试或换个问法")
         return
 
     store.save_turn(account_id, conversation_id, ROLE_ASSISTANT, reply)
@@ -140,9 +145,12 @@ def stream_rewrite(
     reply_parts: list[str] = []
     try:
         prompt = prompts_loader.build_rewrite_prompt(text.strip(), normalized_mode)
-        for token in gateway.chat_stream(provider, request_model, prompts_loader.get_rewrite_system_prompt(), prompt):
-            reply_parts.append(token)
-            yield format_sse("message", token)
+        for kind, text in gateway.chat_stream(provider, request_model, prompts_loader.get_rewrite_system_prompt(), prompt):
+            if kind == "content":
+                reply_parts.append(text)
+                yield format_sse("message", text)
+            else:
+                yield format_sse("reasoning", text)
     except Exception as exc:  # noqa: BLE001
         call_log_mod.save_rewrite_call_log(
             session_factory,
@@ -217,6 +225,13 @@ def delete_conversation(account_id: int, conversation_id: str) -> bool:
         raise BusinessException(ErrorCode.NOT_FOUND, "会话不存在")
     store.delete_conversation(account_id, conversation_id)
     return True
+
+
+def rename_conversation(account_id: int, conversation_id: str, title: str) -> dict[str, Any]:
+    summary = get_store().rename_conversation(account_id, conversation_id, title)
+    if summary is None:
+        raise BusinessException(ErrorCode.NOT_FOUND, "会话不存在")
+    return summary
 
 
 _session_factory_ref: Any = None

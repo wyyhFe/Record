@@ -97,6 +97,18 @@ class ConversationStore:
         self._r.delete(self._chat_key(uid, cid))
         self._r.zrem(self._index_key(uid), cid)
 
+    def rename_conversation(self, uid: int, cid: str, title: str) -> dict[str, Any] | None:
+        """重命名会话：更新摘要标题 + 刷新 updatedAt / 索引。会话不存在返回 None。"""
+        data = self._r.get(self._summary_key(uid, cid))
+        if not data:
+            return None
+        summary: dict[str, Any] = json.loads(data)
+        summary["title"] = title.strip() or summary.get("title") or "新会话"
+        summary["updatedAt"] = self._now_iso()
+        self._r.set(self._summary_key(uid, cid), json.dumps(summary, ensure_ascii=False))
+        self._r.zadd(self._index_key(uid), {cid: self._epoch_ms()})
+        return summary
+
     def list_messages(self, uid: int, cid: str) -> list[dict[str, Any]]:
         raws = self._r.lrange(self._messages_key(uid, cid), 0, -1)
         out: list[dict[str, Any]] = []

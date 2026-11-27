@@ -300,24 +300,12 @@ function toolFramesLabel(frames: ToolFrameItem[]): string {
   return `已结合 ${frames.length} 项数据补充上下文`;
 }
 
-/** 思考面板 title：流式中实时摘取最新一行推理，完成后回落「已深度思考」 */
+/**
+ * 思考面板 title：流式期间固定文案（title 实时镜像推理内容会和展开的正文重复、
+ * 且每个 token 都变宽导致气泡抖动，故只在完成后切换文案）
+ */
 function reasoningTitle(line: ChatLine): string {
-  if (line.pending && line.content === '') {
-    const text = (line.reasoning ?? '').trim();
-    if (text) {
-      // 取最后一个非空行，压缩空白后截断，作为实时推理摘要
-      const lastLine = text
-        .split('\n')
-        .map((row) => row.replace(/\s+/g, ' ').trim())
-        .filter((row) => row !== '')
-        .pop();
-      if (lastLine) {
-        return lastLine.length > 24 ? `思考中：${lastLine.slice(0, 24)}…` : `思考中：${lastLine}`;
-      }
-    }
-    return '深度思考中…';
-  }
-  return '已深度思考';
+  return line.pending && line.content === '' ? '深度思考中…' : '已深度思考';
 }
 
 /** 工具名 → 中文提示（与 agent 工具名对齐） */

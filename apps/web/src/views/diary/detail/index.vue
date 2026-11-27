@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { showConfirmDialog, showFailToast, showSuccessToast } from 'vant'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -78,6 +78,15 @@ const diaryTags = computed(() =>
   diaryTagIds.value.map((id) => ({ id, name: tagNameMap.value[id] ?? '' })).filter((t) => t.name))
 const singleMedia = computed(() => mediaPaths.value.length === 1)
 
+/** 正文折叠：默认 3 行，展开后封顶 10 行内部滚动（内容不足 3 行时不显示按钮） */
+const contentExpanded = ref(false)
+const contentOverflow = ref(false)
+
+function measureContentOverflow(): void {
+  const el = document.querySelector<HTMLElement>('.diary-content')
+  contentOverflow.value = el ? el.scrollHeight > el.clientHeight + 2 : false
+}
+
 async function load(): Promise<void> {
   loading.value = true
   try {
@@ -85,6 +94,9 @@ async function load(): Promise<void> {
     comments.value = (await fetchComments(diaryId.value, 1, 50)).list ?? []
     const userTags = await fetchUserTags(1).catch(() => [] as TagItem[])
     tagNameMap.value = Object.fromEntries(userTags.map((tag) => [String(tag.id), tag.name]))
+    // 正文渲染后测量是否超出折叠高度（DOM 更新完才有真实 scrollHeight）
+    await nextTick()
+    measureContentOverflow()
   } catch (error) {
     showFailToast(error instanceof ApiError ? error.message : '加载失败')
   } finally {
@@ -234,9 +246,22 @@ onMounted(load)
         </p>
       </div>
 
-      <!-- 正文：markdown 渲染（AI 草稿/润写会带 **加粗**、列表等标记，按富文本展示） -->
+      <!-- 正文：markdown 渲染（AI 草稿/润写会带 **加粗**、列表等标记，按富文本展示）；
+           默认折叠 3 行，展开后封顶 10 行内部滚动 -->
       <article class="card mt-3 p-[18px]">
-        <AiMarkdown class="diary-content" :text="diary.content" />
+        <AiMarkdown
+          class="diary-content"
+          :class="contentOverflow ? (contentExpanded ? 'diary-content--expanded' : 'diary-content--clamped') : ''"
+          :text="diary.content"
+        />
+        <button
+          v-if="contentOverflow"
+          type="button"
+          class="content-toggle pressable"
+          @click="contentExpanded = !contentExpanded"
+        >
+          {{ contentExpanded ? '收起' : '展开全文' }}
+        </button>
 
         <div v-if="mediaPaths.length > 0" class="mt-4">
           <img
@@ -331,6 +356,31 @@ onMounted(load)
   font-size: 14px;
   line-height: 1.95;
   color: #33343c;
+}
+
+/* 折叠态：3 行封顶（27.3px/行），底部渐隐暗示有更多内容 */
+.diary-content--clamped {
+  max-height: 82px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 65%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent 100%);
+}
+
+/* 展开态：10 行封顶，超出内部滚动 */
+.diary-content--expanded {
+  max-height: 273px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.content-toggle {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: none;
+  border: none;
+  cursor: pointer;
 }
 
 .diary-hero {

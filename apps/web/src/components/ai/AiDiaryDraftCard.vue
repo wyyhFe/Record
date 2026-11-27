@@ -11,6 +11,7 @@ import { useRouter } from 'vue-router'
 import { MOOD_OPTIONS } from '@/constants/enums'
 import type { AiDiaryDraft } from '@/types/ai'
 import AiConfirmCard from './AiConfirmCard.vue'
+import AiMarkdown from './AiMarkdown.vue'
 
 const props = defineProps<{
   draft: AiDiaryDraft
@@ -69,7 +70,10 @@ function onConfirm(): void {
     @cancel="emit('cancel')"
   >
     <p v-if="title" class="draft-title">{{ title }}</p>
-    <p class="draft-body">{{ body }}</p>
+    <!-- 草稿正文按 markdown 渲染（AI 草稿带 **加粗**/列表等标记，与详情页展示一致） -->
+    <div class="draft-body">
+      <AiMarkdown :text="body" />
+    </div>
     <div class="draft-meta">
       <span v-if="moodLabel" class="draft-chip">{{ moodLabel }}</span>
       <span v-for="tag in tagsText.split(/、|,|，/).map((t) => t.trim()).filter(Boolean)" :key="tag" class="draft-chip">
@@ -92,12 +96,26 @@ function onConfirm(): void {
   font-size: 13px;
   line-height: 1.6;
   color: var(--color-ink-2);
-  white-space: pre-wrap;
   background: var(--color-surface-soft);
   border-radius: 10px;
   max-height: 140px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* markdown 块在草稿框内贴齐（AiMarkdown 继承字号行高，块级自带间距） */
+.draft-body :deep(p) {
+  margin: 0 0 6px;
+}
+
+.draft-body :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.draft-body :deep(ul),
+.draft-body :deep(ol) {
+  margin: 4px 0 6px;
+  padding-left: 16px;
 }
 
 .draft-meta {

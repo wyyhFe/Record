@@ -270,21 +270,17 @@ async function onSend(): Promise<void> {
         void scrollToBottom();
       },
       onAiCard: (frame) => {
-        // 解析型工具（parse_bill_intent/draft_diary）成功后下发确认卡载荷；
-        // pending 由 onToolFrame 置 false，这里只挂卡（可能多工具多卡，数组承载）
+        // 解析型工具（parse_bill_intent/draft_diary）成功后 ai_card 帧即到达（先于流式正文结束），
+        // 立即弹出确认卡——不等 done，避免用户盯着流式输出还要等一轮才见卡
         assistantLine.aiCards ??= [];
-        assistantLine.aiCards.push({ kind: frame.kind, payload: frame.payload });
-        void scrollToBottom();
+        const card: AiCardItem = { kind: frame.kind, payload: frame.payload };
+        assistantLine.aiCards.push(card);
+        openCard(assistantLine, card);
       },
       onDone: () => {
         assistantLine.pending = false;
         streaming.value = false;
         controller = null;
-        // 流式结束仍有未处理确认卡时自动弹出（用户可关闭后从入口条再次打开）
-        const firstCard = assistantLine.aiCards?.[0];
-        if (firstCard) {
-          openCard(assistantLine, firstCard);
-        }
         // 首轮对话后刷新列表，让新会话及其自动标题出现在侧边栏
         void loadConversations();
       },

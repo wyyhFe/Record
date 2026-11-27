@@ -7,7 +7,8 @@ import { streamAiRewrite } from '@/api/ai'
 import { createDiary, fetchDiaryDetail, updateDiary } from '@/api/diary'
 import { reverseGeocode } from '@/api/location'
 import { ApiError } from '@/api/request'
-import { fetchUserTags } from '@/api/tag'
+import { createTag, fetchUserTags } from '@/api/tag'
+import { TagModule } from '@/constants/enums'
 import AppNavbar from '@/components/ui/AppNavbar.vue'
 import EmojiPickerPopup from '@/components/ui/EmojiPickerPopup.vue'
 import MediaPicker from '@/components/ui/MediaPicker.vue'
@@ -229,8 +230,54 @@ onMounted(() => {
   void loadTags()
   if (isEdit.value) {
     void loadDetail(editingId.value)
+  } else {
+    applyAiDraftPrefill()
   }
 })
+
+/**
+ * AI 日记草稿预填（B3，契约 6.1.2 draft_diary）：
+ * AiDiaryDraftCard 确认后经 query 带入 aiTitle/aiBody/aiTags/aiMood。
+ * 标签名匹配已有日记标签打勾，匹配不到的自动建标签（moduleType=日记）。
+ */
+async function applyAiDraftPrefill(): Promise<void> {
+  const aiTitle = typeof route.query.aiTitle === 'string' ? route.query.aiTitle : ''
+  const aiBody = typeof route.query.aiBody === 'string' ? route.query.aiBody : ''
+  if (aiTitle === '' && aiBody === '') {
+    return
+  }
+  title.value = aiTitle
+  content.value = aiBody
+  const aiMood = typeof route.query.aiMood === 'string' ? route.query.aiMood : ''
+  const matchedMood = MOOD_OPTIONS.find((option) => aiMood.includes(option.label))
+  mood.value = matchedMood ? matchedMood.label : aiMood
+
+  const aiTags = typeof route.query.aiTags === 'string' ? route.query.aiTags : ''
+  const names = aiTags.split(/、|,|，/).map((name) => name.trim()).filter(Boolean)
+  if (names.length === 0) {
+    return
+  }
+  await loadTags()
+  const byName = new Map(tags.value.map((tag) => [tag.name, tag]))
+  for (const name of names) {
+    const existing = byName.get(name)
+    if (existing) {
+      if (!tagIds.value.includes(existing.id)) {
+        tagIds.value.push(existing.id)
+      }
+      continue
+    }
+    try {
+      const created = await createTag({ name, moduleType: TagModule.DIARY })
+      tags.value.push(created)
+      tagIds.value.push(created.id)
+    } catch {
+      // 建标签失败不阻塞预填，草稿正文已就位
+    }
+  }
+  // 预填完成即清 query，刷新/回退不重复建标签
+  router.replace({ query: { ...route.query, aiTitle: undefined, aiBody: undefined, aiTags: undefined, aiMood: undefined } })
+}
 </script>
 
 <template>

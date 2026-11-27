@@ -100,6 +100,10 @@ def stream_chat(
             elif kind in ("tool_call", "tool_result"):
                 # 工具执行过程帧（契约 6.1.1）：原样下发，不计入回复内容
                 yield format_sse(kind, text)
+            elif kind == "ai_card":
+                # 解析型工具的结构化确认卡载荷（契约 6.1.2 两段式）：原样下发，
+                # 前端渲染确认卡；不计入回复/推理内容，也不落历史（卡是交互态）
+                yield format_sse(kind, text)
             else:
                 # 思考型模型的 reasoning 增量：单独事件下发，前端可展示"思考中"过程
                 reasoning_parts.append(text)

@@ -70,6 +70,24 @@ def sse_tool_result(result: ToolResult) -> str:
     )
 
 
+# 解析型工具集合（契约 6.1.2 两段式）：执行成功后追加 ai_card 帧下发结构化结果，
+# 前端据此渲染确认卡（bill=记账意图 / diary=日记草稿），用户确认后走普通 REST 落库。
+# 注意：常量名在下方工具定义处才赋值，集合与映射须在其后初始化（模块级求值顺序）。
+PARSE_TOOL_NAMES: frozenset[str] = frozenset()
+CARD_KIND_BY_TOOL: dict[str, str] = {}
+
+
+def sse_ai_card(tool_name: str, data: dict) -> str:
+    """ai_card 帧：解析型工具成功后发（紧随同名 tool_result），携带确认卡结构化载荷。
+
+    data 格式 {kind: "bill"|"diary", payload: {...}}；payload 即契约 6.1.2 工具出参。
+    """
+    return _sse_frame(
+        "ai_card",
+        {"kind": CARD_KIND_BY_TOOL.get(tool_name, "bill"), "payload": data},
+    )
+
+
 def _sse_frame(event: str, payload: dict) -> str:
     """组装完整 SSE 事件块；data 必须单行（前端 parseSseBuffer 按 \\n\\n 分块）。"""
     line = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
@@ -469,6 +487,13 @@ DRAFT_DIARY_SPEC = ToolSpec(
 # 工具注册表：B3 追加 parse_bill_intent / draft_diary 两个解析型工具，不改结构。
 _TOOLS: dict[str, ToolSpec] = {
     spec.name: spec for spec in (QUERY_BILL_SUMMARY_SPEC, PARSE_BILL_INTENT_SPEC, DRAFT_DIARY_SPEC)
+}
+
+# 此处工具名常量均已定义，回填解析型工具集合与卡种类映射（供 sse_ai_card / nodes.py 使用）
+PARSE_TOOL_NAMES = frozenset({PARSE_BILL_INTENT, DRAFT_DIARY})
+CARD_KIND_BY_TOOL = {
+    PARSE_BILL_INTENT: "bill",
+    DRAFT_DIARY: "diary",
 }
 
 

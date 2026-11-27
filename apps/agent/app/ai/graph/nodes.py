@@ -122,7 +122,13 @@ def tool(state: GraphState, config: RunnableConfig) -> dict[str, Any]:
     - 执行走 graph.tools.run_tool 收口（未知工具/异常统一 ok=False），userId 取 state.account_id，
       conversation_id/session_factory 传日志上下文（AGENT_TOOL scene）。
     """
-    from app.ai.graph.tools import run_tool, sse_tool_call, sse_tool_result
+    from app.ai.graph.tools import (
+        PARSE_TOOL_NAMES,
+        run_tool,
+        sse_ai_card,
+        sse_tool_call,
+        sse_tool_result,
+    )
 
     user_id = int(state.get("account_id") or 0)
     conversation_id = str(state.get("conversation_id") or "")
@@ -146,6 +152,10 @@ def tool(state: GraphState, config: RunnableConfig) -> dict[str, Any]:
             session_factory=session_factory,
         )
         frames.append(sse_tool_result(result))
+        if name in PARSE_TOOL_NAMES and result.ok:
+            # 解析型工具（B3 两段式）：结构化意图经 ai_card 帧下发，
+            # 前端渲染确认卡，用户确认后走普通 REST 落库（agent 永不写库）
+            frames.append(sse_ai_card(name, result.data))
         replies.append(
             ToolMessage(
                 content=json_dumps(result.data),

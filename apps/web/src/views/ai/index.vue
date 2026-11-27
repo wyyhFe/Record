@@ -12,7 +12,13 @@ import {
   streamAiChat,
 } from '@/api/ai';
 import { ApiError } from '@/api/request';
+import { showSuccessToast } from 'vant';
+import { createLedgerEntry } from '@/api/ledger-form';
+import { fetchBooks } from '@/api/books';
+import AiBillConfirmCard from '@/components/ai/AiBillConfirmCard.vue';
+import AiDiaryDraftCard from '@/components/ai/AiDiaryDraftCard.vue';
 import AiMarkdown from '@/components/ai/AiMarkdown.vue';
+import type { AiBillIntent, AiDiaryDraft } from '@/types/ai';
 import AppButton from '@/components/ui/AppButton.vue';
 import LineIcon from '@/components/ui/LineIcon.vue';
 import type { AiConversationSummary, StreamController } from '@/types/domain';
@@ -22,6 +28,12 @@ interface ToolFrameItem {
   name: string;
   summary: string;
   ok: boolean;
+}
+
+/** 确认卡条目：解析型工具下发的结构化载荷（bill=记账卡 / diary=日记卡） */
+interface AiCardItem {
+  kind: 'bill' | 'diary';
+  payload: Record<string, unknown>;
 }
 
 interface ChatLine {
@@ -37,6 +49,8 @@ interface ChatLine {
   toolFrames?: ToolFrameItem[];
   /** 工具面板是否展开 */
   toolFramesOpen?: boolean;
+  /** 解析型工具确认卡（契约 6.1.2 两段式），用户确认后走 REST 落库 */
+  aiCards?: AiCardItem[];
 }
 
 const router = useRouter();
@@ -253,6 +267,13 @@ async function onSend(): Promise<void> {
         }
         void scrollToBottom();
       },
+      onAiCard: (frame) => {
+        // 解析型工具（parse_bill_intent/draft_diary）成功后下发确认卡载荷；
+        // pending 由 onToolFrame 置 false，这里只挂卡（可能多工具多卡，数组承载）
+        assistantLine.aiCards ??= [];
+        assistantLine.aiCards.push({ kind: frame.kind, payload: frame.payload });
+        void scrollToBottom();
+      },
       onDone: () => {
         assistantLine.pending = false;
         streaming.value = false;
@@ -287,6 +308,45 @@ function onStop(): void {
   controller?.close();
   controller = null;
   streaming.value = false;
+}
+
+/** 卡片取消/关闭：仅移除卡，不做任何写操作 */
+function onCardCancel(line: ChatLine, kind: AiCardItem['kind']): void {
+  line.aiCards = line.aiCards?.filter((c) => c.kind !== kind);
+}
+
+/** 记账确认卡：核对后的载荷走普通 REST 建单（agent 永不写库），成功后移除卡 */
+async function onBillConfirm(
+  line: ChatLine,
+  payload: { type: number; amount: number; entryDate: string; remark?: string },
+): Promise<void> {
+  let bookId: string;
+  try {
+    const page = await fetchBooks();
+    const first = page.list?.[0];
+    if (!first) {
+      showFailToast('未找到账本，请先在记账页创建');
+      return;
+    }
+    bookId = first.id;
+  } catch {
+    showFailToast('账本加载失败');
+    return;
+  }
+  try {
+    await createLedgerEntry({
+      bookId,
+      type: payload.type,
+      amount: payload.amount,
+      entryDate: payload.entryDate,
+      remark: payload.remark,
+      tagIds: [],
+    });
+    showSuccessToast('记账成功');
+    line.aiCards = line.aiCards?.filter((c) => c.kind !== 'bill');
+  } catch (error) {
+    showFailToast(error instanceof ApiError ? error.message : '保存失败');
+  }
 }
 
 /** 工具折叠条标题：执行中动态提示"上下文补充"（结合数据思考），完成后统计 */
@@ -452,6 +512,25 @@ onMounted(initChat);
                     <span :class="tf.ok ? 'text-ink-3' : 'text-danger'">{{ tf.summary }}</span>
                   </li>
                 </ul>
+              </template>
+              <!-- 解析型工具确认卡（契约 6.1.2 两段式）：用户在卡上核对后走 REST 落库 -->
+              <template
+                v-for="(card, cardIdx) in line.aiCards"
+                :key="`card-${cardIdx}`"
+              >
+                <AiBillConfirmCard
+                  v-if="card.kind === 'bill'"
+                  class="mb-1.5"
+                  :intent="card.payload as unknown as AiBillIntent"
+                  @confirm="(payload) => onBillConfirm(line, payload)"
+                  @cancel="onCardCancel(line, 'bill')"
+                />
+                <AiDiaryDraftCard
+                  v-else-if="card.kind === 'diary'"
+                  class="mb-1.5"
+                  :draft="card.payload as unknown as AiDiaryDraft"
+                  @cancel="onCardCancel(line, 'diary')"
+                />
               </template>
               <!-- 正文 markdown 渲染：AI 返回的加粗/斜体/列表/代码块按样式展示，不裸吐符号 -->
               <AiMarkdown v-if="line.content" :text="line.content" />

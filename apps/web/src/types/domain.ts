@@ -405,6 +405,14 @@ export interface AiToolFrame {
   ok?: boolean;
 }
 
+/** AI 确认卡载荷帧（契约 §6.1.2 两段式：解析型工具 → 前端确认卡 → 用户确认走 REST） */
+export interface AiCardFrame {
+  /** 卡种类：bill=记账意图确认卡 / diary=日记草稿卡 */
+  kind: 'bill' | 'diary';
+  /** 卡载荷：bill 对齐 AiBillIntent / diary 对齐 AiDiaryDraft（@/types/ai） */
+  payload: Record<string, unknown>;
+}
+
 export interface StreamAiChatOptions {
   conversationId?: string;
   message: string;
@@ -413,6 +421,8 @@ export interface StreamAiChatOptions {
   onReasoning?: (text: string) => void;
   /** 工具执行过程帧（B2 起：查账/意图解析等），可选 */
   onToolFrame?: (frame: AiToolFrame) => void;
+  /** 解析型工具结构化确认卡载荷（B3 两段式），可选 */
+  onAiCard?: (frame: AiCardFrame) => void;
   onDone?: () => void;
   onError?: (message: string) => void;
 }

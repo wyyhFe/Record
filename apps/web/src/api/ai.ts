@@ -2,6 +2,7 @@ import { agentRequest } from '@/api/request';
 import { AGENT_BASE_URL } from '@/config/env';
 import type { Pagination } from '@/types/api';
 import type {
+  AiCardFrame,
   AiConversationMessage,
   AiConversationSummary,
   AiToolFrame,
@@ -230,6 +231,17 @@ export function streamAiChat(options: StreamAiChatOptions): StreamController {
           if (event === 'tool_call' || event === 'tool_result') {
             const frame = parseToolFrame(event, dataText);
             if (frame) options.onToolFrame?.(frame);
+            return;
+          }
+          if (event === 'ai_card') {
+            try {
+              const card = JSON.parse(dataText) as AiCardFrame;
+              if (card && (card.kind === 'bill' || card.kind === 'diary')) {
+                options.onAiCard?.(card);
+              }
+            } catch {
+              // 非法帧容错，不阻塞消息流
+            }
             return;
           }
           if (dataText) {

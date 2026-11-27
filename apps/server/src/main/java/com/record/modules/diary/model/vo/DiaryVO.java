@@ -78,6 +78,9 @@ public class DiaryVO {
     @Schema(description = "点赞数", example = "3")
     private Integer likeCount;
 
+    @Schema(description = "当前用户是否已点赞（详情接口返回，列表场景为 null）", example = "true")
+    private Boolean liked;
+
     @Schema(description = "评论数", example = "2")
     private Integer commentCount;
 

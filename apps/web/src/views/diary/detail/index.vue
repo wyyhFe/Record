@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import {
   addComment,
+  deleteComment,
   deleteDiary,
   fetchComments,
   fetchDiaryDetail,
@@ -42,19 +43,30 @@ const isOwner = computed(
   () => diary.value !== null && authStore.accountId !== null && diary.value.authorId === authStore.accountId
 )
 
-const metaParts = computed(() => {
-  if (!diary.value) {
-    return ''
+/** 当前登录用户能否删除某条评论：评论发布者本人 或 日记贴主 */
+function canDeleteComment(comment: DiaryComment): boolean {
+  if (authStore.accountId === null) {
+    return false
   }
-  const parts = [formatDate(new Date(diary.value.recordDate))]
-  if (diary.value.weather) {
-    parts.push(diary.value.weather)
+  const uid = String(authStore.accountId)
+  return comment.accountId === uid || (diary.value?.authorId != null && String(diary.value.authorId) === uid)
+}
+
+/** 删除评论（贴主或评论者本人） */
+async function onDeleteComment(comment: DiaryComment): Promise<void> {
+  try {
+    await showConfirmDialog({ title: '删除评论', message: '确定删除这条评论吗？' })
+  } catch {
+    return
   }
-  if (diary.value.mood) {
-    parts.push(diary.value.mood)
+  try {
+    await deleteComment(comment.id)
+    comments.value = comments.value.filter((c) => c.id !== comment.id)
+    showSuccessToast('已删除')
+  } catch (error) {
+    showFailToast(error instanceof ApiError ? error.message : '删除失败')
   }
-  return parts.join(' · ')
-})
+}
 
 /** 位置单独展示（长地址不与日期/天气/心情挤一行） */
 const locationLine = computed(() => diary.value?.locationName ?? '')
@@ -83,12 +95,32 @@ async function onLike(): Promise<void> {
   if (!diary.value) {
     return
   }
+  // 乐观更新：本地先翻转，失败回滚
+  const prevLiked = diary.value.liked ?? false
+  const prevCount = diary.value.likeCount
+  diary.value.liked = !prevLiked
+  diary.value.likeCount = prevCount + (prevLiked ? -1 : 1)
   try {
     await toggleLike(diary.value.id)
-    diary.value.likeCount += 1
-    showSuccessToast('已点赞')
   } catch (error) {
+    diary.value.liked = prevLiked
+    diary.value.likeCount = prevCount
     showFailToast(error instanceof ApiError ? error.message : '操作失败')
+  }
+}
+
+/** 分享：优先系统分享面板，否则复制链接 */
+async function onShare(): Promise<void> {
+  const url = `${location.origin}/diary/detail/${diaryId.value}`
+  try {
+    if (typeof navigator.share === 'function') {
+      await navigator.share({ title: diary.value?.title || '日记分享', url })
+      return
+    }
+    await navigator.clipboard.writeText(url)
+    showSuccessToast('链接已复制')
+  } catch {
+    // 用户取消分享面板不算错误
   }
 }
 
@@ -152,11 +184,32 @@ onMounted(load)
     <van-loading v-if="loading && !diary" class="py-16" vertical>加载中…</van-loading>
 
     <template v-else-if="diary">
-      <!-- 渐变 hero -->
-      <div class="card--hero relative mt-2 overflow-hidden">
-        <span class="hero-circle" aria-hidden="true" />
-        <p class="relative z-10 text-meta text-white/85">{{ metaParts }}</p>
-        <p class="relative z-10 mt-3 text-[22px] font-extrabold leading-snug tracking-tight">
+      <!-- 日记纸质暖色 hero（区别于全局 primary 渐变，编辑感/日记本风格） -->
+      <div class="diary-hero relative mt-2 overflow-hidden">
+        <span class="hero-blob hero-blob--a" aria-hidden="true" />
+        <span class="hero-blob hero-blob--b" aria-hidden="true" />
+        <!-- hero 右上角：点赞切换 + 分享 -->
+        <div class="hero-acts relative z-20">
+          <button
+            type="button"
+            class="hero-act"
+            :class="{ 'hero-act--liked': diary.liked }"
+            :aria-pressed="diary.liked ?? false"
+            @click="onLike"
+          >
+            <LineIcon :name="diary.liked ? 'heartFill' : 'heart'" :size="17" />
+            <span class="hero-act-num">{{ diary.likeCount }}</span>
+          </button>
+          <button type="button" class="hero-act" aria-label="分享" @click="onShare">
+            <LineIcon name="share" :size="17" />
+          </button>
+        </div>
+        <div class="relative z-10 flex flex-wrap items-center gap-1.5 pr-20">
+          <span class="meta-chip">{{ formatDate(new Date(diary.recordDate)) }}</span>
+          <span v-if="diary.weather" class="meta-chip">{{ diary.weather }}</span>
+          <span v-if="diary.mood" class="meta-chip">{{ diary.mood }}</span>
+        </div>
+        <p class="relative z-10 mt-3 text-[22px] font-extrabold leading-snug tracking-tight text-ink">
           {{ diary.title || '无题' }}
         </p>
         <button
@@ -168,14 +221,10 @@ onMounted(load)
           <span class="loc-ic">📍</span>
           <span class="loc-text">{{ locationLine }}</span>
         </button>
-        <p class="relative z-10 mt-3 flex gap-4 text-meta text-white/80">
+        <p class="relative z-10 mt-3 flex gap-4 text-meta text-ink-3">
           <span class="flex items-center gap-1">
             <LineIcon name="eye" :size="15" />
             {{ diary.viewCount ?? 0 }}
-          </span>
-          <span class="flex items-center gap-1">
-            <LineIcon name="heartFill" :size="15" />
-            {{ diary.likeCount }}
           </span>
           <span class="flex items-center gap-1">
             <LineIcon name="comment" :size="15" />
@@ -220,22 +269,6 @@ onMounted(load)
         </div>
       </article>
 
-      <!-- 操作栏 -->
-      <div class="acts card mt-3">
-        <button type="button" class="act act--like" @click="onLike">
-          <LineIcon name="heartFill" :size="19" />
-          {{ diary.likeCount }}
-        </button>
-        <span class="act">
-          <LineIcon name="comment" :size="19" />
-          {{ comments.length }}
-        </span>
-        <span class="act">
-          <LineIcon name="send" :size="19" />
-          分享
-        </span>
-      </div>
-
       <!-- 评论 -->
       <section class="card mt-3 p-4">
         <p class="text-body font-bold text-ink">评论 · {{ comments.length }}</p>
@@ -252,35 +285,85 @@ onMounted(load)
               <p class="mt-1 text-[13px] leading-relaxed text-ink-2">{{ comment.content }}</p>
               <p class="mt-1 text-meta text-ink-4">{{ formatDate(new Date(comment.createdAt)) }}</p>
             </div>
+            <button
+              v-if="canDeleteComment(comment)"
+              type="button"
+              class="comment-del"
+              aria-label="删除评论"
+              @click="onDeleteComment(comment)"
+            >
+              <LineIcon name="trash" :size="15" />
+            </button>
           </div>
         </div>
       </section>
 
+      <!-- 底部互动栏：评论输入 + 发送（点赞/分享移至 hero 右上角） -->
       <div class="action-bar">
-        <div class="flex h-11 flex-1 items-center rounded-large bg-surface-soft px-4">
+        <div class="flex h-11 min-w-0 flex-1 items-center rounded-large bg-surface-soft pl-4 pr-1">
           <input
             v-model="commentText"
-            class="w-full bg-transparent text-[13px] outline-none placeholder:text-ink-4"
+            class="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-ink-4"
             placeholder="写评论…"
             maxlength="200"
             @keyup.enter="onComment"
           />
+          <AppButton
+            size="small"
+            class="!rounded-full !px-3.5"
+            :loading="sending"
+            :disabled="commentText.trim().length === 0"
+            @click="onComment"
+          >
+            发送
+          </AppButton>
         </div>
-        <AppButton size="small" :loading="sending" @click="onComment">发送</AppButton>
       </div>
     </template>
   </div>
 </template>
 
 <style scoped>
-.hero-circle {
+.diary-hero {
+  padding: 18px;
+  background: linear-gradient(150deg, #fff7ed 0%, #fdeee9 48%, #fdf2f8 100%);
+  border: 1px solid rgb(251 146 60 / 14%);
+  border-radius: var(--radius-xlarge);
+  box-shadow: var(--shadow-card);
+}
+
+.hero-blob {
   position: absolute;
-  top: -40px;
-  right: -40px;
-  width: 160px;
-  height: 160px;
-  background: rgb(255 255 255 / 13%);
   border-radius: 50%;
+}
+
+.hero-blob--a {
+  top: -48px;
+  right: -36px;
+  width: 150px;
+  height: 150px;
+  background: rgb(251 146 60 / 10%);
+}
+
+.hero-blob--b {
+  bottom: -56px;
+  left: -30px;
+  width: 120px;
+  height: 120px;
+  background: rgb(236 72 153 / 8%);
+}
+
+.meta-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-ink-2);
+  background: rgb(255 255 255 / 72%);
+  border: 1px solid rgb(251 146 60 / 14%);
+  border-radius: 999px;
+  backdrop-filter: blur(2px);
 }
 
 .topbtn {
@@ -308,7 +391,8 @@ onMounted(load)
   gap: 5px;
   max-width: 100%;
   padding: 5px 11px;
-  background: rgb(255 255 255 / 16%);
+  background: rgb(255 255 255 / 78%);
+  border: 1px solid rgb(251 146 60 / 16%);
   border-radius: 999px;
   cursor: default;
 }
@@ -321,33 +405,117 @@ onMounted(load)
 .loc-text {
   overflow: hidden;
   font-size: 12px;
-  color: rgb(255 255 255 / 92%);
+  color: var(--color-ink-2);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.acts {
+/* hero 右上角互动按钮（点赞/分享） */
+.hero-acts {
+  position: absolute;
+  top: 14px;
+  right: 14px;
   display: flex;
-  align-items: center;
-  justify-content: space-around;
-  padding: 12px 0;
+  gap: 8px;
 }
 
-.act {
+.hero-act {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  gap: 4px;
+  padding: 6px 10px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--color-ink-3);
+  background: rgb(255 255 255 / 78%);
+  border: 1px solid rgb(251 146 60 / 18%);
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgb(26 26 34 / 6%);
+  cursor: pointer;
+  transition: transform 0.15s ease;
 }
 
-.act--like {
+.hero-act:active {
+  transform: scale(0.92);
+}
+
+.hero-act--liked {
   color: var(--color-danger);
+  border-color: rgb(239 68 68 / 25%);
+  background: rgb(255 228 230 / 92%);
 }
 
-.act--like :deep(svg) {
+.hero-act--liked :deep(svg) {
   fill: var(--color-danger);
+}
+
+.hero-act-num {
+  line-height: 1;
+}
+
+.bar-act {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-ink-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-medium);
+  box-shadow: 0 2px 8px rgb(26 26 34 / 5%);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.bar-act:active {
+  transform: scale(0.92);
+}
+
+.bar-act--liked {
+  color: var(--color-danger);
+  border-color: rgb(239 68 68 / 25%);
+  background: var(--tint-rose);
+}
+
+.bar-act--liked :deep(svg) {
+  fill: var(--color-danger);
+}
+
+.bar-act-num {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  color: #fff;
+  text-align: center;
+  background: var(--color-danger);
+  border-radius: 999px;
+}
+
+/* 评论行删除按钮 */
+.comment-del {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  align-self: center;
+  width: 30px;
+  height: 30px;
+  color: var(--color-ink-4);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+
+.comment-del:active {
+  color: var(--color-danger);
 }
 
 .avatar {
@@ -368,3 +536,4 @@ onMounted(load)
   border-top: 1px solid var(--color-surface-soft);
 }
 </style>
+ 

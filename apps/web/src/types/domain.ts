@@ -58,6 +58,8 @@ export interface DiaryItem {
   /** 1=私有 2=共享 3=公开 */
   visibility: number
   likeCount: number
+  /** 当前用户是否已点赞（详情接口返回；列表场景后端不返回该字段） */
+  liked?: boolean
   commentCount: number
   viewCount?: number
   mediaPaths: string[]

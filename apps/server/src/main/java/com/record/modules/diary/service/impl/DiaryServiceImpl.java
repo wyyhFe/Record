@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.record.common.enums.ResourceType;
 import com.record.common.enums.VisibilityType;
 import com.record.common.exception.DiaryException;
+import com.record.common.context.AccountContext;
 import com.record.common.context.UserContext;
 import com.record.common.util.AuthUtil;
 import com.record.common.util.PageQuery;
@@ -161,7 +162,7 @@ public class DiaryServiceImpl implements DiaryService {
     public DiaryVO detail(Long userId, Long diaryId) {
         Diary diary = requireOwnedDiary(userId, diaryId, false);
         incrementViewCount(diary);
-        return buildVO(diary, dictionaryCache.getUserById(userId));
+        return buildVO(diary, dictionaryCache.getUserById(userId), userId);
     }
 
     @Override
@@ -357,7 +358,8 @@ public class DiaryServiceImpl implements DiaryService {
             throw new DiaryException("该日记不是公开日记，无法查看");
         }
         incrementViewCount(diary);
-        return buildVO(diary, dictionaryCache.getUserById(diary.getAccountId()));
+        // 公开详情可能游客浏览（AccountContext 无值）：viewerId 为 null 时 liked 置 false
+        return buildVO(diary, dictionaryCache.getUserById(diary.getAccountId()), AccountContext.getAccountId());
     }
 
     @Override
@@ -421,12 +423,15 @@ public class DiaryServiceImpl implements DiaryService {
         if (comment == null) {
             throw new DiaryException("评论不存在");
         }
-        if (!comment.getAccountId().equals(userId)) {
-            throw new DiaryException("只能删除自己的评论");
+        // 权限：评论发布者本人 或 日记贴主 可删
+        Diary diary = diaryMapper.selectById(comment.getDiaryId());
+        boolean isCommentAuthor = comment.getAccountId().equals(userId);
+        boolean isDiaryOwner = diary != null && diary.getAccountId().equals(userId);
+        if (!isCommentAuthor && !isDiaryOwner) {
+            throw new DiaryException("没有权限删除该评论");
         }
         diaryCommentMapper.deleteById(commentId);
         // 更新日记评论计数
-        Diary diary = diaryMapper.selectById(comment.getDiaryId());
         if (diary != null) {
             int count = diary.getCommentCount() == null ? 0 : diary.getCommentCount();
             diary.setCommentCount(Math.max(count - 1, 0));
@@ -645,8 +650,10 @@ public class DiaryServiceImpl implements DiaryService {
     /**
      * 组装前端需要的日记详情对象（单篇模式，逐条查关联数据）。
      * 仅在 detail / create / update 等单日记操作中使用，不会产生 N+1。
+     *
+     * @param viewerId 当前浏览者账号 ID，可为 null（游客）；非 null 时回填 liked 点赞状态
      */
-    private DiaryVO buildVO(Diary diary, User user) {
+    private DiaryVO buildVO(Diary diary, User user, Long viewerId) {
         List<String> mediaPaths = diaryMediaMapper.selectList(new LambdaQueryWrapper<DiaryMedia>()
                         .eq(DiaryMedia::getDiaryId, diary.getId())
                         .orderByAsc(DiaryMedia::getSortOrder))
@@ -658,6 +665,10 @@ public class DiaryServiceImpl implements DiaryService {
                 .stream()
                 .map(DiaryTagRel::getTagId)
                 .toList();
+        Boolean liked = viewerId == null ? Boolean.FALSE
+                : diaryLikeMapper.selectCount(new LambdaQueryWrapper<DiaryLike>()
+                        .eq(DiaryLike::getDiaryId, diary.getId())
+                        .eq(DiaryLike::getAccountId, viewerId)) > 0;
 
         return DiaryVO.builder()
                 .id(diary.getId())
@@ -679,6 +690,7 @@ public class DiaryServiceImpl implements DiaryService {
                 .longitude(diary.getLongitude())
                 .locationSourceType(diary.getLocationSourceType())
                 .likeCount(diary.getLikeCount())
+                .liked(liked)
                 .commentCount(diary.getCommentCount())
                 .viewCount(diary.getViewCount())
                 .mediaPaths(mediaPaths)

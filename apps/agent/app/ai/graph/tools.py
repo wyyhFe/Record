@@ -1,4 +1,4 @@
-"""LangGraph 工具层 —— 工具注册表 + 只读查账工具（Batch 2，契约 6.1.2）。
+"""LangGraph 工具层 —— 工具注册表 + 只读查账工具（Batch 2）+ 解析型工具（B3）。
 
 职责边界（对齐 docs/agent-integration-plan.md §6.1）：
 - 工具即 LangGraph ToolNode 可调用的 Python 函数，统一返回 ToolResult，节点层负责转 SSE 帧。
@@ -10,15 +10,20 @@
 SSE 帧契约（6.1.1）：本模块同时提供帧格式化器（图侧帧输出），供 nodes.py / service.py
 桥接层直接调用——tool_call 在执行前发、tool_result 在执行后发，一一对应（同名配对），
 data 必须是单行合法 JSON，summary ≤ 60 字符。
+
+B3 增量（本文件唯一改动）：追加 parse_bill_intent / draft_diary 两个解析型工具
+（契约 6.1.2）——不写库、不调 Java，只做意图/草稿解析，前端拿结构化结果渲染确认卡
+（两段式写操作的安全边界：agent 永不直接落库）。B3 不改 B2 既有结构。
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, field
+from datetime import date, timedelta
 from typing import Any
 
 from app.ai.call_log import save_agent_tool_call_log
@@ -195,8 +200,249 @@ QUERY_BILL_SUMMARY_SPEC = ToolSpec(
     exec=query_bill_summary,
 )
 
-# 工具注册表：B3 起新工具（parse_bill_intent / draft_diary）在此追加，不改结构。
-_TOOLS: dict[str, ToolSpec] = {spec.name: spec for spec in (QUERY_BILL_SUMMARY_SPEC,)}
+
+# ── 解析型工具 1：自然语言记账意图（B3，场景 #6）──
+
+# 中文数字映射（覆盖常见口语：十二、两块、十八）
+_CN_NUM = {
+    "零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
+    "六": 6, "七": 7, "八": 8, "九": 9, "十": 10,
+}
+
+# 方向词表（income 显式命中才算收入，默认支出）
+_INCOME_WORDS = ("收入", "进账", "发了工资", "工资到账", "收到红包", "报销")
+_EXPENSE_WORDS = ("花", "买", "付", "消费", "缴", "充")
+
+# 常见中文类目关键词 → 展示名（仅提示，前端确认卡允许用户改）
+_CATEGORY_HINTS = [
+    ("打车", "交通"), ("地铁", "交通"), ("公交", "交通"), ("加油", "交通"),
+    ("午饭", "餐饮"), ("晚饭", "餐饮"), ("早饭", "餐饮"), ("早茶", "餐饮"),
+    ("外卖", "餐饮"), ("奶茶", "餐饮"), ("咖啡", "餐饮"), ("吃饭", "餐饮"),
+    ("晚餐", "餐饮"), ("午餐", "餐饮"), ("早餐", "餐饮"), ("宵夜", "餐饮"),
+    ("超市", "购物"), ("淘宝", "购物"), ("京东", "购物"), ("买衣", "购物"),
+    ("房租", "居住"), ("水电", "居住"), ("话费", "居住"),
+    ("电影", "娱乐"), ("游戏", "娱乐"), ("旅游", "娱乐"),
+    ("书", "学习"), ("课程", "学习"),
+    ("红包", "人情"), ("礼物", "人情"),
+]
+
+_DATE_RE = re.compile(r"(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})[日]?")
+_AMOUNT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:块|元|圆|¥)?")
+_CN_AMOUNT_RE = re.compile(r"([零一二两三四五六七八九十]{1,3})\s*(?:块|元|圆)")
+
+
+def _parse_cn_number(text: str) -> float | None:
+    """解析一~九十九的中文数字，失败返回 None。"""
+    if not text:
+        return None
+    if "十" in text:
+        parts = text.split("十")
+        tens = _CN_NUM.get(parts[0], 1) if parts[0] else 1
+        ones = _CN_NUM.get(parts[1], 0) if len(parts) > 1 and parts[1] else 0
+        return float(tens * 10 + ones)
+    if all(ch in _CN_NUM for ch in text):
+        return float(sum(_CN_NUM[ch] for ch in text) if len(text) > 1 else _CN_NUM[text])
+    return None
+
+
+def _detect_amount(text: str) -> float | None:
+    m = _AMOUNT_RE.search(text)
+    if m:
+        value = float(m.group(1))
+        return value if value > 0 else None
+    m = _CN_AMOUNT_RE.search(text)
+    if m:
+        return _parse_cn_number(m.group(1))
+    return None
+
+
+def _detect_direction(text: str) -> str:
+    if any(word in text for word in _INCOME_WORDS):
+        return DIRECTION_INCOME
+    return DIRECTION_EXPENSE  # 默认支出：说"花了/买了"以及兜底
+
+
+def _detect_category(text: str) -> str | None:
+    for keyword, category in _CATEGORY_HINTS:
+        if keyword in text:
+            return category
+    return None
+
+
+def _detect_date_hint(text: str) -> str | None:
+    m = _DATE_RE.search(text)
+    if m:
+        return f"{int(m.group(1)):04d}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
+    if "昨天" in text:
+        return (date.today() - timedelta(days=1)).isoformat()
+    if "前天" in text:
+        return (date.today() - timedelta(days=2)).isoformat()
+    if "今天" in text or "刚才" in text:
+        return date.today().isoformat()
+    # 其余原样透传（"上周末"等），前端确认卡回落今天并允许修改
+    for word in ("上周", "这周", "这周初", "月底", "月初"):
+        if word in text:
+            return text
+    return None
+
+
+def parse_bill_intent(user_id: int, args: dict) -> ToolResult:
+    """解析用户口语中的记账意图（B3，契约 6.1.2，场景 #6）。
+
+    入参：{"text": "午饭花了 32"}
+    出参 data：{ok, amount?, direction?, categoryName?, entryDateHint?,
+               remark?, ambiguities?: [str]}
+    缺金额时 ok=False（data.ok 同步为 False），ambiguities 说明缺口，
+    由前端确认卡兜底交互；本工具永不写库、不调 Java。
+    """
+    raw = (args.get("text") or "").strip() if isinstance(args, dict) else ""
+    if not raw:
+        return ToolResult(
+            name=PARSE_BILL_INTENT,
+            ok=False,
+            summary="未收到可解析的记账内容",
+            data={"ok": False, "ambiguities": ["输入为空"]},
+        )
+
+    amount = _detect_amount(raw)
+    direction = _detect_direction(raw)
+    category = _detect_category(raw)
+    date_hint = _detect_date_hint(raw)
+
+    ambiguities: list[str] = []
+    if amount is None:
+        ambiguities.append("未识别到金额")
+    if category is None and direction == DIRECTION_EXPENSE:
+        ambiguities.append("未识别到分类，默认支出")
+
+    data: dict[str, Any] = {"ok": amount is not None, "direction": direction}
+    if amount is not None:
+        data["amount"] = amount
+    if category:
+        data["categoryName"] = category
+    if date_hint:
+        data["entryDateHint"] = date_hint
+    data["remark"] = raw[:30]
+    if ambiguities:
+        data["ambiguities"] = ambiguities
+
+    summary = (
+        f"识别到{'收入' if direction == DIRECTION_INCOME else '支出'} {amount} 元"
+        if amount is not None
+        else "未识别到金额，需人工补充"
+    )
+    return ToolResult(name=PARSE_BILL_INTENT, ok=True, summary=summary, data=data)
+
+
+PARSE_BILL_INTENT = "parse_bill_intent"
+
+PARSE_BILL_INTENT_SPEC = ToolSpec(
+    name=PARSE_BILL_INTENT,
+    description=(
+        "把用户口语解析为记账意图（金额/收支方向/分类/日期/备注），只解析不落库。"
+        "适用于“记一笔：午饭花了32”“昨天打车15.5”等记账请求；解析结果会先经前端"
+        "确认卡由用户确认后才写入。userId 由系统注入，不要编造。"
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "text": {"type": "string", "description": "用户原话，如“午饭花了 32”"},
+        },
+        "required": ["text"],
+    },
+    exec=parse_bill_intent,
+)
+
+
+# ── 解析型工具 2：口语日记草稿（B3，场景 #7）──
+
+_POSITIVE_WORDS = ("开心", "高兴", "快乐", "满足", "放松", "爽", "愉快", "兴奋")
+_NEGATIVE_WORDS = ("累", "烦", "难过", "生气", "焦虑", "委屈", "压力")
+
+
+def _mood_hint(text: str) -> str | None:
+    if any(word in text for word in _NEGATIVE_WORDS) and not any(w in text for w in _POSITIVE_WORDS):
+        return "疲惫"
+    if any(word in text for word in _POSITIVE_WORDS):
+        return "开心"
+    return None
+
+
+def draft_diary(user_id: int, args: dict) -> ToolResult:
+    """把用户口语整理成日记草稿（B3，契约 6.1.2，场景 #7）。
+
+    入参：{"text": "和朋友爬山，累但开心"}
+    出参 data：{title, body, suggestedTags?, moodHint?}
+    规则式兜底（标题截断/正文保留原话/关键词标签）；前端拿草稿跳编辑页预填，
+    用户确认后才落库；本工具永不写库、不调 Java。
+    """
+    raw = (args.get("text") or "").strip() if isinstance(args, dict) else ""
+    if not raw:
+        return ToolResult(
+            name=DRAFT_DIARY,
+            ok=False,
+            summary="未收到可整理的日记内容",
+            data={},
+        )
+
+    # 标题：第一子句截到 16 字
+    first_clause = re.split(r"[，。,.;；！!？?\s]", raw)[0]
+    title = first_clause[:16] or "今日随笔"
+    mood = _mood_hint(raw)
+
+    tags: list[str] = []
+    if any(w in raw for w in ("爬山", "徒步", "运动", "跑步", "健身", "骑车")):
+        tags.append("运动")
+    if any(w in raw for w in ("朋友", "同事", "家人", "聚会", "聚餐")):
+        tags.append("社交")
+    if any(w in raw for w in ("美食", "好吃", "餐厅", "火锅", "烧烤")):
+        tags.append("美食")
+    if any(w in raw for w in ("旅行", "出游", "打卡", "景点")):
+        tags.append("旅行")
+
+    body_parts = [f"今天，{raw.rstrip('。.')}。"]
+    if mood:
+        body_parts.append(f"整体感觉：{mood}。")
+    body = "".join(body_parts)
+
+    data: dict[str, Any] = {"title": title, "body": body}
+    if tags:
+        data["suggestedTags"] = tags
+    if mood:
+        data["moodHint"] = mood
+
+    return ToolResult(
+        name=DRAFT_DIARY,
+        ok=True,
+        summary=f"已生成草稿《{title}》",
+        data=data,
+    )
+
+
+DRAFT_DIARY = "draft_diary"
+
+DRAFT_DIARY_SPEC = ToolSpec(
+    name=DRAFT_DIARY,
+    description=(
+        "把用户口语整理成日记草稿（标题/正文/建议标签/心情提示），只整理不落库。"
+        "适用于“帮我记日记：和朋友爬山，累但开心”等请求；草稿会先经前端确认卡/"
+        "编辑页由用户确认后才保存。userId 由系统注入，不要编造。"
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "text": {"type": "string", "description": "用户口语，如“和朋友爬山，累但开心”"},
+        },
+        "required": ["text"],
+    },
+    exec=draft_diary,
+)
+
+# 工具注册表：B3 追加 parse_bill_intent / draft_diary 两个解析型工具，不改结构。
+_TOOLS: dict[str, ToolSpec] = {
+    spec.name: spec
+    for spec in (QUERY_BILL_SUMMARY_SPEC, PARSE_BILL_INTENT_SPEC, DRAFT_DIARY_SPEC)
+}
 
 
 def get_tool(name: str) -> ToolSpec | None:

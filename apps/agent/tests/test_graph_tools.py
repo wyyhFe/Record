@@ -71,9 +71,7 @@ class TestQueryBillSummary:
         ]
         with patch.object(gt, "get_ledger_client") as fake:
             fake.return_value.range_entries.return_value = entries
-            result = gt.query_bill_summary(
-                1, {"startDate": "2025-05-01", "endDate": "2025-05-31"}
-            )
+            result = gt.query_bill_summary(1, {"startDate": "2025-05-01", "endDate": "2025-05-31"})
         assert result.ok is True
         assert result.data["totalExpense"] == 45.0
         assert result.data["totalIncome"] == 100.0

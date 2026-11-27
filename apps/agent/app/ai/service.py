@@ -82,13 +82,24 @@ def stream_chat(
     try:
         prompt = _build_chat_prompt(message, history_text)
         if settings.graph_chat_enabled and (provider.protocol or "").lower() != "anthropic":
-            frames = _stream_graph_frames(provider, request_model, prompts_loader.get_chat_system_prompt(), prompt)
+            frames = _stream_graph_frames(
+                provider,
+                request_model,
+                prompts_loader.get_chat_system_prompt(),
+                prompt,
+                account_id=account_id,
+                conversation_id=conversation_id,
+                session_factory=session_factory,
+            )
         else:
             frames = get_gateway().chat_stream(provider, request_model, prompts_loader.get_chat_system_prompt(), prompt)
         for kind, text in frames:
             if kind == "content":
                 reply_parts.append(text)
                 yield format_sse("message", text)
+            elif kind in ("tool_call", "tool_result"):
+                # 工具执行过程帧（契约 6.1.1）：原样下发，不计入回复内容
+                yield format_sse(kind, text)
             else:
                 # 思考型模型的 reasoning 增量：单独事件下发，前端可展示"思考中"过程
                 reasoning_parts.append(text)
@@ -237,14 +248,21 @@ def _stream_graph_frames(
     request_model: str | None,
     system_prompt: str,
     user_prompt: str,
+    account_id: int,
+    conversation_id: str,
+    session_factory: Any,
 ) -> Iterator[tuple[str, str]]:
     """跑 LangGraph 聊天图，把增量桥接成 (kind, text) 二元组流。
 
-    - kind="content"/"reasoning"，与 gateway.chat_stream 的返回契约一致，
-      stream_chat 的帧下发/空回复兜底/call_log 全部复用，行为不变。
-    - provider 经 configurable.graph_provider 注入节点（模型对象不能烧进编译单例）。
+    - kind="content"/"reasoning"/"tool_call"/"tool_result"，与 gateway.chat_stream
+      及契约 6.1.1 的帧序列一致；stream_chat 的帧下发/空回复兜底/call_log 复用不变。
+    - provider 经 configurable.graph_provider 注入节点（模型对象不能烧进编译单例）；
+      session_factory 经 configurable.graph_session_factory 注入 tool 节点写 AGENT_TOOL 日志。
     - system prompt 作为 SystemMessage 放进消息流头部；历史上下文拼在 user_prompt 里
       （与旧路径 _build_chat_prompt 的产物相同，保证多轮行为一致）。
+    - 双流模式（messages + updates）：messages 通道吐 AIMessageChunk 增量，
+      updates 通道在 tool 节点后吐 state 差量，从中取 pending_tool_frames 透传
+      （tool 帧按契约已单行组装，tool_call 在 tool_result 前，顺序保真）。
     """
     from langchain_core.messages import AIMessageChunk, SystemMessage
 
@@ -252,8 +270,8 @@ def _stream_graph_frames(
     from app.ai.graph.state import initial_state
 
     state = initial_state(
-        account_id=0,  # 图内不用（上下文走 configurable），占位保持字段齐全
-        conversation_id="",
+        account_id=account_id,
+        conversation_id=conversation_id,
         user_message=user_prompt,
         request_model=request_model,
     )
@@ -262,11 +280,28 @@ def _stream_graph_frames(
         "configurable": {
             "graph_provider": provider,
             "graph_request_model": request_model,
+            "graph_session_factory": session_factory,
         }
     }
-    for chunk, _meta in get_graph().stream(state, config=config, stream_mode="messages"):
-        if isinstance(chunk, AIMessageChunk):
-            yield from _extract_graph_frame_kind(chunk)
+    for mode, payload in get_graph().stream(state, config=config, stream_mode=["messages", "updates"]):
+        if mode == "messages" and isinstance(payload[0], AIMessageChunk):
+            yield from _extract_graph_frame_kind(payload[0])
+        elif mode == "updates":
+            for node_output in payload.values():
+                for frame in node_output.get("pending_tool_frames") or []:
+                    yield _parse_tool_frame(frame)
+
+
+def _parse_tool_frame(frame: str) -> tuple[str, str]:
+    """把图侧组装好的 SSE 帧还原为 (kind, data_text)，复用 stream_chat 统一 format_sse 下发。"""
+    event = "tool_call"
+    data_text = frame
+    for line in frame.split("\n"):
+        if line.startswith("event: "):
+            event = line[len("event: ") :].strip()
+        elif line.startswith("data: "):
+            data_text = line[len("data: ") :]
+    return event, data_text
 
 
 # ── AI 推荐标签 ──

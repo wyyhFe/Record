@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { showFailToast } from 'vant'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { showFailToast } from 'vant';
+import { useRouter } from 'vue-router';
 
 import {
   createAiConversation,
@@ -9,256 +9,305 @@ import {
   fetchAiConversationMessages,
   fetchAiConversations,
   renameAiConversation,
-  streamAiChat
-} from '@/api/ai'
-import { ApiError } from '@/api/request'
-import AppButton from '@/components/ui/AppButton.vue'
-import LineIcon from '@/components/ui/LineIcon.vue'
-import type { AiConversationSummary, StreamController } from '@/types/domain'
-import ConversationDrawer from './component/ConversationDrawer.vue'
+  streamAiChat,
+} from '@/api/ai';
+import { ApiError } from '@/api/request';
+import AppButton from '@/components/ui/AppButton.vue';
+import LineIcon from '@/components/ui/LineIcon.vue';
+import type { AiConversationSummary, StreamController } from '@/types/domain';
+import ConversationDrawer from './component/ConversationDrawer.vue';
 
-interface ChatLine {
-  role: 'user' | 'assistant'
-  content: string
-  /** assistant 等待首包（思考中）状态 */
-  pending?: boolean
-  /** 思考型模型的推理过程（sensenova/deepseek-r1 等），流式累积展示 */
-  reasoning?: string
-  /** 思考面板是否展开（仅当有 reasoning 时有意义） */
-  reasoningOpen?: boolean
+interface ToolFrameItem {
+  name: string;
+  summary: string;
+  ok: boolean;
 }
 
-const router = useRouter()
+interface ChatLine {
+  role: 'user' | 'assistant';
+  content: string;
+  /** assistant 等待首包（思考中）状态 */
+  pending?: boolean;
+  /** 思考型模型的推理过程（sensenova/deepseek-r1 等），流式累积展示 */
+  reasoning?: string;
+  /** 思考面板是否展开（仅当有 reasoning 时有意义） */
+  reasoningOpen?: boolean;
+  /** 工具执行帧（tool_call 配对 tool_result），折叠条展示 */
+  toolFrames?: ToolFrameItem[];
+  /** 工具面板是否展开 */
+  toolFramesOpen?: boolean;
+}
 
-const activeId = ref('')
-const conversations = ref<AiConversationSummary[]>([])
-const lines = ref<ChatLine[]>([])
-const input = ref('')
-const streaming = ref(false)
-const loadingHistory = ref(false)
-const loadingList = ref(false)
-const showDrawer = ref(false)
-const scroller = ref<HTMLDivElement | null>(null)
-let controller: StreamController | null = null
+const router = useRouter();
+
+const activeId = ref('');
+const conversations = ref<AiConversationSummary[]>([]);
+const lines = ref<ChatLine[]>([]);
+const input = ref('');
+const streaming = ref(false);
+const loadingHistory = ref(false);
+const loadingList = ref(false);
+const showDrawer = ref(false);
+const scroller = ref<HTMLDivElement | null>(null);
+let controller: StreamController | null = null;
 
 /** 是否已离开消息区底部（距底部 > 60px），控制「回到底部」按钮显隐 */
-const awayFromBottom = ref(false)
+const awayFromBottom = ref(false);
 
 /** 顶部标题跟随当前会话（无会话/新会话时回落「AI 助手」） */
 const activeTitle = computed(() => {
-  const current = conversations.value.find((item) => item.id === activeId.value)
-  return current?.title?.trim() || 'AI 助手'
-})
+  const current = conversations.value.find((item) => item.id === activeId.value);
+  return current?.title?.trim() || 'AI 助手';
+});
 
 async function scrollToBottom(smooth: boolean | Event = false): Promise<void> {
-  await nextTick()
-  const el = scroller.value
+  await nextTick();
+  const el = scroller.value;
   if (el) {
     // smooth=点击「回到底部」时传入（原生 click 事件对象也视为 truthy），丝滑滚动；
     // 进入会话/流式跟底用瞬时定位，避免与加载/逐字渲染打架
     if (smooth) {
-      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
     } else {
-      el.scrollTop = el.scrollHeight
+      el.scrollTop = el.scrollHeight;
     }
   }
 }
 
 /** 消息区滚动回调：仅更新「回到底部」按钮显隐，不阻塞滚动 */
 function onScrollerScroll(): void {
-  const el = scroller.value
-  if (!el) return
-  awayFromBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight > 60
+  const el = scroller.value;
+  if (!el) return;
+  awayFromBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight > 60;
 }
 
 async function loadConversations(): Promise<void> {
-  loadingList.value = true
+  loadingList.value = true;
   try {
-    conversations.value = await fetchAiConversations()
+    conversations.value = await fetchAiConversations();
   } catch (error) {
     if (!(error instanceof ApiError && error.code === 0)) {
-      showFailToast('会话列表加载失败')
+      showFailToast('会话列表加载失败');
     }
   } finally {
-    loadingList.value = false
+    loadingList.value = false;
   }
 }
 
 async function openConversation(id: string): Promise<void> {
-  activeId.value = id
-  loadingHistory.value = true
+  activeId.value = id;
+  loadingHistory.value = true;
   try {
-    const messages = await fetchAiConversationMessages(id)
+    const messages = await fetchAiConversationMessages(id);
     lines.value = messages.map((message) => ({
       role: message.role === 'user' ? 'user' : 'assistant',
       content: message.content,
       // 历史思考过程回显：有 reasoning 才带折叠面板，默认收起
       reasoning: message.reasoning || '',
       reasoningOpen: false,
-      pending: false
-    }))
+      pending: false,
+    }));
     // 先切出 loading 再滚底：scrollToBottom 时消息列表必须已渲染，
     // 否则 scrollHeight 还是 loading 占位的高度，滚完消息一撑开就停在顶部
-    loadingHistory.value = false
-    await scrollToBottom()
+    loadingHistory.value = false;
+    await scrollToBottom();
   } catch (error) {
     if (!(error instanceof ApiError && error.code === 0)) {
-      showFailToast('会话内容加载失败')
+      showFailToast('会话内容加载失败');
     }
   } finally {
-    loadingHistory.value = false
+    loadingHistory.value = false;
   }
 }
 
 /** 进入页面：拉取会话列表并打开最近一条 */
 async function initChat(): Promise<void> {
-  await loadConversations()
-  const latest = conversations.value[0]
+  await loadConversations();
+  const latest = conversations.value[0];
   if (latest) {
-    await openConversation(latest.id)
+    await openConversation(latest.id);
   } else {
-    lines.value = []
-    activeId.value = ''
+    lines.value = [];
+    activeId.value = '';
   }
 }
 
 /** 新建一条会话并切换过去 */
 async function onCreateConversation(): Promise<void> {
   if (streaming.value) {
-    controller?.close()
-    controller = null
-    streaming.value = false
+    controller?.close();
+    controller = null;
+    streaming.value = false;
   }
   try {
-    const created = await createAiConversation()
-    conversations.value.unshift(created)
-    activeId.value = created.id
-    lines.value = []
-    input.value = ''
-    showDrawer.value = false
+    const created = await createAiConversation();
+    conversations.value.unshift(created);
+    activeId.value = created.id;
+    lines.value = [];
+    input.value = '';
+    showDrawer.value = false;
   } catch (error) {
-    showFailToast(error instanceof ApiError ? error.message : '新建会话失败')
+    showFailToast(error instanceof ApiError ? error.message : '新建会话失败');
   }
 }
 
 function onSelectConversation(id: string): void {
   if (streaming.value) {
-    controller?.close()
-    controller = null
-    streaming.value = false
+    controller?.close();
+    controller = null;
+    streaming.value = false;
   }
-  void openConversation(id)
+  void openConversation(id);
 }
 
 async function onDeleteConversation(id: string): Promise<void> {
   try {
-    await deleteAiConversation(id)
+    await deleteAiConversation(id);
   } catch (error) {
-    showFailToast(error instanceof ApiError ? error.message : '删除失败')
-    return
+    showFailToast(error instanceof ApiError ? error.message : '删除失败');
+    return;
   }
-  const wasActive = id === activeId.value
-  conversations.value = conversations.value.filter((item) => item.id !== id)
+  const wasActive = id === activeId.value;
+  conversations.value = conversations.value.filter((item) => item.id !== id);
   if (wasActive) {
-    const next = conversations.value[0]
+    const next = conversations.value[0];
     if (next) {
-      await openConversation(next.id)
+      await openConversation(next.id);
     } else {
-      activeId.value = ''
-      lines.value = []
+      activeId.value = '';
+      lines.value = [];
     }
   }
 }
 
 async function onRenameConversation(payload: { id: string; title: string }): Promise<void> {
   try {
-    await renameAiConversation(payload.id, payload.title)
-    const target = conversations.value.find((item) => item.id === payload.id)
+    await renameAiConversation(payload.id, payload.title);
+    const target = conversations.value.find((item) => item.id === payload.id);
     if (target) {
-      target.title = payload.title
+      target.title = payload.title;
     }
   } catch (error) {
-    showFailToast(error instanceof ApiError ? error.message : '重命名失败（后端接口待接入）')
+    showFailToast(error instanceof ApiError ? error.message : '重命名失败（后端接口待接入）');
   }
 }
 
 async function ensureConversation(): Promise<string> {
   if (activeId.value !== '') {
-    return activeId.value
+    return activeId.value;
   }
-  const created = await createAiConversation()
-  activeId.value = created.id
-  conversations.value.unshift(created)
-  return created.id
+  const created = await createAiConversation();
+  activeId.value = created.id;
+  conversations.value.unshift(created);
+  return created.id;
 }
 
 async function onSend(): Promise<void> {
-  const text = input.value.trim()
+  const text = input.value.trim();
   if (text === '' || streaming.value) {
-    return
+    return;
   }
-  input.value = ''
-  lines.value.push({ role: 'user', content: text })
-  const assistantLine = reactive<ChatLine>({ role: 'assistant', content: '', pending: true })
-  lines.value.push(assistantLine)
-  streaming.value = true
-  await scrollToBottom()
+  input.value = '';
+  lines.value.push({ role: 'user', content: text });
+  const assistantLine = reactive<ChatLine>({ role: 'assistant', content: '', pending: true });
+  lines.value.push(assistantLine);
+  streaming.value = true;
+  await scrollToBottom();
 
   try {
-    const id = await ensureConversation()
+    const id = await ensureConversation();
     controller = streamAiChat({
       conversationId: id,
       message: text,
       onMessage: (chunk) => {
-        assistantLine.pending = false
-        assistantLine.content += chunk
-        void scrollToBottom()
+        assistantLine.pending = false;
+        assistantLine.content += chunk;
+        void scrollToBottom();
       },
       onReasoning: (chunk) => {
         // 首个 reasoning 增量到达时自动展开思考面板（流式期间实时可见，像 DeepSeek-R1）
         if (!assistantLine.reasoning) {
-          assistantLine.reasoningOpen = true
+          assistantLine.reasoningOpen = true;
         }
-        assistantLine.reasoning = (assistantLine.reasoning ?? '') + chunk
-        void scrollToBottom()
+        assistantLine.reasoning = (assistantLine.reasoning ?? '') + chunk;
+        void scrollToBottom();
+      },
+      onToolFrame: (frame) => {
+        // 工具执行帧（契约 §6.1.1）：call 开新条目、result 回填结果（一一配对）
+        assistantLine.pending = false;
+        assistantLine.toolFrames ??= [];
+        const last = assistantLine.toolFrames[assistantLine.toolFrames.length - 1];
+        if (frame.kind === 'tool_call') {
+          assistantLine.toolFrames.push({ name: frame.name, summary: '', ok: true });
+        } else if (last && last.name === frame.name && last.summary === '') {
+          last.summary = frame.summary;
+          last.ok = frame.ok !== false;
+        } else {
+          // 兜底：没等到配对的 call（如断线重连），result 单独成条
+          assistantLine.toolFrames.push({
+            name: frame.name,
+            summary: frame.summary,
+            ok: frame.ok !== false,
+          });
+        }
+        void scrollToBottom();
       },
       onDone: () => {
-        assistantLine.pending = false
-        streaming.value = false
-        controller = null
+        assistantLine.pending = false;
+        streaming.value = false;
+        controller = null;
         // 首轮对话后刷新列表，让新会话及其自动标题出现在侧边栏
-        void loadConversations()
+        void loadConversations();
       },
       onError: (message) => {
-        showFailToast(message)
+        showFailToast(message);
         // 报错时移除还没产出任何内容的「思考中」气泡，避免假 loading 卡住
-        const idx = lines.value.indexOf(assistantLine)
+        const idx = lines.value.indexOf(assistantLine);
         if (idx !== -1 && assistantLine.content === '') {
-          lines.value.splice(idx, 1)
+          lines.value.splice(idx, 1);
         } else {
-          assistantLine.pending = false
+          assistantLine.pending = false;
         }
-        streaming.value = false
-        controller = null
-      }
-    })
+        streaming.value = false;
+        controller = null;
+      },
+    });
   } catch (error) {
-    showFailToast(error instanceof ApiError ? error.message : '发送失败')
-    const idx = lines.value.indexOf(assistantLine)
+    showFailToast(error instanceof ApiError ? error.message : '发送失败');
+    const idx = lines.value.indexOf(assistantLine);
     if (idx !== -1) {
-      lines.value.splice(idx, 1)
+      lines.value.splice(idx, 1);
     }
-    streaming.value = false
+    streaming.value = false;
   }
 }
 
 function onStop(): void {
-  controller?.close()
-  controller = null
-  streaming.value = false
+  controller?.close();
+  controller = null;
+  streaming.value = false;
 }
 
-onMounted(initChat)
+/** 工具折叠条标题：执行中 / 已完成 N 个工具调用 */
+function toolFramesLabel(frames: ToolFrameItem[]): string {
+  const pendingCount = frames.filter((item) => item.summary === '').length;
+  return pendingCount > 0
+    ? `正在执行工具（${frames.length}）…`
+    : `已执行 ${frames.length} 个工具调用`;
+}
+
+/** 工具名 → 中文提示（与 agent 工具名对齐） */
+const TOOL_LABELS: Record<string, string> = {
+  query_bill_summary: '查询账单汇总',
+  parse_bill_intent: '解析记账意图',
+  draft_diary: '生成日记草稿',
+};
+
+function toolCallLabel(name: string): string {
+  return TOOL_LABELS[name] ?? name;
+}
+
+onMounted(initChat);
 </script>
 
 <template>
@@ -289,7 +338,11 @@ onMounted(initChat)
       </template>
     </van-nav-bar>
 
-    <div ref="scroller" class="relative flex-1 overflow-y-auto px-4 pb-4" @scroll.passive="onScrollerScroll">
+    <div
+      ref="scroller"
+      class="relative flex-1 overflow-y-auto px-4 pb-4"
+      @scroll.passive="onScrollerScroll"
+    >
       <van-loading v-if="loadingHistory" class="py-16" vertical>加载中…</van-loading>
 
       <div v-else class="flex flex-col gap-4 pt-3">
@@ -321,11 +374,44 @@ onMounted(initChat)
             "
           >
             <span
-              v-if="line.role === 'assistant' && line.pending && line.content === '' && !line.reasoning"
+              v-if="
+                line.role === 'assistant' && line.pending && line.content === '' && !line.reasoning
+              "
               class="flex items-center gap-1.5 text-ink-3"
             >
               <van-loading :size="14" />思考中…
             </span>
+            <!-- 工具执行折叠条（B2 接缝）：查账/意图解析等执行提示 + 结果摘要 -->
+            <template v-else-if="line.role === 'assistant' && line.toolFrames?.length">
+              <button
+                type="button"
+                class="pressable -my-0.5 mb-1.5 flex items-center gap-1 text-caption text-ink-3"
+                @click="line.toolFramesOpen = !line.toolFramesOpen"
+              >
+                <LineIcon
+                  name="chevRight"
+                  :size="12"
+                  class="transition-transform"
+                  :class="line.toolFramesOpen ? 'rotate-90' : ''"
+                />
+                {{ toolFramesLabel(line.toolFrames) }}
+              </button>
+              <ul
+                v-if="line.toolFramesOpen"
+                class="mb-1.5 space-y-1 border-l-2 border-line pl-2 text-caption"
+              >
+                <li
+                  v-for="(tf, tfIdx) in line.toolFrames"
+                  :key="tfIdx"
+                  class="flex items-start gap-1"
+                >
+                  <span :class="tf.ok ? 'text-ink-3' : 'text-danger'">{{ tf.ok ? '✓' : '✕' }}</span>
+                  <span class="text-ink-2">{{ toolCallLabel(tf.name) }}</span>
+                  <span :class="tf.ok ? 'text-ink-3' : 'text-danger'">{{ tf.summary }}</span>
+                </li>
+              </ul>
+              <template v-if="line.content">{{ line.content }}</template>
+            </template>
             <!-- 思考型模型：推理过程折叠面板（DeepSeek-R1 风格） -->
             <template v-else-if="line.role === 'assistant' && line.reasoning">
               <button
@@ -346,7 +432,9 @@ onMounted(initChat)
               <p
                 v-if="line.reasoningOpen"
                 class="reasoning-body whitespace-pre-wrap border-l-2 border-line pl-2 text-caption leading-relaxed text-ink-3"
-              >{{ line.reasoning }}</p>
+              >
+                {{ line.reasoning }}
+              </p>
               <template v-if="line.content">{{ line.content }}</template>
             </template>
             <template v-else>{{ line.content }}</template>
@@ -409,7 +497,8 @@ onMounted(initChat)
       @create="onCreateConversation"
       @delete="onDeleteConversation"
       @rename="onRenameConversation"
-    />  </div>
+    />
+  </div>
 </template>
 
 <style scoped>

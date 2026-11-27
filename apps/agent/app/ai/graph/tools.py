@@ -22,7 +22,7 @@ import json
 import logging
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
 
@@ -81,6 +81,7 @@ def _clip_summary(summary: str) -> str:
 
 
 # ── 工具注册表 ──
+
 
 # 工具元数据：LLM function-calling schema + 执行函数签名统一登记，nodes.py 据此拼 tools 数组。
 # exec 签名固定为 (user_id: int, args: dict) -> ToolResult，userId 注入不经过 LLM。
@@ -146,11 +147,7 @@ def query_bill_summary(user_id: int, args: dict) -> ToolResult:
             data={"entries": [], "count": 0, "totalIncome": 0, "totalExpense": 0},
         )
 
-    matched = [
-        e
-        for e in entries
-        if _matches_category(e, category_id) and _matches_keyword(e, keyword)
-    ]
+    matched = [e for e in entries if _matches_category(e, category_id) and _matches_keyword(e, keyword)]
 
     total_income = round(sum(e.amount for e in matched if e.type == "INCOME"), 2)
     total_expense = round(sum(e.amount for e in matched if e.type == "EXPENSE"), 2)
@@ -205,8 +202,18 @@ QUERY_BILL_SUMMARY_SPEC = ToolSpec(
 
 # 中文数字映射（覆盖常见口语：十二、两块、十八）
 _CN_NUM = {
-    "零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
-    "六": 6, "七": 7, "八": 8, "九": 9, "十": 10,
+    "零": 0,
+    "一": 1,
+    "二": 2,
+    "两": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
+    "十": 10,
 }
 
 # 方向词表（income 显式命中才算收入，默认支出）
@@ -215,15 +222,36 @@ _EXPENSE_WORDS = ("花", "买", "付", "消费", "缴", "充")
 
 # 常见中文类目关键词 → 展示名（仅提示，前端确认卡允许用户改）
 _CATEGORY_HINTS = [
-    ("打车", "交通"), ("地铁", "交通"), ("公交", "交通"), ("加油", "交通"),
-    ("午饭", "餐饮"), ("晚饭", "餐饮"), ("早饭", "餐饮"), ("早茶", "餐饮"),
-    ("外卖", "餐饮"), ("奶茶", "餐饮"), ("咖啡", "餐饮"), ("吃饭", "餐饮"),
-    ("晚餐", "餐饮"), ("午餐", "餐饮"), ("早餐", "餐饮"), ("宵夜", "餐饮"),
-    ("超市", "购物"), ("淘宝", "购物"), ("京东", "购物"), ("买衣", "购物"),
-    ("房租", "居住"), ("水电", "居住"), ("话费", "居住"),
-    ("电影", "娱乐"), ("游戏", "娱乐"), ("旅游", "娱乐"),
-    ("书", "学习"), ("课程", "学习"),
-    ("红包", "人情"), ("礼物", "人情"),
+    ("打车", "交通"),
+    ("地铁", "交通"),
+    ("公交", "交通"),
+    ("加油", "交通"),
+    ("午饭", "餐饮"),
+    ("晚饭", "餐饮"),
+    ("早饭", "餐饮"),
+    ("早茶", "餐饮"),
+    ("外卖", "餐饮"),
+    ("奶茶", "餐饮"),
+    ("咖啡", "餐饮"),
+    ("吃饭", "餐饮"),
+    ("晚餐", "餐饮"),
+    ("午餐", "餐饮"),
+    ("早餐", "餐饮"),
+    ("宵夜", "餐饮"),
+    ("超市", "购物"),
+    ("淘宝", "购物"),
+    ("京东", "购物"),
+    ("买衣", "购物"),
+    ("房租", "居住"),
+    ("水电", "居住"),
+    ("话费", "居住"),
+    ("电影", "娱乐"),
+    ("游戏", "娱乐"),
+    ("旅游", "娱乐"),
+    ("书", "学习"),
+    ("课程", "学习"),
+    ("红包", "人情"),
+    ("礼物", "人情"),
 ]
 
 _DATE_RE = re.compile(r"(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})[日]?")
@@ -440,8 +468,7 @@ DRAFT_DIARY_SPEC = ToolSpec(
 
 # 工具注册表：B3 追加 parse_bill_intent / draft_diary 两个解析型工具，不改结构。
 _TOOLS: dict[str, ToolSpec] = {
-    spec.name: spec
-    for spec in (QUERY_BILL_SUMMARY_SPEC, PARSE_BILL_INTENT_SPEC, DRAFT_DIARY_SPEC)
+    spec.name: spec for spec in (QUERY_BILL_SUMMARY_SPEC, PARSE_BILL_INTENT_SPEC, DRAFT_DIARY_SPEC)
 }
 
 
@@ -589,9 +616,7 @@ def _entry_to_dict(entry: LedgerEntry) -> dict:
     }
 
 
-def _build_summary(
-    start: date, end: date, total_income: float, total_expense: float, count: int
-) -> str:
+def _build_summary(start: date, end: date, total_income: float, total_expense: float, count: int) -> str:
     period = f"{start.isoformat()}~{end.isoformat()}"
     return f"{period} 共{count}笔，收入{total_income:.2f}，支出{total_expense:.2f}"
 

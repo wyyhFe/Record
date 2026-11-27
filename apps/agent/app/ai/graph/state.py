@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import operator
 from typing import Annotated, Any
 
 from langchain_core.messages import AnyMessage
@@ -20,6 +21,10 @@ class GraphState(dict[str, Any]):
 
     # 对话消息流（reducer 合并追加）
     messages: Annotated[list[AnyMessage], add_messages]
+
+    # 工具 SSE 帧暂存（契约 6.1.1）：tool 节点产出的 tool_call/tool_result 帧字符串，
+    # service 桥接层消费后清空。不走 add_messages —— 帧不是对话消息，不进历史。
+    pending_tool_frames: Annotated[list[str], operator.add]
 
     # ── 请求上下文（不参与消息合并）──
     account_id: int
@@ -42,4 +47,5 @@ def initial_state(
         account_id=account_id,
         conversation_id=conversation_id,
         request_model=request_model,
+        pending_tool_frames=[],
     )

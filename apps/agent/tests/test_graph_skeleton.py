@@ -22,16 +22,17 @@ class _FakeProvider:
         return requested_model or "fake-model"
 
 
+class _FakeModel:
+    def invoke(self, messages):
+        assert messages[-1].content == "你好"
+        return AIMessageChunk(content="我是 fake 回复!")
+
+
 def test_graph_runs_and_appends_ai_message(monkeypatch):
-    """START→chatbot→END 跑通，AI 回复进 messages（mock 模型，不依赖真实供应商）。"""
+    """START→chatbot→(无 tool_calls)→END 跑通，AI 回复进 messages（mock 模型，不依赖真实供应商）。"""
     import app.ai.graph.nodes as nodes
 
-    class _FakeModel:
-        def invoke(self, messages):
-            assert messages[-1].content == "你好"
-            return AIMessageChunk(content="我是 fake 回复!")
-
-    monkeypatch.setattr(nodes, "build_chat_model", lambda provider: _FakeModel())
+    monkeypatch.setattr(nodes, "build_chat_model", lambda provider, tools=None: _FakeModel())
     graph = build_graph()
     state = initial_state(1, "c1", "你好", None)
     config = {"configurable": {"graph_provider": _FakeProvider()}}
@@ -113,10 +114,14 @@ def test_stream_chat_graph_path(monkeypatch, tmp_path):
     monkeypatch.setattr(svc, "_session_factory", lambda: _Factory())
     monkeypatch.setattr(svc.call_log_mod, "save_chat_call_log", lambda *a, **k: None)
 
-    # mock 图：返回固定增量流
-    def fake_stream_graph_frames(provider, request_model, system_prompt, user_prompt):
+    # mock 图：返回固定增量流（B2 起签名带 account_id/conversation_id/session_factory）
+    def fake_stream_graph_frames(
+        provider, request_model, system_prompt, user_prompt, account_id, conversation_id, session_factory
+    ):
         assert system_prompt
         assert user_prompt == "hello"
+        assert account_id == 7
+        assert conversation_id == "c9"
         yield ("reasoning", "思考")
         yield ("content", "回答")
         yield ("content", "完毕")

@@ -87,6 +87,12 @@ class Settings(BaseSettings):
     # ── AI 推荐标签 ──
     tag_suggest_count: int = 12
 
+    # ── LangGraph 图执行路径（Batch 1）──
+    # True：聊天走 LangGraph 图；False：保留 gateway 直连旧路径（回归基线开关）。
+    graph_chat_enabled: bool = True
+    # 图内模型聊天超时（秒）；未配置时回落 chat_timeout_ms。
+    graph_chat_timeout_seconds: float = 60.0
+
     @property
     def chat_timeout_seconds(self) -> float:
         return self.chat_timeout_ms / 1000.0

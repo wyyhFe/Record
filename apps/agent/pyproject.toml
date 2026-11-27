@@ -24,6 +24,8 @@ dependencies = [
     "python-multipart>=0.0.9",
     # 会话记忆（与 Java spring.data.redis 共用同一套 Redis 实例）
     "redis>=5.0",
+    "langgraph>=0.2",
+    "langchain-openai>=0.2",
 ]
 
 [project.optional-dependencies]

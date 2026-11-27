@@ -12,6 +12,7 @@ import {
   streamAiChat,
 } from '@/api/ai';
 import { ApiError } from '@/api/request';
+import AiMarkdown from '@/components/ai/AiMarkdown.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import LineIcon from '@/components/ui/LineIcon.vue';
 import type { AiConversationSummary, StreamController } from '@/types/domain';
@@ -428,12 +429,11 @@ onMounted(initChat);
                   />
                   {{ reasoningTitle(line) }}
                 </button>
-                <p
+                <AiMarkdown
                   v-if="line.reasoningOpen"
-                  class="reasoning-body whitespace-pre-wrap border-l-2 border-line pl-2 text-caption leading-relaxed text-ink-3"
-                >
-                  {{ line.reasoning }}
-                </p>
+                  class="reasoning-body border-l-2 border-line pl-2 text-caption leading-relaxed text-ink-3"
+                  :text="line.reasoning"
+                />
               </template>
               <!-- 工具执行折叠条（B2 接缝）：执行中 title 显示"上下文补充"动态提示 -->
               <template v-if="line.role === 'assistant' && line.toolFrames?.length">
@@ -465,7 +465,8 @@ onMounted(initChat);
                   </li>
                 </ul>
               </template>
-              <template v-if="line.content">{{ line.content }}</template>
+              <!-- 正文 markdown 渲染：AI 返回的加粗/斜体/列表/代码块按样式展示，不裸吐符号 -->
+              <AiMarkdown v-if="line.content" :text="line.content" />
             </template>
           </div>
         </div>

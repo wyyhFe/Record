@@ -33,7 +33,33 @@ logger = logging.getLogger("record.ai.graph.nodes")
 MAX_TOOL_ROUNDS = 6
 
 
-def build_chat_model(provider: Any, tools: list[dict] | None = None) -> ChatOpenAI:
+class ReasoningAwareChatOpenAI(ChatOpenAI):
+    """把上游 reasoning 增量补回 additional_kwargs 的 ChatOpenAI。
+
+    langchain-openai 的 _convert_delta_to_message_chunk 不提取 delta.reasoning_content
+    （DeepSeek-R1 / sensenova 等思考型模型的 OpenAI 兼容字段），导致图路径 reasoning
+    帧丢失（gateway 直连路径自己解析 SSE 不受影响）。这里在流式 chunk 转换后把该字段
+    塞回 additional_kwargs.reasoning_content，service._extract_graph_frame_kind 已支持读取。
+    """
+
+    def _convert_chunk_to_generation_chunk(  # noqa: D102 - 覆写内部钩子
+        self,
+        chunk: dict,
+        default_chunk_class: type,
+        base_generation_info: dict | None,
+    ) -> Any:
+        generation = super()._convert_chunk_to_generation_chunk(chunk, default_chunk_class, base_generation_info)
+        if generation is None:
+            return None
+        choices = chunk.get("choices") or []
+        delta = choices[0].get("delta") or {} if choices else {}
+        reasoning = delta.get("reasoning_content") or delta.get("reasoning")
+        if isinstance(reasoning, str) and reasoning:
+            generation.message.additional_kwargs["reasoning_content"] = reasoning
+        return generation
+
+
+def build_chat_model(provider: Any, tools: list[dict] | None = None) -> ReasoningAwareChatOpenAI:
     """由解析后的供应商对象构造 ChatOpenAI（OpenAI 兼容端点直连）。
 
     - Anthropic 协议供应商当前不进图路径（service 层分流），此处只处理 openai-compatible。
@@ -52,7 +78,7 @@ def build_chat_model(provider: Any, tools: list[dict] | None = None) -> ChatOpen
     }
     if tools:
         kwargs["tools"] = tools
-    return ChatOpenAI(**kwargs)
+    return ReasoningAwareChatOpenAI(**kwargs)
 
 
 def _tool_round(state: GraphState) -> int:

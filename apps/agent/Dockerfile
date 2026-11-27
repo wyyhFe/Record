@@ -11,11 +11,31 @@ FROM python:3.12-slim AS build
 WORKDIR /build
 
 # 先装 uv（ astral 官方镜像内置更快，但 slim 里 pip 装 uv 也足够）
-RUN pip install --no-cache-dir uv
+# PIP_INDEX_URL 可在构建时注入国内镜像（如 https://pypi.tuna.tsinghua.edu.cn/simple），默认官方源
+ARG PIP_INDEX_URL=https://pypi.org/simple
+RUN pip install --no-cache-dir --index-url "${PIP_INDEX_URL}" uv
 
 # 先拷依赖清单单独装依赖：源码变动时依赖层走缓存，增量构建更快
+# 注意：venv 必须放在 /app/.venv —— 运行阶段的最终路径。uv 写入的入口脚本 shebang
+# 是绝对路径（如 #!/build/.venv/bin/python），若构建期路径与运行期不同，
+# COPY 到运行阶段后 shebang 指向不存在的路径，execve 报 "no such file or directory"。
 COPY pyproject.toml uv.lock* ./
-RUN uv sync --frozen --no-install-project --no-dev || uv sync --no-install-project --no-dev
+# UV_DEFAULT_INDEX 同样可注入国内镜像；uv sync 读 pyproject 依赖
+ARG UV_DEFAULT_INDEX=https://pypi.org/simple
+# --python /usr/local/bin/python3.12：venv 内 python symlink 与入口脚本 shebang
+# 都指向基础镜像解释器，两个阶段均为 python:3.12-slim，运行期存在
+RUN UV_PROJECT_ENVIRONMENT=/app/.venv UV_DEFAULT_INDEX="${UV_DEFAULT_INDEX}" \
+      uv sync --frozen --no-install-project --no-dev --python /usr/local/bin/python3.12 \
+    || UV_PROJECT_ENVIRONMENT=/app/.venv UV_DEFAULT_INDEX="${UV_DEFAULT_INDEX}" \
+      uv sync --no-install-project --no-dev --python /usr/local/bin/python3.12
+
+# 自检：uvicorn 存在 + shebang 指向的解释器真实存在（uv 生成的入口脚本 shebang
+# 是 venv 内 python 的绝对路径，如 #!/app/.venv/bin/python；运行阶段该路径必须可执行）
+RUN head -1 /app/.venv/bin/uvicorn | grep -q '^#!' \
+    && SHEBANG="$(head -1 /app/.venv/bin/uvicorn | cut -c3-)" \
+    && test -x "$SHEBANG" \
+    || (echo 'FATAL: uvicorn missing or bad shebang in /app/.venv' \
+        && head -1 /app/.venv/bin/uvicorn && ls -la /app/.venv/bin && exit 1)
 
 # 再拷源码
 COPY alembic.ini ./
@@ -34,8 +54,8 @@ ENV TZ=Asia/Shanghai \
 
 WORKDIR /app
 
-# 从构建阶段搬已装好的虚拟环境
-COPY --from=build /build/.venv /app/.venv
+# 从构建阶段搬已装好的虚拟环境（路径与构建期一致，shebang 不再漂移）
+COPY --from=build /app/.venv /app/.venv
 COPY --from=build /build/alembic.ini /app/alembic.ini
 COPY --from=build /build/alembic /app/alembic
 COPY --from=build /build/app /app/app

@@ -416,7 +416,9 @@ class BillAnalysisService:
             result = BillAnalysisResponse.model_validate_json(data)
         except (ValueError, TypeError) as e:
             logger.error("解析 result_json 失败，record_id=%s", record_id, exc_info=e)
-            raise BusinessException(ErrorCode.NOT_FOUND, "分析详情数据异常")
+            raise BusinessException(
+                ErrorCode.NOT_FOUND, "分析详情数据异常"
+            ) from e
         result.created_at = created or result.created_at
         return result
 

@@ -42,7 +42,8 @@ def _insert(
     try:
         sql = text(
             "INSERT INTO biz_ai_call_log "
-            "(id, account_id, scene, provider, model, conversation_id, success_flag, duration_ms, error_message, called_at) "
+            "(id, account_id, scene, provider, model, conversation_id, "
+            "success_flag, duration_ms, error_message, called_at) "
             "VALUES (:id, :uid, :scene, :provider, :model, :cid, :ok, :dur, :err, :at)"
         )
         params: dict[str, Any] = {

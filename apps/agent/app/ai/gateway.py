@@ -67,7 +67,7 @@ class AiGateway:
         requested_model: str | None,
         system_prompt: str,
         user_prompt: str,
-    ) -> Iterator[str]:
+    ) -> Iterator[tuple[str, str]]:
         """流式产出 token；返回后由调用方判断是否为空回复。
 
         增量用 ``("reasoning", text)`` / ``("content", text)`` 二元组区分思考与正文：

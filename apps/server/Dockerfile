@@ -12,10 +12,19 @@ WORKDIR /build
 
 # 先拷 pom 单独跑依赖解析：源码变动时依赖层走缓存，增量构建更快
 COPY pom.xml ./
-RUN mvn -B -ntp dependency:go-offline
+# MAVEN_CENTRAL_MIRROR 可在构建时注入国内镜像（阿里云等），默认官方 Central。
+# settings.xml 始终生成：有镜像走镜像，没有则是标准配置（mirrorOf 无法匹配任何仓库）。
+ARG MAVEN_CENTRAL_MIRROR=
+RUN mkdir -p /root/.m2 \
+    && if [ -n "${MAVEN_CENTRAL_MIRROR}" ]; then \
+         printf '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"><mirrors><mirror><id>mirror</id><mirrorOf>central</mirrorOf><url>%s</url></mirror></mirrors></settings>' "${MAVEN_CENTRAL_MIRROR}" > /root/.m2/settings.xml; \
+       else \
+         printf '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"/>' > /root/.m2/settings.xml; \
+       fi \
+    && mvn -B -ntp -s /root/.m2/settings.xml dependency:go-offline
 
 COPY src ./src
-RUN mvn -B -ntp package -DskipTests \
+RUN mvn -B -ntp -s /root/.m2/settings.xml package -DskipTests \
     && cp target/*.jar app.jar
 
 # ---------- 运行阶段 ----------

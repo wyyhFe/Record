@@ -145,7 +145,8 @@ def stream_rewrite(
     reply_parts: list[str] = []
     try:
         prompt = prompts_loader.build_rewrite_prompt(text.strip(), normalized_mode)
-        for kind, text in gateway.chat_stream(provider, request_model, prompts_loader.get_rewrite_system_prompt(), prompt):
+        system_prompt = prompts_loader.get_rewrite_system_prompt()
+        for kind, text in gateway.chat_stream(provider, request_model, system_prompt, prompt):
             if kind == "content":
                 reply_parts.append(text)
                 yield format_sse("message", text)

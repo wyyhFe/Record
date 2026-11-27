@@ -3,7 +3,6 @@ package com.record.modules.dashboard.service.impl;
 import com.record.modules.checkin.mapper.CheckinRecordMapper;
 import com.record.modules.dashboard.model.vo.DashboardStatsVO;
 import com.record.modules.diary.mapper.DiaryMapper;
-import com.record.modules.knowledge.mapper.KnowledgeBaseMapper;
 import com.record.modules.ledger.mapper.LedgerEntryMapper;
 import com.record.modules.memorial.mapper.MemorialDayMapper;
 import com.record.modules.user.mapper.UserMapper;
@@ -13,8 +12,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.jdbc.core.JdbcTemplate;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,7 +32,7 @@ class DashboardServiceImplTest {
     @Mock
     private MemorialDayMapper memorialDayMapper;
     @Mock
-    private KnowledgeBaseMapper knowledgeBaseMapper;
+    private JdbcTemplate jdbcTemplate;
 
     @InjectMocks
     private DashboardServiceImpl dashboardService;
@@ -45,7 +45,8 @@ class DashboardServiceImplTest {
         when(checkinRecordMapper.selectCount(null)).thenReturn(100L);
         when(ledgerEntryMapper.selectCount(null)).thenReturn(50L);
         when(memorialDayMapper.selectCount(null)).thenReturn(5L);
-        when(knowledgeBaseMapper.selectCount(null)).thenReturn(3L);
+        when(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM biz_knowledge_base", Long.class))
+                .thenReturn(3L);
 
         DashboardStatsVO stats = dashboardService.getStats();
 
@@ -65,7 +66,8 @@ class DashboardServiceImplTest {
         when(checkinRecordMapper.selectCount(null)).thenReturn(0L);
         when(ledgerEntryMapper.selectCount(null)).thenReturn(0L);
         when(memorialDayMapper.selectCount(null)).thenReturn(0L);
-        when(knowledgeBaseMapper.selectCount(null)).thenReturn(0L);
+        when(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM biz_knowledge_base", Long.class))
+                .thenReturn(0L);
 
         DashboardStatsVO stats = dashboardService.getStats();
 

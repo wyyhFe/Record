@@ -2,6 +2,22 @@
 
 All notable changes to lifeRecord are documented in this file.
 
+# [v1.1.0](https://github.com/wyyhFe/Record/compare/v1.0.1...v1.1.0) (2026-11-26)
+
+## ✨ New Features
+- [`b9c3c19`](https://github.com/wyyhFe/Record/commit/b9c3c19)  feat(agent): 新增 AI 域服务骨架（域分割第一步） 
+- [`b68cf4c`](https://github.com/wyyhFe/Record/commit/b68cf4c)  feat(agent): 会话/聊天/润写 SSE 能力（域分割第二步） 
+- [`6bc1d54`](https://github.com/wyyhFe/Record/commit/6bc1d54)  feat(knowledge): 新增知识库 + RAG 检索（域分割第三步） 
+- [`ae19629`](https://github.com/wyyhFe/Record/commit/ae19629)  feat(provider): 新增供应商管理 CRUD + 连通性测试（域分割第四步） 
+- [`fa553e4`](https://github.com/wyyhFe/Record/commit/fa553e4)  feat!: 删除 Java AI/知识库模块，域移交 Python 并补齐账单分析（域分割第五步） 
+- [`809bdca`](https://github.com/wyyhFe/Record/commit/809bdca)  feat(web): 前端 AI/知识库接口切换到 /agent 域（域分割第七步） 
+- [`8880d5c`](https://github.com/wyyhFe/Record/commit/8880d5c)  feat!: AI 域整体迁移至 Python agent（域分割 feat/python-agent 合入 main） 
+- [`deab326`](https://github.com/wyyhFe/Record/commit/deab326)  feat(ai): AI 助手会话/账单分析/模型设置全面完善 
+
+## 🐛 Bug Fixes
+- [`dce2937`](https://github.com/wyyhFe/Record/commit/dce2937)  fix(agent): 401/403 统一返回 ApiResponse 信封（对齐 Java，前端 code 解析） 
+- [`7b21473`](https://github.com/wyyhFe/Record/commit/7b21473)  fix(agent): SSE 端点异常全兜底转 event:error 帧，杜绝逃逸成 JSON
+
 # [v1.0.1](https://github.com/wyyhFe/Record/compare/v1.0.0...v1.0.1) (2026-11-25)
 
 # v1.0.0 (2026-11-25)

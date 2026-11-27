@@ -372,29 +372,29 @@ onMounted(initChat)
     </Transition>
 
     <div class="chat-input-bar shrink-0 border-t border-line bg-surface px-3 pt-2.5">
-      <div class="flex items-center gap-0 rounded-full border border-line bg-page py-2 pl-4 pr-1">
+      <div class="flex h-11 items-center gap-0 rounded-full border border-line bg-page pl-4 pr-1">
         <input
           v-model="input"
-          class="h-8 min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-ink-4"
+          class="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-ink-4"
           placeholder="继续和 AI 聊聊…"
           @keyup.enter="onSend"
         />
         <button
           v-if="streaming"
-          class="pressable flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-hover text-danger"
+          class="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-hover text-danger"
           type="button"
           @click="onStop"
         >
-          <LineIcon name="close" :size="15" />
+          <LineIcon name="close" :size="17" />
         </button>
         <button
           v-else
-          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-btn disabled:opacity-40"
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-btn disabled:opacity-40"
           type="button"
           :disabled="input.trim() === ''"
           @click="onSend"
         >
-          <LineIcon name="send" :size="16" />
+          <LineIcon name="send" :size="18" />
         </button>
       </div>
     </div>

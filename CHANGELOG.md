@@ -2,6 +2,17 @@
 
 All notable changes to lifeRecord are documented in this file.
 
+# [v1.2.0](https://github.com/wyyhFe/Record/compare/v1.1.1...v1.2.0) (2026-11-27)
+
+## ✨ New Features
+- [`07f6eae`](https://github.com/wyyhFe/Record/commit/07f6eae)  feat: AI reasoning 持久化/标签 AI 建议/写日记页与详情页重构等批次改动 
+- [`afb0814`](https://github.com/wyyhFe/Record/commit/afb0814)  feat(diary): 详情页点赞状态/互动重构 + 导航滚动分割 
+- [`9e0f694`](https://github.com/wyyhFe/Record/commit/9e0f694)  feat(tags): 推荐标签自动生成/换一批 + 记账标签收支类型 + AI 输入发送贴边 
+
+## 🐛 Bug Fixes
+- [`67adc6c`](https://github.com/wyyhFe/Record/commit/67adc6c)  fix(docker): compose 必填校验文案改英文 + 新增分支验证制纪律 
+- [`998db7d`](https://github.com/wyyhFe/Record/commit/998db7d)  fix(docker): 容器连接信息统一 env 取值 + 占位注释 + 纪律补充
+
 # [v1.1.1](https://github.com/wyyhFe/Record/compare/v1.1.0...v1.1.1) (2026-11-27)
 
 ## 🐛 Bug Fixes

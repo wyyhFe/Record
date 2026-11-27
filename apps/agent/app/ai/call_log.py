@@ -20,6 +20,9 @@ _SCENE_CHAT_STREAM = "CHAT_STREAM"
 _SCENE_DIARY_REWRITE = "DIARY_REWRITE"
 _SCENE_BILL_ANALYSIS = "BILL_ANALYSIS"
 _SCENE_TAG_SUGGEST = "TAG_SUGGEST"
+# Batch 2：LangGraph agent 工具调用（scene=AGENT_TOOL）。
+# 表结构复用：provider 列存工具名（tool_name），model 列本场景为空。
+_SCENE_AGENT_TOOL = "AGENT_TOOL"
 
 
 def _truncate(value: str | None, max_len: int) -> str | None:
@@ -129,6 +132,33 @@ def save_bill_analysis_call_log(
         provider=provider_tag,
         model=model,
         conversation_id=None,
+        success=success,
+        duration_ms=duration_ms,
+        error_message=error_message,
+    )
+
+
+def save_agent_tool_call_log(
+    session_factory: Callable[[], Any],
+    *,
+    user_id: int,
+    tool_name: str,
+    success: bool,
+    duration_ms: int | None,
+    error_message: str | None,
+    conversation_id: str | None = None,
+) -> None:
+    """LangGraph agent 工具调用日志（Batch 2）。
+
+    复用 biz_ai_call_log：scene=AGENT_TOOL，provider 列存工具名（VARCHAR(32) 内）。
+    """
+    _insert(
+        session_factory,
+        account_id=user_id,
+        scene=_SCENE_AGENT_TOOL,
+        provider=tool_name,
+        model=None,
+        conversation_id=conversation_id,
         success=success,
         duration_ms=duration_ms,
         error_message=error_message,

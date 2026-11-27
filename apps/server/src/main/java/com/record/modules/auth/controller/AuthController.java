@@ -2,6 +2,7 @@ package com.record.modules.auth.controller;
 
 import com.record.common.context.AccountContext;
 import com.record.common.config.AppProperties;
+import com.record.common.exception.AuthException;
 import com.record.common.model.ApiResponse;
 import com.record.modules.auth.model.DeviceContext;
 import com.record.modules.auth.model.OAuthStateContext;
@@ -154,14 +155,24 @@ public class AuthController {
     @Operation(summary = "OAuth 回调（按 state 意图分流：登录 / 绑定 / 找回核验，结果 302 回前端）")
     @GetMapping("/{provider}/callback")
     public void callback(@PathVariable String provider,
-                         @RequestParam String state,
-                         @RequestParam String code,
+                         @RequestParam(required = false) String state,
+                         @RequestParam(required = false) String code,
+                         @RequestParam(required = false) String error,
+                         @RequestParam(name = "error_description", required = false) String errorDescription,
                          HttpServletRequest request,
                          HttpServletResponse response) throws IOException {
         AppProperties.OAuth oauth = appProperties.getOauth();
-        OAuthStateContext context = oAuthStateService.consume(state);
-        DeviceContext device = deviceContextResolver.resolve(request);
+        OAuthStateContext context = null;
         try {
+            // state 先消费：只有拿到意图才知道失败时该回跳哪个前端页面
+            context = oAuthStateService.consume(state);
+            if (code == null || code.isBlank()) {
+                // 用户在第三方授权页点了取消，provider 会回 error 而不是 code
+                throw new AuthException(error == null || error.isBlank()
+                        ? "未返回授权码，请重新发起"
+                        : "第三方授权未完成：" + (errorDescription == null ? error : errorDescription));
+            }
+            DeviceContext device = deviceContextResolver.resolve(request);
             switch (context.getIntent()) {
                 case LOGIN -> {
                     AuthTokenVO token = authService.oauthLogin(provider, code, device);
@@ -189,10 +200,25 @@ public class AuthController {
             }
         } catch (Exception e) {
             // 回调链路是浏览器跳转，失败也要落回前端页面（带错误信息），而不是返回 JSON
-            log.warn("[auth] OAuth 回调处理失败 provider={} intent={}", provider, context.getIntent(), e);
-            String query = "success=false&message=" + encode(e.getMessage() == null ? "处理失败" : e.getMessage());
-            response.sendRedirect(oauth.getFrontendBindResultUrl() + "?" + query);
+            log.warn("[auth] OAuth 回调处理失败 provider={} intent={}",
+                    provider, context == null ? null : context.getIntent(), e);
+            String message = e.getMessage() == null ? "处理失败" : e.getMessage();
+            response.sendRedirect(failureRedirectUrl(oauth, context) + "?success=false&message=" + encode(message));
         }
+    }
+
+    /** 回调失败时按 state 意图回跳对应前端结果页；state 无效（拿不到意图）时按 H5 登录回调页兜底。 */
+    private String failureRedirectUrl(AppProperties.OAuth oauth, OAuthStateContext context) {
+        if (context == null) {
+            return oauth.getFrontendCallbackUrl();
+        }
+        return switch (context.getIntent()) {
+            case BIND -> oauth.getFrontendBindResultUrl();
+            case RESET_PASSWORD -> oauth.getFrontendResetPasswordUrl();
+            case LOGIN -> context.getClient() == OAuthStateContext.Client.ADMIN
+                    ? oauth.getFrontendAdminCallbackUrl()
+                    : oauth.getFrontendCallbackUrl();
+        };
     }
 
     // =====================================================================

@@ -16,6 +16,12 @@ const router = useRouter()
 const newPassword = ref('')
 const confirmPassword = ref('')
 const submitting = ref(false)
+/** 后端 OAuth 核验失败时 302 回来带 success=false&message=，此时没有 resetToken，直接展示错误态 */
+const failMessage = ref(
+  route.query.success === 'false'
+    ? (typeof route.query.message === 'string' && route.query.message) || '第三方身份核验失败，请重新找回'
+    : ''
+)
 
 function resetToken(): string {
   const token = route.query.resetToken
@@ -58,7 +64,7 @@ async function onSubmit(): Promise<void> {
       <p class="mt-1 text-caption text-ink-3">重置成功后所有设备需重新登录</p>
     </header>
 
-    <van-form @submit="onSubmit">
+    <van-form v-if="!failMessage" @submit="onSubmit">
       <van-cell-group inset>
         <van-field
           v-model="newPassword"
@@ -91,5 +97,14 @@ async function onSubmit(): Promise<void> {
         </van-button>
       </div>
     </van-form>
+
+    <div v-else class="card mt-8 px-4 py-10 text-center">
+      <van-icon name="warning" size="44" color="var(--color-warning)" />
+      <p class="mt-4 text-body font-medium text-ink">身份核验未通过</p>
+      <p class="mt-1 text-caption text-ink-3">{{ failMessage }}</p>
+      <RouterLink class="mt-6 block" to="/forgot">
+        <van-button round plain type="primary">重新找回密码</van-button>
+      </RouterLink>
+    </div>
   </div>
 </template>

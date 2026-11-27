@@ -17,6 +17,55 @@ REWRITE_SYSTEM_PROMPT_PATH = PROMPTS_DIR / "rewrite" / "system.md"
 
 DEFAULT_SYSTEM_PROMPT = "你是生活记录助手。"
 DEFAULT_REWRITE_SYSTEM_PROMPT = "你是日记润写助手。"
+DEFAULT_TAG_SUGGEST_SYSTEM_PROMPT = (
+    "你是标签推荐助手。根据用户记录的模块，推荐一批简洁、实用、可复用的标签。"
+    "只输出一个 JSON 字符串数组，不要任何解释、前缀或 Markdown 代码块。"
+)
+
+TAG_SUGGEST_MODULE_HINTS: dict[int, str] = {
+    1: "日记 / 生活记录：推荐覆盖日常场景的标签（如出行、饮食、情绪、运动、读书、工作、家庭、朋友聚会等），"
+    "偏生活化、可长期复用，单个标签 2 到 4 个汉字。",
+    2: "记账 / 账单：推荐覆盖常见收支分类场景的标签（如餐饮、交通、购物、居住、娱乐、医疗、工资、红包、旅行等），"
+    "偏消费/收入场景，单个标签 2 到 4 个汉字。",
+}
+
+_TAG_SUGGEST_PROMPT_TEMPLATE = (
+    "请为{module_hint}\n\n"
+    "【要求】\n"
+    "1. 推荐正好 {count} 个标签，去重，单个标签 2 到 4 个汉字。\n"
+    "2. 标签要通用、可复用，不要过于小众或一次性。\n"
+    "{existing_line}"
+    "3. 只输出一个 JSON 字符串数组，例如 [\"美食\", \"旅行\", \"运动\"]，不要任何解释或代码块标记。\n"
+    "{context_line}"
+)
+
+
+def get_tag_suggest_system_prompt() -> str:
+    return _load_prompt(
+        PROMPTS_DIR / "tag-suggest" / "system.md",
+        DEFAULT_TAG_SUGGEST_SYSTEM_PROMPT,
+    )
+
+
+def build_tag_suggest_prompt(
+    module_type: int,
+    count: int,
+    existing_tags: list[str],
+    context: str | None,
+) -> str:
+    module_hint = TAG_SUGGEST_MODULE_HINTS.get(module_type, TAG_SUGGEST_MODULE_HINTS[1])
+    existing_line = ""
+    if existing_tags:
+        existing_line = "2. 用户已有以下标签，不要重复推荐：" + "、".join(existing_tags) + "。\n"
+    context_line = ""
+    if context and context.strip():
+        context_line = "\n可参考用户最近的记录内容来让标签更贴合：\n" + context.strip() + "\n"
+    return _TAG_SUGGEST_PROMPT_TEMPLATE.format(
+        module_hint=module_hint,
+        count=count,
+        existing_line=existing_line,
+        context_line=context_line,
+    )
 
 REWRITE_MODES = {"polish", "expand", "shorten"}
 

@@ -84,6 +84,9 @@ class Settings(BaseSettings):
     bill_analysis_sample_limit: int = 12
     bill_analysis_summary_max_length: int = 1000
 
+    # ── AI 推荐标签 ──
+    tag_suggest_count: int = 12
+
     @property
     def chat_timeout_seconds(self) -> float:
         return self.chat_timeout_ms / 1000.0

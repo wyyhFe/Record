@@ -19,6 +19,7 @@ logger = logging.getLogger("record.ai.calllog")
 _SCENE_CHAT_STREAM = "CHAT_STREAM"
 _SCENE_DIARY_REWRITE = "DIARY_REWRITE"
 _SCENE_BILL_ANALYSIS = "BILL_ANALYSIS"
+_SCENE_TAG_SUGGEST = "TAG_SUGGEST"
 
 
 def _truncate(value: str | None, max_len: int) -> str | None:
@@ -138,3 +139,26 @@ def short_error_message(msg: str | None) -> str | None:
     if not msg or not msg.strip():
         return None
     return msg.strip()[:500]
+
+
+def save_tag_suggest_call_log(
+    session_factory: Callable[[], Any],
+    *,
+    user_id: int,
+    provider_tag: str | None,
+    model: str | None,
+    success: bool,
+    duration_ms: int | None,
+    error_message: str | None,
+) -> None:
+    _insert(
+        session_factory,
+        account_id=user_id,
+        scene=_SCENE_TAG_SUGGEST,
+        provider=provider_tag,
+        model=model,
+        conversation_id=None,
+        success=success,
+        duration_ms=duration_ms,
+        error_message=error_message,
+    )

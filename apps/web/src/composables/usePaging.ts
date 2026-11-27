@@ -1,4 +1,4 @@
-﻿import { ref } from 'vue'
+import { ref } from 'vue'
 
 import type { Pagination } from '@/types/api'
 
@@ -48,6 +48,9 @@ export function usePaging<T>(
   }
 
   async function refresh(): Promise<void> {
+    // 下拉刷新：先置 refreshing=true（van-pull-refresh 受控），再从第一页重拉。
+    // loadMore 的 finally 会把 loading/refreshing 复位，指示器正常收起。
+    refreshing.value = true
     page.value = 0
     finished.value = false
     await loadMore()
@@ -59,6 +62,7 @@ export function usePaging<T>(
     page.value = 0
     finished.value = false
     error.value = false
+    loading.value = false // 清掉上一次可能遗留的 loading，避免骨架屏卡住
     void loadMore()
   }
 

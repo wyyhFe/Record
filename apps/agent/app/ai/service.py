@@ -20,6 +20,7 @@ from app.ai.conversation_store import get_store
 from app.ai.gateway import AiGateway, get_gateway
 from app.ai.provider_registry import AiProviderRegistry, ResolvedAiProvider
 from app.common.response import BusinessException, ErrorCode
+from app.config import settings
 
 logger = logging.getLogger("record.ai.service")
 
@@ -73,6 +74,7 @@ def stream_chat(
     store.save_turn(account_id, conversation_id, ROLE_USER, message)
 
     reply_parts: list[str] = []
+    reasoning_parts: list[str] = []
     try:
         prompt = _build_chat_prompt(message, history_text)
         for kind, text in gateway.chat_stream(provider, request_model, prompts_loader.get_chat_system_prompt(), prompt):
@@ -81,6 +83,7 @@ def stream_chat(
                 yield format_sse("message", text)
             else:
                 # 思考型模型的 reasoning 增量：单独事件下发，前端可展示"思考中"过程
+                reasoning_parts.append(text)
                 yield format_sse("reasoning", text)
     except Exception as exc:  # noqa: BLE001 - 上游异常显式下发 error 事件
         call_log_mod.save_chat_call_log(
@@ -112,7 +115,7 @@ def stream_chat(
         yield format_sse("error", "模型思考过程过长，未生成正文内容，请重试或换个问法")
         return
 
-    store.save_turn(account_id, conversation_id, ROLE_ASSISTANT, reply)
+    store.save_turn(account_id, conversation_id, ROLE_ASSISTANT, reply, reasoning="".join(reasoning_parts).strip())
     call_log_mod.save_chat_call_log(
         session_factory,
         user_id=account_id,
@@ -200,6 +203,87 @@ def _build_chat_prompt(message: str, history_text: str) -> str:
         "当前用户消息：\n"
         f"{message}"
     )
+
+
+# ── AI 推荐标签 ──
+def suggest_tags(
+    account_id: int,
+    provider: ResolvedAiProvider,
+    model: str,
+    module_type: int,
+    existing_tags: list[str],
+    context: str | None,
+    request_model: str | None,
+) -> list[str]:
+    """按模块（1=日记 2=记账）生成推荐标签，排除用户已有标签。非流式，返回标签名列表。"""
+    gateway = get_gateway()
+    session_factory = _session_factory()
+    start = time.monotonic()
+    provider_tag = gateway.provider_tag(provider)
+
+    system_prompt = prompts_loader.get_tag_suggest_system_prompt()
+    user_prompt = prompts_loader.build_tag_suggest_prompt(
+        module_type, settings.tag_suggest_count, existing_tags, context
+    )
+
+    success = True
+    error_message: str | None = None
+    tags: list[str] = []
+    try:
+        reply = gateway.chat_text(provider, request_model, system_prompt, user_prompt)
+        tags = _parse_tag_list(reply, existing_tags)
+    except Exception as exc:  # noqa: BLE001
+        success = False
+        error_message = str(exc) if str(exc).strip() else "未知错误"
+        raise
+    finally:
+        call_log_mod.save_tag_suggest_call_log(
+            session_factory,
+            user_id=account_id,
+            provider_tag=provider_tag,
+            model=model,
+            success=success,
+            duration_ms=_elapsed_ms(start),
+            error_message=error_message,
+        )
+    return tags
+
+
+def _parse_tag_list(reply: str, existing_tags: list[str]) -> list[str]:
+    """从 AI 回复中解析标签名列表。容忍 Markdown 代码块/前后缀，只取 JSON 数组。"""
+    import json
+
+    text = reply.strip()
+    # 去掉可能的 ```json ... ``` 包裹
+    if text.startswith("```"):
+        text = text.strip("`")
+        if text.lower().startswith("json"):
+            text = text[4:]
+        text = text.strip()
+    # 取第一个 [ 到最后一个 ] 之间的内容
+    begin = text.find("[")
+    end = text.rfind("]")
+    if begin >= 0 and end > begin:
+        text = text[begin : end + 1]
+    try:
+        data = json.loads(text)
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise BusinessException(ErrorCode.AI_ERROR, "AI 返回的标签格式无法解析，请重试") from exc
+
+    existing = {t.strip() for t in existing_tags if t.strip()}
+    result: list[str] = []
+    if isinstance(data, list):
+        for item in data:
+            if not isinstance(item, str):
+                continue
+            name = item.strip()
+            if not name or name in existing or name in result:
+                continue
+            # 限制单个标签长度，避免异常长串
+            if len(name) > 12:
+                name = name[:12]
+            result.append(name)
+    return result
 
 
 def _elapsed_ms(start: float) -> int:

@@ -295,6 +295,23 @@ export function streamAiRewrite(options: StreamAiRewriteOptions): StreamControll
   }
 }
 
+// ==================== AI 推荐标签 ====================
+
+/** AI 推荐标签载荷 */
+export interface AiTagSuggestPayload {
+  /** 1=日记 2=记账（对齐 TagModule） */
+  moduleType: number
+  /** 用户已有标签，AI 会避开重复 */
+  existingTags?: string[]
+  /** 可选：最近记录内容参考，让标签更贴合 */
+  context?: string
+}
+
+/** AI 推荐标签（同步接口，返回标签名列表） */
+export function fetchAiTagSuggestions(payload: AiTagSuggestPayload) {
+  return agentRequest<{ tags: string[] }>({ url: '/ai/tags/suggest', method: 'POST', data: payload })
+}
+
 // ==================== 模型供应商管理（用户级） ====================
 
 /** 供应商协议 */

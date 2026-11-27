@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { showFailToast, showSuccessToast } from 'vant'
+import { showFailToast, showLoadingToast, showSuccessToast, closeToast } from 'vant'
 
 import { ApiError } from '@/api/request'
+import { fetchAiTagSuggestions } from '@/api/ai'
 import {
   createTag,
   createTagFromTemplate,
@@ -30,6 +31,10 @@ const loading = ref(false)
 const creating = ref(false)
 const newName = ref('')
 
+// AI 推荐标签
+const aiTags = ref<string[]>([])
+const aiLoading = ref(false)
+
 async function load(): Promise<void> {
   loading.value = true
   try {
@@ -43,6 +48,35 @@ async function load(): Promise<void> {
     showFailToast(error instanceof ApiError ? error.message : '加载失败')
   } finally {
     loading.value = false
+  }
+}
+
+async function onGenerateAiTags(): Promise<void> {
+  aiLoading.value = true
+  showLoadingToast({ message: 'AI 生成中…', forbidClick: true, duration: 0 })
+  try {
+    const existing = myTags.value.map((t) => t.name)
+    const res = await fetchAiTagSuggestions({ moduleType: moduleType.value, existingTags: existing })
+    aiTags.value = res.tags ?? []
+    if (aiTags.value.length === 0) {
+      showFailToast('AI 没有给出推荐，请重试')
+    }
+  } catch (error) {
+    showFailToast(error instanceof ApiError ? error.message : 'AI 生成失败')
+  } finally {
+    closeToast()
+    aiLoading.value = false
+  }
+}
+
+async function onAddAiTag(name: string): Promise<void> {
+  try {
+    await createTag({ name, moduleType: moduleType.value })
+    showSuccessToast('已添加')
+    aiTags.value = aiTags.value.filter((t) => t !== name)
+    await load()
+  } catch (error) {
+    showFailToast(error instanceof ApiError ? error.message : '添加失败')
   }
 }
 
@@ -93,6 +127,7 @@ async function onDelete(id: string): Promise<void> {
 
 function onChangeModule(value: number): void {
   moduleType.value = value
+  aiTags.value = []
   void load()
 }
 
@@ -131,6 +166,34 @@ onMounted(load)
               ✕
             </button>
           </div>
+        </div>
+      </section>
+
+      <section class="mt-5">
+        <div class="mb-2 flex items-center justify-between">
+          <h3 class="section-title">AI 推荐标签</h3>
+          <AppButton
+            variant="soft"
+            size="small"
+            :loading="aiLoading"
+            @click="onGenerateAiTags"
+          >
+            {{ aiTags.length === 0 ? '✨ 生成' : '换一批' }}
+          </AppButton>
+        </div>
+        <p v-if="aiTags.length === 0" class="text-meta text-ink-3">
+          点「生成」，AI 根据当前模块推荐一批好用的标签
+        </p>
+        <div v-else class="flex flex-wrap gap-2">
+          <AppButton
+            v-for="name in aiTags"
+            :key="name"
+            variant="outline"
+            size="small"
+            @click="onAddAiTag(name)"
+          >
+            + {{ name }}
+          </AppButton>
         </div>
       </section>
 

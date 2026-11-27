@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { showFailToast } from 'vant'
 import { useRouter } from 'vue-router'
@@ -50,10 +50,17 @@ const activeTitle = computed(() => {
   return current?.title?.trim() || 'AI 助手'
 })
 
-async function scrollToBottom(): Promise<void> {
+async function scrollToBottom(smooth: boolean | Event = false): Promise<void> {
   await nextTick()
-  if (scroller.value) {
-    scroller.value.scrollTop = scroller.value.scrollHeight
+  const el = scroller.value
+  if (el) {
+    // smooth=点击「回到底部」时传入（原生 click 事件对象也视为 truthy），丝滑滚动；
+    // 进入会话/流式跟底用瞬时定位，避免与加载/逐字渲染打架
+    if (smooth) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    } else {
+      el.scrollTop = el.scrollHeight
+    }
   }
 }
 
@@ -84,8 +91,15 @@ async function openConversation(id: string): Promise<void> {
     const messages = await fetchAiConversationMessages(id)
     lines.value = messages.map((message) => ({
       role: message.role === 'user' ? 'user' : 'assistant',
-      content: message.content
+      content: message.content,
+      // 历史思考过程回显：有 reasoning 才带折叠面板，默认收起
+      reasoning: message.reasoning || '',
+      reasoningOpen: false,
+      pending: false
     }))
+    // 先切出 loading 再滚底：scrollToBottom 时消息列表必须已渲染，
+    // 否则 scrollHeight 还是 loading 占位的高度，滚完消息一撑开就停在顶部
+    loadingHistory.value = false
     await scrollToBottom()
   } catch (error) {
     if (!(error instanceof ApiError && error.code === 0)) {
@@ -348,7 +362,7 @@ onMounted(initChat)
         type="button"
         class="to-bottom-btn pressable"
         aria-label="回到底部"
-        @click="scrollToBottom"
+        @click="scrollToBottom(true)"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 5v14" />

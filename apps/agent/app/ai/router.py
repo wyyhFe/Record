@@ -23,6 +23,7 @@ from app.ai.schemas import (
     AiRewriteRequest,
     CreateConversationRequest,
     RenameConversationRequest,
+    TagSuggestRequest,
 )
 from app.common.response import ApiResponse, BusinessException, ErrorCode
 from app.deps import AccountId
@@ -138,3 +139,22 @@ def rewrite_stream(account_id: AccountId, req: AiRewriteRequest) -> StreamingRes
         return service.stream_rewrite(account_id, provider, model, req.text, req.mode or "polish", req.model)
 
     return _stream_with_resolve(account_id, resolve, build_gen)
+
+
+# ── AI 推荐标签 ──
+@router.post("/tags/suggest")
+def tags_suggest(account_id: AccountId, req: TagSuggestRequest) -> dict[str, Any]:
+    """按模块（1=日记 2=记账）生成推荐标签。非流式，返回标签名列表。"""
+    provider, model = service.resolve_for_request(
+        get_registry(), get_gateway(), account_id, req.provider_id, req.model
+    )
+    tags = service.suggest_tags(
+        account_id,
+        provider,
+        model,
+        req.module_type,
+        [t for t in req.existing_tags if t and t.strip()],
+        req.context,
+        req.model,
+    )
+    return ApiResponse.success({"tags": tags})

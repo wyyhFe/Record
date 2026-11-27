@@ -382,6 +382,8 @@ export interface AiConversationMessage {
   conversationId: Id
   role: string
   content: string
+  /** 思考型模型的推理过程（历史回显，assistant 轮可能有） */
+  reasoning?: string
   createdAt?: string
 }
 

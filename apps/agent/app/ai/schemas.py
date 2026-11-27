@@ -33,6 +33,18 @@ class RenameConversationRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=50, description="会话标题不能为空")
 
 
+class TagSuggestRequest(BaseModel):
+    """AI 推荐标签请求。module_type 1=日记 2=记账（对齐前端 TagModule）。"""
+
+    module_type: int = Field(..., alias="moduleType", description="1=日记 2=记账")
+    existing_tags: list[str] = Field(default_factory=list, alias="existingTags")
+    context: str | None = Field(default=None, max_length=1500, description="可选的最近记录内容参考")
+    provider_id: int | None = Field(default=None, alias="providerId")
+    model: str | None = None
+
+    model_config = {"populate_by_name": True}
+
+
 def ok(data: Any = None) -> dict[str, Any]:
     from app.common.response import ApiResponse
 

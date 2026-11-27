@@ -19,7 +19,6 @@ const profile = ref<UserProfile | null>(null)
 const unread = ref(0)
 
 const recordEntries = [
-  { label: '编辑资料', tone: 'a', path: '/profile/edit', icon: 'pen' },
   { label: '标签管理', tone: 'b', path: '/profile/tags', icon: 'tag' },
   { label: '回收站', tone: 'c', path: '/profile/recycle', icon: 'trash' },
   { label: '我的勋章', tone: 'd', path: '/checkin/medals', icon: 'star' }
@@ -32,7 +31,6 @@ const settingEntries = [
 ]
 
 const icons = {
-  pen: 'M12 20h9M16.5 3.5l4 4L7 21H3v-4z',
   tag: 'M3 11l9-8 9 8v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6',
   star: 'M12 3l2.4 5.4L20 9l-4 4 .9 5.8L12 16.4 7.1 18.8 8 13 4 9l5.6-.6z',

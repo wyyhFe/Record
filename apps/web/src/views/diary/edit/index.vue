@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import { useRoute, useRouter } from 'vue-router'
@@ -11,7 +11,6 @@ import { fetchUserTags } from '@/api/tag'
 import AppNavbar from '@/components/ui/AppNavbar.vue'
 import EmojiPickerPopup from '@/components/ui/EmojiPickerPopup.vue'
 import MediaPicker from '@/components/ui/MediaPicker.vue'
-import TagChip from '@/components/ui/TagChip.vue'
 import { MOOD_OPTIONS, VISIBILITY_OPTIONS, Visibility, WEATHER_OPTIONS } from '@/constants/enums'
 import type { CreateDiaryPayload, DiaryItem, DiaryLocationInput, TagItem } from '@/types/domain'
 import { formatDate } from '@/utils/format'
@@ -37,6 +36,7 @@ const locating = ref(false)
 const showDatePicker = ref(false)
 const showWeatherPicker = ref(false)
 const showMoodPicker = ref(false)
+const showTagPicker = ref(false)
 const rewriting = ref(false)
 let rewriteController: { close(): void } | null = null
 let rewriteOriginal = ''
@@ -87,7 +87,21 @@ function onDateConfirm(): void {
   showDatePicker.value = false
 }
 
-function toggleTag(id: string): void {
+/** 属性卡标签行的摘要文案 */
+const tagSummary = computed(() => {
+  if (tagIds.value.length === 0) return '未添加'
+  const names = tags.value
+    .filter((tag) => tagIds.value.includes(tag.id))
+    .map((tag) => tag.name)
+  return names.length <= 3 ? names.join('、') : `${names.slice(0, 3).join('、')} 等${names.length}个`
+})
+
+/** 弹窗右上角「清空」：一次清掉全部已选（null 为清空哨兵） */
+function toggleTag(id: string | null): void {
+  if (id === null) {
+    tagIds.value = []
+    return
+  }
   const index = tagIds.value.indexOf(id)
   if (index >= 0) {
     tagIds.value.splice(index, 1)
@@ -105,8 +119,11 @@ async function onLocate(): Promise<void> {
   navigator.geolocation.getCurrentPosition(
     async (position) => {
       try {
+        const data = await reverseGeocode(position.coords.latitude, position.coords.longitude)
         location.value = {
-          ...(await reverseGeocode(position.coords.latitude, position.coords.longitude)),
+          ...data,
+          // 逆地理接口不回 locationName，展示层用详细地址兜底
+          locationName: data.locationName || data.address,
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
           sourceType: 1
@@ -199,6 +216,15 @@ async function onSubmit(): Promise<void> {
   }
 }
 
+/** 内容框自适应增高：默认三行，超出后内部滚动，封顶 max-height */
+const contentEl = ref<HTMLTextAreaElement | null>(null)
+function autoResize(): void {
+  const el = contentEl.value
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight}px`
+}
+
 onMounted(() => {
   void loadTags()
   if (isEdit.value) {
@@ -208,7 +234,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page-shell--flat pb-24">
+  <div class="page-shell--flat pb-10">
     <AppNavbar :title="isEdit ? '编辑日记' : '写日记'">
       <template #right>
         <button
@@ -223,43 +249,43 @@ onMounted(() => {
     </AppNavbar>
 
     <div class="mt-3">
-      <!-- 标题（选填） -->
-      <div class="title-row">
-        <input
-          v-model="title"
-          class="title-input"
-          type="text"
-          maxlength="40"
-          placeholder="给今天起个标题（选填）"
-        />
-        <span class="title-tag">选填</span>
-      </div>
-
-      <!-- 谁可以看 -->
-      <div class="vis-row">
-        <span class="vis-label">谁可以看</span>
-        <div class="vis-seg">
-          <button
-            v-for="option in VISIBILITY_OPTIONS"
-            :key="option.value"
-            type="button"
-            class="vis-item"
-            :class="{ 'vis-item--on': visibility === option.value }"
-            @click="visibility = option.value"
-          >
-            {{ option.label }}
-          </button>
-        </div>
-      </div>
-
-      <!-- 内容 + AI 润写 -->
+      <!-- 正文卡：标题 + 谁可以看 + 内容 + AI 润写 -->
       <div class="content-card">
+        <div class="title-row">
+          <input
+            v-model="title"
+            class="title-input"
+            type="text"
+            maxlength="40"
+            placeholder="给今天起个标题（选填）"
+          />
+          <span class="title-tag">选填</span>
+        </div>
+
+        <div class="vis-row">
+          <span class="vis-label">谁可以看</span>
+          <div class="vis-seg">
+            <button
+              v-for="option in VISIBILITY_OPTIONS"
+              :key="option.value"
+              type="button"
+              class="vis-item"
+              :class="{ 'vis-item--on': visibility === option.value }"
+              @click="visibility = option.value"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
+
         <textarea
+          ref="contentEl"
           v-model="content"
           class="content-input"
-          rows="8"
+          rows="3"
           placeholder="今天发生了什么…"
           maxlength="5000"
+          @input="autoResize"
         />
         <button
           type="button"
@@ -272,67 +298,36 @@ onMounted(() => {
         </button>
       </div>
 
-      <!-- 心情 / 天气 -->
-      <div class="meta-row">
-        <button type="button" class="meta-chip" @click="showMoodPicker = true">
-          <span class="meta-ic">{{ mood ? MOOD_OPTIONS.find((o) => o.label === mood)?.emoji : '😊' }}</span>
-          {{ mood || '心情' }}
-          <span class="meta-chev">›</span>
-        </button>
-        <button type="button" class="meta-chip" @click="showWeatherPicker = true">
-          <span class="meta-ic">{{ weather ? WEATHER_OPTIONS.find((o) => o.label === weather)?.emoji : '☀️' }}</span>
-          {{ weather || '天气' }}
-          <span class="meta-chev">›</span>
-        </button>
-      </div>
-
       <!-- 图片 -->
-      <div class="mt-4">
-        <p class="form-label mb-2">图片（最多 9 张）</p>
+      <div class="panel mt-4">
+        <p class="panel-label">图片 <span class="panel-hint">最多 9 张</span></p>
         <MediaPicker v-model="mediaPaths" dir="diary" :max="9" />
       </div>
 
-      <!-- 日期 -->
-      <div class="mt-4">
-        <p class="form-label mb-2">日期</p>
-        <button type="button" class="field-row" @click="showDatePicker = true">
-          <span>{{ recordDate }}</span>
-          <span class="meta-chev">›</span>
+      <!-- 属性卡：日期 / 位置 / 心情 / 天气 -->
+      <div class="attr-card mt-4">
+        <button type="button" class="attr-row" @click="showDatePicker = true">
+          <span class="attr-label">📅 日期</span>
+          <span class="attr-value">{{ recordDate }}<span class="meta-chev">›</span></span>
+        </button>
+        <button type="button" class="attr-row" @click="onLocate">
+          <span class="attr-label">📍 位置</span>
+          <span class="attr-value">{{ location?.locationName ?? '未添加' }}<span class="meta-chev">{{ locating ? '定位中…' : '›' }}</span></span>
+        </button>
+        <button type="button" class="attr-row" @click="showMoodPicker = true">
+          <span class="attr-label">{{ mood ? MOOD_OPTIONS.find((o) => o.label === mood)?.emoji : '😊' }} 心情</span>
+          <span class="attr-value">{{ mood || '此刻的心情' }}<span class="meta-chev">›</span></span>
+        </button>
+        <button type="button" class="attr-row" @click="showWeatherPicker = true">
+          <span class="attr-label">{{ weather ? WEATHER_OPTIONS.find((o) => o.label === weather)?.emoji : '☀️' }} 天气</span>
+          <span class="attr-value">{{ weather || '今天的天气' }}<span class="meta-chev">›</span></span>
+        </button>
+        <button v-if="tags.length > 0" type="button" class="attr-row" @click="showTagPicker = true">
+          <span class="attr-label">🏷️ 标签</span>
+          <span class="attr-value">{{ tagSummary }}<span class="meta-chev">›</span></span>
         </button>
       </div>
 
-      <!-- 位置 -->
-      <div class="mt-4">
-        <p class="form-label mb-2">位置</p>
-        <button type="button" class="field-row" @click="onLocate">
-          <span>{{ location?.locationName ?? '未添加' }}</span>
-          <span class="meta-chev">{{ locating ? '定位中…' : '›' }}</span>
-        </button>
-      </div>
-
-      <!-- 标签 -->
-      <div v-if="tags.length > 0" class="mt-4">
-        <p class="form-label mb-2">标签</p>
-        <div class="flex flex-wrap gap-2">
-          <TagChip
-            v-for="tag in tags"
-            :key="tag.id"
-            :name="tag.name"
-            :color="tag.color"
-            :active="tagIds.includes(tag.id)"
-            class="pressable"
-            @click="toggleTag(tag.id)"
-          />
-        </div>
-      </div>
-
-      <button
-        type="button"
-        class="action-bar mt-6 rounded-large border border-line bg-surface py-3.5 text-caption font-semibold text-ink"
-        @click="onSubmit"
-      >
-        {{ saving ? '保存中…' : '保存' }}
-      </button>
     </div>
 
     <van-popup v-model:show="showDatePicker" position="bottom" round>
@@ -358,33 +353,65 @@ onMounted(() => {
       title="此刻的心情"
       :options="[...MOOD_OPTIONS]"
     />
+
+    <!-- 标签多选弹窗 -->
+    <van-popup v-model:show="showTagPicker" position="bottom" round closeable>
+      <div class="px-5 pb-6 pt-3">
+        <div class="flex items-baseline justify-between pr-7">
+          <p class="text-section font-bold text-ink">选择标签</p>
+          <p class="text-caption text-ink-4">共 {{ tags.length }} 个</p>
+        </div>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button
+            v-for="tag in tags"
+            :key="tag.id"
+            type="button"
+            class="tag-option"
+            :class="{ 'tag-option--on': tagIds.includes(tag.id) }"
+            @click="toggleTag(tag.id)"
+          >
+            <span class="tag-dot" :style="{ background: tag.color || 'var(--color-ink-4)' }" />
+            <span
+              class="tag-name"
+              :style="!tagIds.includes(tag.id) && tag.color ? { color: tag.color } : undefined"
+            >
+              {{ tag.name }}
+            </span>
+            <svg
+              v-if="tagIds.includes(tag.id)"
+              class="tag-check"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M20 6L9 17l-5-5" />
+            </svg>
+          </button>
+        </div>
+        <div class="mt-4 flex gap-3">
+          <van-button block round plain type="primary" @click="showTagPicker = false">
+            取消
+          </van-button>
+          <van-button block round type="primary" @click="showTagPicker = false">
+            确定{{ tagIds.length > 0 ? `（已选 ${tagIds.length}）` : '' }}
+          </van-button>
+        </div>
+      </div>
+    </van-popup>
   </div>
 </template>
 
 <style scoped>
-.save-btn {
-  height: 32px;
-  padding: 0 16px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #fff;
-  background: var(--color-primary);
-  border: none;
-  border-radius: 16px;
-  box-shadow: 0 4px 12px rgb(79 70 229 / 30%);
-  cursor: pointer;
-}
-
 .title-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 14px 16px;
-  margin-bottom: 12px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: 16px;
-  box-shadow: 0 2px 10px rgb(26 26 34 / 4%);
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--color-surface-soft);
 }
 
 .title-input {
@@ -418,8 +445,9 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 4px;
+  padding-bottom: 12px;
   margin-bottom: 12px;
+  border-bottom: 1px solid var(--color-surface-soft);
 }
 
 .vis-label {
@@ -464,7 +492,10 @@ onMounted(() => {
 .content-input {
   display: block;
   width: 100%;
-  min-height: 180px;
+  height: auto;
+  min-height: 84px;
+  max-height: 320px;
+  overflow-y: auto;
   font-size: 15px;
   line-height: 1.75;
   color: var(--color-ink-2);
@@ -509,21 +540,49 @@ onMounted(() => {
   margin-bottom: 12px;
 }
 
-.meta-chip {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 11px;
-  font-size: 12px;
-  color: var(--color-ink-3);
+/* 属性卡：日期/位置/心情/天气 合并为一张卡片，行内左侧 label 右侧值 */
+.attr-card {
+  overflow: hidden;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: 10px;
+  border-radius: 16px;
+  box-shadow: 0 2px 10px rgb(26 26 34 / 4%);
+}
+
+.attr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 16px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--color-surface-soft);
   cursor: pointer;
 }
 
-.meta-ic {
+.attr-row:last-child {
+  border-bottom: none;
+}
+
+.attr-label {
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.attr-value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
   font-size: 13px;
+  color: var(--color-ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .meta-chev {
@@ -531,17 +590,90 @@ onMounted(() => {
   font-size: 12px;
 }
 
-.field-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
+.attr-value .meta-chev {
+  flex-shrink: 0;
+}
+
+/* 通用面板：图片/标签区，统一卡片外观（与 attr-card 同风格） */
+.panel {
   padding: 14px 16px;
-  font-size: 14px;
-  color: var(--color-ink);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: 16px;
+  box-shadow: 0 2px 10px rgb(26 26 34 / 4%);
+}
+
+.panel-label {
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink-2);
+}
+
+.panel-hint {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-ink-4);
+}
+
+/* 标签弹窗内的小号可点标签：彩点 + 名称，选中加对勾 */
+.tag-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  background: var(--color-surface-soft);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  transition: all 150ms ease;
+}
+
+.tag-option:active {
+  transform: scale(0.96);
+}
+
+.tag-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.tag-option--on {
+  color: var(--color-primary);
+  background: var(--tint-indigo);
+  border-color: var(--color-primary);
+}
+
+.tag-option--on .tag-name {
+  color: var(--color-primary) !important;
+}
+
+.tag-check {
+  width: 12px;
+  height: 12px;
+  color: var(--color-primary);
+}
+
+/* 保存大按钮：主色实底，与导航栏保存呼应 */
+.save-btn {
+  height: 32px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--color-primary);
+  border: none;
+  border-radius: 16px;
+  box-shadow: 0 4px 12px rgb(79 70 229 / 30%);
   cursor: pointer;
+}
+
+.save-btn:disabled {
+  opacity: 0.7;
+  cursor: default;
 }
 </style>

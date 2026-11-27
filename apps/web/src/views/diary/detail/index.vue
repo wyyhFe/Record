@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { showConfirmDialog, showFailToast, showSuccessToast } from 'vant'
 import { useRoute, useRouter } from 'vue-router'
@@ -27,6 +27,9 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
+/** 位置胶囊占位（不做跳转，仅展示） */
+function noop(): void {}
+
 const diaryId = computed(() => String(route.params.id ?? ''))
 const diary = ref<DiaryItem | null>(null)
 const comments = ref<DiaryComment[]>([])
@@ -50,11 +53,11 @@ const metaParts = computed(() => {
   if (diary.value.mood) {
     parts.push(diary.value.mood)
   }
-  if (diary.value.locationName) {
-    parts.push(diary.value.locationName)
-  }
   return parts.join(' · ')
 })
+
+/** 位置单独展示（长地址不与日期/天气/心情挤一行） */
+const locationLine = computed(() => diary.value?.locationName ?? '')
 
 const mediaPaths = computed(() => diary.value?.mediaPaths ?? [])
 const diaryTagIds = computed(() => diary.value?.tagIds ?? [])
@@ -134,7 +137,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="page-shell--flat">
+  <div class="page-shell--flat pb-24">
     <AppNavbar :title="diary?.recordDate ?? '日记详情'">
       <template v-if="isOwner" #right>
         <button type="button" class="topbtn" @click="goEdit">
@@ -153,9 +156,18 @@ onMounted(load)
       <div class="card--hero relative mt-2 overflow-hidden">
         <span class="hero-circle" aria-hidden="true" />
         <p class="relative z-10 text-meta text-white/85">{{ metaParts }}</p>
-        <p class="relative z-10 mt-2.5 text-[22px] font-extrabold tracking-tight">
+        <p class="relative z-10 mt-3 text-[22px] font-extrabold leading-snug tracking-tight">
           {{ diary.title || '无题' }}
         </p>
+        <button
+          v-if="locationLine"
+          type="button"
+          class="loc-pill relative z-10 mt-3"
+          @click="noop"
+        >
+          <span class="loc-ic">📍</span>
+          <span class="loc-text">{{ locationLine }}</span>
+        </button>
         <p class="relative z-10 mt-3 flex gap-4 text-meta text-white/80">
           <span class="flex items-center gap-1">
             <LineIcon name="eye" :size="15" />
@@ -183,6 +195,15 @@ onMounted(load)
             alt=""
             class="h-[150px] w-full rounded-small object-cover"
           />
+          <div v-else-if="mediaPaths.length === 2" class="grid grid-cols-2 gap-2">
+            <img
+              v-for="path in mediaPaths"
+              :key="path"
+              :src="ossUrl(path)"
+              alt=""
+              class="aspect-square w-full rounded-small object-cover"
+            />
+          </div>
           <div v-else class="grid grid-cols-3 gap-2">
             <img
               v-for="path in mediaPaths"
@@ -223,9 +244,9 @@ onMounted(load)
           <div
             v-for="comment in comments"
             :key="comment.id"
-            class="comment-row flex gap-2.5 py-2.5"
+            class="comment-row flex gap-2.5 py-3"
           >
-            <span class="tint-box">{{ (comment.nickname || '匿')[0] }}</span>
+            <span class="avatar">{{ (comment.nickname || '匿')[0] }}</span>
             <div class="min-w-0 flex-1">
               <p class="text-caption font-bold text-ink">{{ comment.nickname || '匿名用户' }}</p>
               <p class="mt-1 text-[13px] leading-relaxed text-ink-2">{{ comment.content }}</p>
@@ -281,6 +302,30 @@ onMounted(load)
   border-color: rgb(239 68 68 / 25%);
 }
 
+.loc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 5px 11px;
+  background: rgb(255 255 255 / 16%);
+  border-radius: 999px;
+  cursor: default;
+}
+
+.loc-ic {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+.loc-text {
+  overflow: hidden;
+  font-size: 12px;
+  color: rgb(255 255 255 / 92%);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .acts {
   display: flex;
   align-items: center;
@@ -303,6 +348,20 @@ onMounted(load)
 
 .act--like :deep(svg) {
   fill: var(--color-danger);
+}
+
+.avatar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: var(--tint-indigo);
+  border-radius: 50%;
 }
 
 .comment-row + .comment-row {

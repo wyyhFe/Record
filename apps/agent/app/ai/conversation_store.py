@@ -119,14 +119,24 @@ class ConversationStore:
         return out
 
     # ── 写入一轮 ──
-    def save_turn(self, uid: int, cid: str, role: str, content: str, reasoning: str | None = None) -> None:
-        # 1) 聊天记忆（仅 memory_enabled；思考过程不进对话记忆，避免污染上下文）
+    def save_turn(
+        self,
+        uid: int,
+        cid: str,
+        role: str,
+        content: str,
+        reasoning: str | None = None,
+        ai_cards: list[dict[str, Any]] | None = None,
+    ) -> None:
+        """写入一轮对话。ai_cards：解析型工具确认卡载荷（契约 6.1.2），随消息持久化，
+        刷新后前端可回显卡片入口条；为空时不写该键（旧消息兼容）。"""
+        # 1) 聊天记忆（仅 memory_enabled；思考过程与确认卡不进对话记忆，避免污染上下文）
         if self._memory_enabled:
             memory = f"{role.upper()}: {content}"
             self._r.rpush(self._chat_key(uid, cid), memory)
             self._r.expire(self._chat_key(uid, cid), CHAT_HISTORY_TTL_SECONDS)
             self._r.ltrim(self._chat_key(uid, cid), -self._max_messages, -1)
-        # 2) 结构化消息（assistant 轮可带 reasoning 思考过程，刷新后前端可回显）
+        # 2) 结构化消息（assistant 轮可带 reasoning 思考过程 / aiCards 确认卡，刷新后前端可回显）
         msg = {
             "id": uuid.uuid4().hex,
             "conversationId": cid,
@@ -136,6 +146,8 @@ class ConversationStore:
             "createdAt": self._now_iso(),
             "sources": [],
         }
+        if ai_cards:
+            msg["aiCards"] = ai_cards
         self._r.rpush(self._messages_key(uid, cid), json.dumps(msg, ensure_ascii=False))
         self._r.expire(self._messages_key(uid, cid), CHAT_HISTORY_TTL_SECONDS)
         limit = max(self._max_messages, 40)

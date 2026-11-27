@@ -14,6 +14,7 @@ import {
 } from '@/api/diary'
 import { ApiError } from '@/api/request'
 import { fetchUserTags } from '@/api/tag'
+import AiMarkdown from '@/components/ai/AiMarkdown.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppNavbar from '@/components/ui/AppNavbar.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -233,9 +234,9 @@ onMounted(load)
         </p>
       </div>
 
-      <!-- 正文 -->
+      <!-- 正文：markdown 渲染（AI 草稿/润写会带 **加粗**、列表等标记，按富文本展示） -->
       <article class="card mt-3 p-[18px]">
-        <p class="whitespace-pre-wrap text-[14px] leading-[1.95] text-[#33343C]">{{ diary.content }}</p>
+        <AiMarkdown class="diary-content" :text="diary.content" />
 
         <div v-if="mediaPaths.length > 0" class="mt-4">
           <img
@@ -324,6 +325,14 @@ onMounted(load)
 </template>
 
 <style scoped>
+/* 正文排版：对齐原纯文本样式（AI 富文本与手写纯文本统一观感）。
+   white-space 交给 AiMarkdown 自身（markdown 块级渲染不能 pre-wrap） */
+.diary-content {
+  font-size: 14px;
+  line-height: 1.95;
+  color: #33343c;
+}
+
 .diary-hero {
   padding: 18px;
   background: linear-gradient(150deg, #fff7ed 0%, #fdeee9 48%, #fdf2f8 100%);

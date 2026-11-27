@@ -386,6 +386,8 @@ export interface AiConversationMessage {
   content: string;
   /** 思考型模型的推理过程（历史回显，assistant 轮可能有） */
   reasoning?: string;
+  /** 解析型工具确认卡（契约 §6.1.2，历史回显：刷新后恢复卡片入口条） */
+  aiCards?: AiCardFrame[];
   createdAt?: string;
 }
 

@@ -120,6 +120,8 @@ async function openConversation(id: string): Promise<void> {
       // 历史思考过程回显：有 reasoning 才带折叠面板，默认收起
       reasoning: message.reasoning || '',
       reasoningOpen: false,
+      // 历史确认卡回显：恢复入口条，点击可重新弹出卡片
+      aiCards: message.aiCards?.length ? message.aiCards.map((c) => ({ kind: c.kind, payload: c.payload })) : undefined,
       pending: false,
     }));
     // 先切出 loading 再滚底：scrollToBottom 时消息列表必须已渲染，
@@ -278,6 +280,11 @@ async function onSend(): Promise<void> {
         assistantLine.pending = false;
         streaming.value = false;
         controller = null;
+        // 流式结束仍有未处理确认卡时自动弹出（用户可关闭后从入口条再次打开）
+        const firstCard = assistantLine.aiCards?.[0];
+        if (firstCard) {
+          openCard(assistantLine, firstCard);
+        }
         // 首轮对话后刷新列表，让新会话及其自动标题出现在侧边栏
         void loadConversations();
       },
@@ -310,14 +317,36 @@ function onStop(): void {
   streaming.value = false;
 }
 
-/** 卡片取消/关闭：仅移除卡，不做任何写操作 */
-function onCardCancel(line: ChatLine, kind: AiCardItem['kind']): void {
-  line.aiCards = line.aiCards?.filter((c) => c.kind !== kind);
+/** 卡片弹窗状态：当前展示的卡与所属行（确认/取消后从行里移除） */
+const showCardPopup = ref(false);
+const activeCard = ref<AiCardItem | null>(null);
+let activeCardLine: ChatLine | null = null;
+
+/** 入口条点击：弹出对应卡片 */
+function openCard(line: ChatLine, card: AiCardItem): void {
+  activeCardLine = line;
+  activeCard.value = card;
+  showCardPopup.value = true;
+}
+
+/** 关闭弹窗（取消或已处理） */
+function closeCardPopup(): void {
+  showCardPopup.value = false;
+  activeCard.value = null;
+  activeCardLine = null;
+}
+
+/** 从所属行移除当前弹窗中的卡（确认成功/取消共用） */
+function removeActiveCard(): void {
+  if (activeCardLine && activeCard.value) {
+    const target = activeCard.value;
+    activeCardLine.aiCards = activeCardLine.aiCards?.filter((c) => c !== target);
+  }
+  closeCardPopup();
 }
 
 /** 记账确认卡：核对后的载荷走普通 REST 建单（agent 永不写库），成功后移除卡 */
 async function onBillConfirm(
-  line: ChatLine,
   payload: { type: number; amount: number; entryDate: string; remark?: string },
 ): Promise<void> {
   let bookId: string;
@@ -343,7 +372,7 @@ async function onBillConfirm(
       tagIds: [],
     });
     showSuccessToast('记账成功');
-    line.aiCards = line.aiCards?.filter((c) => c.kind !== 'bill');
+    removeActiveCard();
   } catch (error) {
     showFailToast(error instanceof ApiError ? error.message : '保存失败');
   }
@@ -513,25 +542,21 @@ onMounted(initChat);
                   </li>
                 </ul>
               </template>
-              <!-- 解析型工具确认卡（契约 6.1.2 两段式）：用户在卡上核对后走 REST 落库 -->
-              <template
+              <!-- 解析型工具确认卡入口条（契约 6.1.2 两段式）：卡片本体在底部弹窗中展示，
+                   H5 内联大卡观感突兀，气泡里只留可点入口，点击/自动弹出查看 -->
+              <button
                 v-for="(card, cardIdx) in line.aiCards"
                 :key="`card-${cardIdx}`"
+                type="button"
+                class="pressable mb-1.5 flex w-full items-center gap-1.5 rounded-small border border-line bg-surface-soft px-2.5 py-2 text-caption text-ink-2"
+                @click="openCard(line, card)"
               >
-                <AiBillConfirmCard
-                  v-if="card.kind === 'bill'"
-                  class="mb-1.5"
-                  :intent="card.payload as unknown as AiBillIntent"
-                  @confirm="(payload) => onBillConfirm(line, payload)"
-                  @cancel="onCardCancel(line, 'bill')"
-                />
-                <AiDiaryDraftCard
-                  v-else-if="card.kind === 'diary'"
-                  class="mb-1.5"
-                  :draft="card.payload as unknown as AiDiaryDraft"
-                  @cancel="onCardCancel(line, 'diary')"
-                />
-              </template>
+                <span class="text-base leading-none">{{ card.kind === 'bill' ? '🧾' : '📝' }}</span>
+                <span class="min-w-0 flex-1 truncate text-left">
+                  {{ card.kind === 'bill' ? 'AI 生成了记账确认单，点击核对保存' : 'AI 生成了日记草稿，点击查看编辑' }}
+                </span>
+                <span class="text-ink-4">›</span>
+              </button>
               <!-- 正文 markdown 渲染：AI 返回的加粗/斜体/列表/代码块按样式展示，不裸吐符号 -->
               <AiMarkdown v-if="line.content" :text="line.content" />
             </template>
@@ -539,6 +564,28 @@ onMounted(initChat);
         </div>
       </div>
     </div>
+
+    <!-- 确认卡弹窗：账单核对 / 日记草稿，确认后走 REST 落库（agent 永不写库） -->
+    <van-popup
+      v-model:show="showCardPopup"
+      position="bottom"
+      round
+      :style="{ maxHeight: '82vh', overflowY: 'auto' }"
+    >
+      <div v-if="activeCard" class="p-3">
+        <AiBillConfirmCard
+          v-if="activeCard.kind === 'bill'"
+          :intent="activeCard.payload as unknown as AiBillIntent"
+          @confirm="onBillConfirm"
+          @cancel="closeCardPopup"
+        />
+        <AiDiaryDraftCard
+          v-else
+          :draft="activeCard.payload as unknown as AiDiaryDraft"
+          @cancel="closeCardPopup"
+        />
+      </div>
+    </van-popup>
 
     <!-- 回到底部：离开消息区底部时出现，底部居中悬浮 -->
     <Transition name="to-bottom">

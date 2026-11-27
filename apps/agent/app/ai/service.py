@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 from collections.abc import Iterator
@@ -79,6 +80,7 @@ def stream_chat(
 
     reply_parts: list[str] = []
     reasoning_parts: list[str] = []
+    ai_card_payloads: list[dict[str, Any]] = []
     try:
         prompt = _build_chat_prompt(message, history_text)
         if settings.graph_chat_enabled and (provider.protocol or "").lower() != "anthropic":
@@ -102,8 +104,14 @@ def stream_chat(
                 yield format_sse(kind, text)
             elif kind == "ai_card":
                 # 解析型工具的结构化确认卡载荷（契约 6.1.2 两段式）：原样下发，
-                # 前端渲染确认卡；不计入回复/推理内容，也不落历史（卡是交互态）
+                # 同时随 assistant 轮持久化（刷新后前端回显卡片入口条）
                 yield format_sse(kind, text)
+                try:
+                    card = json.loads(text)
+                    if isinstance(card, dict) and card.get("kind") in ("bill", "diary"):
+                        ai_card_payloads.append(card)
+                except json.JSONDecodeError:
+                    logger.warning("ai_card 帧载荷非法，跳过持久化: %s", text[:200])
             else:
                 # 思考型模型的 reasoning 增量：单独事件下发，前端可展示"思考中"过程
                 reasoning_parts.append(text)
@@ -138,7 +146,14 @@ def stream_chat(
         yield format_sse("error", "模型思考过程过长，未生成正文内容，请重试或换个问法")
         return
 
-    store.save_turn(account_id, conversation_id, ROLE_ASSISTANT, reply, reasoning="".join(reasoning_parts).strip())
+    store.save_turn(
+        account_id,
+        conversation_id,
+        ROLE_ASSISTANT,
+        reply,
+        reasoning="".join(reasoning_parts).strip(),
+        ai_cards=ai_card_payloads or None,
+    )
     call_log_mod.save_chat_call_log(
         session_factory,
         user_id=account_id,

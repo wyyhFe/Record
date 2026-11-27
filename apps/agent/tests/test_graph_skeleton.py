@@ -102,7 +102,7 @@ def test_stream_chat_graph_path(monkeypatch, tmp_path):
         def load_chat_history(self, uid, cid, msg):
             return ""
 
-        def save_turn(self, uid, cid, role, content, reasoning=None):
+        def save_turn(self, uid, cid, role, content, reasoning=None, ai_cards=None):
             self.saved = (role, content)
 
     store = _Store()
@@ -168,7 +168,7 @@ def test_stream_chat_fallback_path_when_disabled(monkeypatch):
         def load_chat_history(self, uid, cid, msg):
             return ""
 
-        def save_turn(self, uid, cid, role, content, reasoning=None):
+        def save_turn(self, uid, cid, role, content, reasoning=None, ai_cards=None):
             pass
 
     monkeypatch.setattr(svc, "get_store", lambda: _Store())

@@ -288,12 +288,35 @@ function onStop(): void {
   streaming.value = false;
 }
 
-/** 工具折叠条标题：执行中 / 已完成 N 个工具调用 */
+/** 工具折叠条标题：执行中动态提示"上下文补充"（结合数据思考），完成后统计 */
 function toolFramesLabel(frames: ToolFrameItem[]): string {
   const pendingCount = frames.filter((item) => item.summary === '').length;
-  return pendingCount > 0
-    ? `正在执行工具（${frames.length}）…`
-    : `已执行 ${frames.length} 个工具调用`;
+  if (pendingCount > 0) {
+    const pending = frames.find((item) => item.summary === '');
+    const doing = pending ? toolCallLabel(pending.name) : '工具';
+    return `正在${doing}，补充上下文…`;
+  }
+  return `已结合 ${frames.length} 项数据补充上下文`;
+}
+
+/** 思考面板 title：流式中实时摘取最新一行推理，完成后回落「已深度思考」 */
+function reasoningTitle(line: ChatLine): string {
+  if (line.pending && line.content === '') {
+    const text = (line.reasoning ?? '').trim();
+    if (text) {
+      // 取最后一个非空行，压缩空白后截断，作为实时推理摘要
+      const lastLine = text
+        .split('\n')
+        .map((row) => row.replace(/\s+/g, ' ').trim())
+        .filter((row) => row !== '')
+        .pop();
+      if (lastLine) {
+        return lastLine.length > 24 ? `思考中：${lastLine.slice(0, 24)}…` : `思考中：${lastLine}`;
+      }
+    }
+    return '深度思考中…';
+  }
+  return '已深度思考';
 }
 
 /** 工具名 → 中文提示（与 agent 工具名对齐） */
@@ -373,71 +396,77 @@ onMounted(initChat);
                 : 'border border-line bg-surface text-ink shadow-card'
             "
           >
+            <!-- 思考中占位：仅在尚无任何可展示内容（无推理/无工具/无正文）时出现 -->
             <span
               v-if="
-                line.role === 'assistant' && line.pending && line.content === '' && !line.reasoning
+                line.role === 'assistant' &&
+                line.pending &&
+                line.content === '' &&
+                !line.reasoning &&
+                !line.toolFrames?.length
               "
               class="flex items-center gap-1.5 text-ink-3"
             >
               <van-loading :size="14" />思考中…
             </span>
-            <!-- 工具执行折叠条（B2 接缝）：查账/意图解析等执行提示 + 结果摘要 -->
-            <template v-else-if="line.role === 'assistant' && line.toolFrames?.length">
-              <button
-                type="button"
-                class="pressable -my-0.5 mb-1.5 flex items-center gap-1 text-caption text-ink-3"
-                @click="line.toolFramesOpen = !line.toolFramesOpen"
-              >
-                <LineIcon
-                  name="chevRight"
-                  :size="12"
-                  class="transition-transform"
-                  :class="line.toolFramesOpen ? 'rotate-90' : ''"
-                />
-                {{ toolFramesLabel(line.toolFrames) }}
-              </button>
-              <ul
-                v-if="line.toolFramesOpen"
-                class="mb-1.5 space-y-1 border-l-2 border-line pl-2 text-caption"
-              >
-                <li
-                  v-for="(tf, tfIdx) in line.toolFrames"
-                  :key="tfIdx"
-                  class="flex items-start gap-1"
+            <!-- 三段可组合：推理面板 / 工具折叠条 / 正文，互不排斥 -->
+            <template v-else>
+              <!-- 思考型模型：推理过程折叠面板（DeepSeek-R1 风格），title 实时跟随最新推理 -->
+              <template v-if="line.role === 'assistant' && line.reasoning">
+                <button
+                  type="button"
+                  class="pressable -my-0.5 mb-1.5 flex items-center gap-1 text-caption text-ink-3"
+                  @click="line.reasoningOpen = !line.reasoningOpen"
                 >
-                  <span :class="tf.ok ? 'text-ink-3' : 'text-danger'">{{ tf.ok ? '✓' : '✕' }}</span>
-                  <span class="text-ink-2">{{ toolCallLabel(tf.name) }}</span>
-                  <span :class="tf.ok ? 'text-ink-3' : 'text-danger'">{{ tf.summary }}</span>
-                </li>
-              </ul>
+                  <van-loading v-if="line.pending && line.content === ''" :size="12" />
+                  <LineIcon
+                    v-else
+                    name="chevRight"
+                    :size="12"
+                    class="transition-transform"
+                    :class="line.reasoningOpen ? 'rotate-90' : ''"
+                  />
+                  {{ reasoningTitle(line) }}
+                </button>
+                <p
+                  v-if="line.reasoningOpen"
+                  class="reasoning-body whitespace-pre-wrap border-l-2 border-line pl-2 text-caption leading-relaxed text-ink-3"
+                >
+                  {{ line.reasoning }}
+                </p>
+              </template>
+              <!-- 工具执行折叠条（B2 接缝）：执行中 title 显示"上下文补充"动态提示 -->
+              <template v-if="line.role === 'assistant' && line.toolFrames?.length">
+                <button
+                  type="button"
+                  class="pressable -my-0.5 mb-1.5 flex items-center gap-1 text-caption text-ink-3"
+                  @click="line.toolFramesOpen = !line.toolFramesOpen"
+                >
+                  <LineIcon
+                    name="chevRight"
+                    :size="12"
+                    class="transition-transform"
+                    :class="line.toolFramesOpen ? 'rotate-90' : ''"
+                  />
+                  {{ toolFramesLabel(line.toolFrames) }}
+                </button>
+                <ul
+                  v-if="line.toolFramesOpen"
+                  class="mb-1.5 space-y-1 border-l-2 border-line pl-2 text-caption"
+                >
+                  <li
+                    v-for="(tf, tfIdx) in line.toolFrames"
+                    :key="tfIdx"
+                    class="flex items-start gap-1"
+                  >
+                    <span :class="tf.ok ? 'text-ink-3' : 'text-danger'">{{ tf.ok ? '✓' : '✕' }}</span>
+                    <span class="text-ink-2">{{ toolCallLabel(tf.name) }}</span>
+                    <span :class="tf.ok ? 'text-ink-3' : 'text-danger'">{{ tf.summary }}</span>
+                  </li>
+                </ul>
+              </template>
               <template v-if="line.content">{{ line.content }}</template>
             </template>
-            <!-- 思考型模型：推理过程折叠面板（DeepSeek-R1 风格） -->
-            <template v-else-if="line.role === 'assistant' && line.reasoning">
-              <button
-                type="button"
-                class="pressable -my-0.5 mb-1.5 flex items-center gap-1 text-caption text-ink-3"
-                @click="line.reasoningOpen = !line.reasoningOpen"
-              >
-                <van-loading v-if="line.pending && line.content === ''" :size="12" />
-                <LineIcon
-                  v-else
-                  name="chevRight"
-                  :size="12"
-                  class="transition-transform"
-                  :class="line.reasoningOpen ? 'rotate-90' : ''"
-                />
-                {{ line.pending && line.content === '' ? '深度思考中…' : '已深度思考' }}
-              </button>
-              <p
-                v-if="line.reasoningOpen"
-                class="reasoning-body whitespace-pre-wrap border-l-2 border-line pl-2 text-caption leading-relaxed text-ink-3"
-              >
-                {{ line.reasoning }}
-              </p>
-              <template v-if="line.content">{{ line.content }}</template>
-            </template>
-            <template v-else>{{ line.content }}</template>
           </div>
         </div>
       </div>

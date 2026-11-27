@@ -2,6 +2,11 @@
 
 All notable changes to lifeRecord are documented in this file.
 
+# [v1.1.1](https://github.com/wyyhFe/Record/compare/v1.1.0...v1.1.1) (2026-11-27)
+
+## 🐛 Bug Fixes
+- [`19ec2a2`](https://github.com/wyyhFe/Record/commit/19ec2a2)  fix(docker): v1.1.0 后的部署修复合集 — 镜像源注入/Maven settings/server 端口/agent venv shebang/Redis 环境变量/CI 修复
+
 # [v1.1.0](https://github.com/wyyhFe/Record/compare/v1.0.1...v1.1.0) (2026-11-26)
 
 ## ✨ New Features

@@ -62,13 +62,17 @@ def stream_chat(
     conversation_id: str,
     request_model: str | None,
 ) -> Iterator[str]:
-    """聊天 SSE 生成器。对齐 Java streamChat：先存用户轮，流式吐 message，收尾 done/error。"""
+    """聊天 SSE 生成器。对齐 Java streamChat：先存用户轮，流式吐 message，收尾 done/error。
+
+    Batch 1 起：settings.graph_chat_enabled=True 时走 LangGraph 图路径（行为对齐旧直连：
+    同样的 message/reasoning/error/done 帧序列）；False 时保留 gateway 直连旧路径。
+    """
     store = get_store()
-    gateway = get_gateway()
     session_factory = _session_factory()
 
     start = time.monotonic()
-    provider_tag = gateway.provider_tag(provider)
+    # provider_tag：图路径不依赖 gateway，直接按协议推导（与 gateway.provider_tag 语义一致）
+    provider_tag = (provider.protocol or "").lower() or "unknown"
     history_text = store.load_chat_history(account_id, conversation_id, message)
 
     store.save_turn(account_id, conversation_id, ROLE_USER, message)
@@ -77,7 +81,11 @@ def stream_chat(
     reasoning_parts: list[str] = []
     try:
         prompt = _build_chat_prompt(message, history_text)
-        for kind, text in gateway.chat_stream(provider, request_model, prompts_loader.get_chat_system_prompt(), prompt):
+        if settings.graph_chat_enabled and (provider.protocol or "").lower() != "anthropic":
+            frames = _stream_graph_frames(provider, request_model, prompts_loader.get_chat_system_prompt(), prompt)
+        else:
+            frames = get_gateway().chat_stream(provider, request_model, prompts_loader.get_chat_system_prompt(), prompt)
+        for kind, text in frames:
             if kind == "content":
                 reply_parts.append(text)
                 yield format_sse("message", text)
@@ -197,12 +205,68 @@ def stream_rewrite(
 def _build_chat_prompt(message: str, history_text: str) -> str:
     if not history_text.strip():
         return message
-    return (
-        "以下是最近的会话上下文，请参考这些内容继续回答。\n"
-        f"{history_text}\n\n"
-        "当前用户消息：\n"
-        f"{message}"
+    return f"以下是最近的会话上下文，请参考这些内容继续回答。\n{history_text}\n\n当前用户消息：\n{message}"
+
+
+# ── LangGraph 图执行桥接（Batch 1）──
+def _extract_graph_frame_kind(chunk: Any) -> Iterator[tuple[str, str]]:
+    """从 AIMessageChunk 提取 (kind, text) 增量。
+
+    - content 字符串 → content 帧；
+    - content blocks（思考型模型）type=thinking/reasoning → reasoning 帧，text 块 → content 帧；
+    - additional_kwargs.reasoning_content → reasoning 帧（OpenAI 兼容思考模型常见字段）。
+    """
+    content = chunk.content
+    if isinstance(content, str) and content:
+        yield ("content", content)
+    elif isinstance(content, list):
+        for block in content:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") in ("thinking", "reasoning") and isinstance(block.get("thinking"), str):
+                yield ("reasoning", block["thinking"])
+            elif isinstance(block.get("text"), str) and block["text"]:
+                yield ("content", block["text"])
+    reasoning = getattr(chunk, "additional_kwargs", {}).get("reasoning_content")
+    if isinstance(reasoning, str) and reasoning:
+        yield ("reasoning", reasoning)
+
+
+def _stream_graph_frames(
+    provider: ResolvedAiProvider,
+    request_model: str | None,
+    system_prompt: str,
+    user_prompt: str,
+) -> Iterator[tuple[str, str]]:
+    """跑 LangGraph 聊天图，把增量桥接成 (kind, text) 二元组流。
+
+    - kind="content"/"reasoning"，与 gateway.chat_stream 的返回契约一致，
+      stream_chat 的帧下发/空回复兜底/call_log 全部复用，行为不变。
+    - provider 经 configurable.graph_provider 注入节点（模型对象不能烧进编译单例）。
+    - system prompt 作为 SystemMessage 放进消息流头部；历史上下文拼在 user_prompt 里
+      （与旧路径 _build_chat_prompt 的产物相同，保证多轮行为一致）。
+    """
+    from langchain_core.messages import AIMessageChunk, SystemMessage
+
+    from app.ai.graph.builder import get_graph
+    from app.ai.graph.state import initial_state
+
+    state = initial_state(
+        account_id=0,  # 图内不用（上下文走 configurable），占位保持字段齐全
+        conversation_id="",
+        user_message=user_prompt,
+        request_model=request_model,
     )
+    state["messages"].insert(0, SystemMessage(content=system_prompt))
+    config = {
+        "configurable": {
+            "graph_provider": provider,
+            "graph_request_model": request_model,
+        }
+    }
+    for chunk, _meta in get_graph().stream(state, config=config, stream_mode="messages"):
+        if isinstance(chunk, AIMessageChunk):
+            yield from _extract_graph_frame_kind(chunk)
 
 
 # ── AI 推荐标签 ──

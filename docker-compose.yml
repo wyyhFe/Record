@@ -33,17 +33,17 @@ services:
       - 'host.docker.internal:host-gateway'
     environment:
       TZ: Asia/Shanghai
-      # AI 域表归 agent 管；与 Java 同一个 MySQL 实例
-      MYSQL_HOST: mysql
-      MYSQL_PORT: '3306'
-      MYSQL_USER: root
+      # AI 域表归 agent 管；与 Java 同一个 MySQL 实例（连接信息统一从 .env 取值，默认容器网络内服务名）
+      MYSQL_HOST: ${MYSQL_HOST:-mysql}
+      MYSQL_PORT: ${MYSQL_PORT:-3306}
+      MYSQL_USER: ${MYSQL_USER:-root}
       MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:?missing required env MYSQL_ROOT_PASSWORD in .env}
-      MYSQL_DATABASE: recordlife
-      # 会话记忆走 Redis（与 Java 同一套实例）；容器网络内用服务名 redis
-      REDIS_HOST: redis
-      REDIS_PORT: '6379'
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-recordlife}
+      # 会话记忆走 Redis（与 Java 同一套实例）；连接信息统一从 .env 取值，默认服务名 redis
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?missing required env REDIS_PASSWORD in .env}
-      REDIS_DB: '0'
+      REDIS_DB: ${REDIS_DB:-0}
       # 与 Java 完全同一把 JWT 密钥，agent 自行验签
       APP_JWT_SECRET: ${APP_JWT_SECRET:?missing required env APP_JWT_SECRET in .env}
       # Provider API Key 加密主密钥（AES-256-GCM，沿用 Java 侧思路）
@@ -82,10 +82,11 @@ services:
       # 容器内监听 8080（application.yaml 默认 18080 是本地裸跑端口；healthcheck/端口映射按 8080 闭环）
       SERVER_PORT: '8080'
       SPRING_PROFILES_ACTIVE: prod
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/recordlife?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
-      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_URL: jdbc:mysql://${MYSQL_HOST:-mysql}:${MYSQL_PORT:-3306}/${MYSQL_DATABASE:-recordlife}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-root}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:?missing required env MYSQL_ROOT_PASSWORD in .env}
-      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST:-redis}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD:?missing required env REDIS_PASSWORD in .env}
       APP_JWT_SECRET: ${APP_JWT_SECRET:?missing required env APP_JWT_SECRET in .env}
       # 服务间内部接口令牌（agent 调 Java /api/internal/** 时校验；为空则内部接口关闭）
@@ -195,7 +196,7 @@ services:
     container_name: liferecord-mysql
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?missing required env MYSQL_ROOT_PASSWORD in .env}
-      MYSQL_DATABASE: recordlife
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-recordlife}
       TZ: Asia/Shanghai
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     ports:

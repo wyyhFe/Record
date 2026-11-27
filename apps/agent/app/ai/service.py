@@ -312,15 +312,19 @@ def _stream_graph_frames(
 
 
 def _parse_tool_frame(frame: str) -> tuple[str, str]:
-    """把图侧组装好的 SSE 帧还原为 (kind, data_text)，复用 stream_chat 统一 format_sse 下发。"""
+    """把图侧组装好的 SSE 帧还原为 (kind, data_text)，复用 stream_chat 统一 format_sse 下发。
+
+    data 可能是多行（content 帧的多行 markdown 正文），需收集全部 data: 行再按行还原，
+    不能逐行覆盖（否则只剩最后一行）。
+    """
     event = "tool_call"
-    data_text = frame
+    data_lines: list[str] = []
     for line in frame.split("\n"):
         if line.startswith("event: "):
             event = line[len("event: ") :].strip()
         elif line.startswith("data: "):
-            data_text = line[len("data: ") :]
-    return event, data_text
+            data_lines.append(line[len("data: ") :])
+    return event, "\n".join(data_lines)
 
 
 # ── AI 推荐标签 ──

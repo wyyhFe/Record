@@ -123,6 +123,7 @@ def tool(state: GraphState, config: RunnableConfig) -> dict[str, Any]:
       conversation_id/session_factory 传日志上下文（AGENT_TOOL scene）。
     """
     from app.ai.graph.tools import (
+        CARD_REPLY_HINTS,
         PARSE_TOOL_NAMES,
         run_tool,
         sse_ai_card,
@@ -156,9 +157,18 @@ def tool(state: GraphState, config: RunnableConfig) -> dict[str, Any]:
             # 解析型工具（B3 两段式）：结构化意图经 ai_card 帧下发，
             # 前端渲染确认卡，用户确认后走普通 REST 落库（agent 永不写库）
             frames.append(sse_ai_card(name, result.data))
+            # 日记正文不在这里注入 message：否则短正文会和模型说明粘成一条。
+            # 模型按「空行 + ## 标题」输出，前端从第一个标题起拆成带左侧竖线的正文块。
+            # 卡片数据确定性来自工具出参；正文复述靠模型容易走样（金额/日期写错、
+            # 与卡对不上），在 ToolMessage 里附带回复纪律，强制正文以卡片为准
+            replies_hint = CARD_REPLY_HINTS.get(name, "")
+        else:
+            replies_hint = ""
         replies.append(
             ToolMessage(
-                content=json_dumps(result.data),
+                content=(
+                    f"{json_dumps(result.data)}\n[回复要求] {replies_hint}" if replies_hint else json_dumps(result.data)
+                ),
                 tool_call_id=call.get("id") or "",
                 name=name,
             )

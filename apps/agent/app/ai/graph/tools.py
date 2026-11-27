@@ -88,6 +88,13 @@ def sse_ai_card(tool_name: str, data: dict) -> str:
     )
 
 
+def sse_content_frame(text: str) -> str:
+    """content 帧（纯文本 data，不经 JSON 编码）：draft_diary 的日记正文由系统确定性
+    写入回复正文（多行 markdown，data 每行一个 data: 前缀），不再依赖模型复述。"""
+    data_part = "\n".join(f"data: {line}" for line in text.split("\n"))
+    return f"event: content\n{data_part}\n\n"
+
+
 def _sse_frame(event: str, payload: dict) -> str:
     """组装完整 SSE 事件块；data 必须单行（前端 parseSseBuffer 按 \\n\\n 分块）。"""
     line = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
@@ -405,13 +412,83 @@ PARSE_BILL_INTENT_SPEC = ToolSpec(
 _POSITIVE_WORDS = ("开心", "高兴", "快乐", "满足", "放松", "爽", "愉快", "兴奋")
 _NEGATIVE_WORDS = ("累", "烦", "难过", "生气", "焦虑", "委屈", "压力")
 
+# moodHint 与前端 MOOD_OPTIONS（apps/web/src/constants/enums.ts:104）的 label 对齐，
+# 保证卡片能映射出 emoji 图标（😊 开心 / 😴 困倦 等）
+_TIRED_WORDS = ("累", "疲惫", "困", "乏", "熬夜")
+
+# 取标题时跳过的开头口头词：「今天，项目名字就是 liferecord」不能切成标题「今天」
+_TITLE_SKIP = frozenset({"今天", "今日", "昨天", "昨日", "刚才", "现在", "然后", "其实", "就是"})
+
+
+def _pick_diary_title(text: str) -> str:
+    """从正文取短标题：跳过时间口头词；句子很长时优先用其中的英文项目名（如 liferecord）。"""
+    clauses = [part.strip() for part in re.split(r"[，。,.;；！!？?\n]", text) if part.strip()]
+    for clause in clauses:
+        if clause in _TITLE_SKIP or len(clause) <= 1:
+            continue
+        named = re.search(r"[A-Za-z][A-Za-z0-9_-]{2,}", clause)
+        if named and len(clause) > 8:
+            return named.group(0)[:16]
+        return clause[:16]
+    return "今日随笔"
+
 
 def _mood_hint(text: str) -> str | None:
-    if any(word in text for word in _NEGATIVE_WORDS) and not any(w in text for w in _POSITIVE_WORDS):
-        return "疲惫"
+    if any(word in text for word in _NEGATIVE_WORDS) or any(w in text for w in _TIRED_WORDS):
+        return "困倦"
     if any(word in text for word in _POSITIVE_WORDS):
         return "开心"
     return None
+
+
+# moodHint → emoji：与前端 MOOD_OPTIONS（apps/web/src/constants/enums.ts:104）同步
+MOOD_EMOJI = {
+    "开心": "😊",
+    "大笑": "😄",
+    "心动": "🥰",
+    "平静": "😌",
+    "难过": "😢",
+    "生气": "😤",
+    "困倦": "😴",
+    "思考": "🤔",
+    "感恩": "😇",
+    "兴奋": "🎉",
+}
+
+
+def diary_content_markdown(data: dict) -> str:
+    """把 draft_diary 出参组装成带层级的 markdown 正文（content 帧载荷）。
+
+    结构：`## {心情emoji} {标题}` + 空行 + 正文；标题剥掉模型夹带的 markdown
+    前缀符号，心情 emoji 按 moodHint 映射，映射不到用 📝。
+    """
+    title = _MARKDOWN_LEADING.sub("", str(data.get("title") or "")).strip() or "日记草稿"
+    body = str(data.get("body") or "").strip()
+    emoji = MOOD_EMOJI.get(str(data.get("moodHint") or "").strip(), "📝")
+    lines = [f"## {emoji} {title}"]
+    if body:
+        lines.append("")
+        lines.append(body)
+    return "\n".join(lines)
+
+
+_MARKDOWN_LEADING = re.compile(r"^\s*(?:#{1,6}\s*|[*\->+\s]+)")
+
+
+def _clean_diary_text(text: str) -> str:
+    """剥掉模型夹带的 markdown 标记（标题#/加粗**/列表-等），只留纯文本。
+
+    否则首子句切分会把 "# 周末爬山" 切成 title="#"（首段是裸 # 符号）。
+    """
+    cleaned = text
+    # 逐行剥前缀标记：#、**、-、> 等
+    lines = []
+    for line in cleaned.split("\n"):
+        line = _MARKDOWN_LEADING.sub("", line)
+        line = line.replace("**", "").replace("*", "").replace("`", "").strip()
+        if line:
+            lines.append(line)
+    return "\n".join(lines)
 
 
 def draft_diary(user_id: int, args: dict) -> ToolResult:
@@ -430,10 +507,36 @@ def draft_diary(user_id: int, args: dict) -> ToolResult:
             summary="未收到可整理的日记内容",
             data={},
         )
+    raw = _clean_diary_text(raw)
+    if not raw:
+        return ToolResult(
+            name=DRAFT_DIARY,
+            ok=False,
+            summary="日记内容里只有格式符号，没有可用文字",
+            data={},
+        )
 
-    # 标题：第一子句截到 16 字
-    first_clause = re.split(r"[，。,.;；！!？?\s]", raw)[0]
-    title = first_clause[:16] or "今日随笔"
+    # 模型常把 text 写成「标题：xxx\n正文/内容：yyy」字段结构——
+    # 「标题：」标签不能混进真标题，冒号后面的内容才是标题；
+    # 心情/标签/天气/日期字段行整行丢弃（mood/tags 已按全文关键词另行提取）
+    _FIELD_TITLE = re.compile(r"^(?:标题|题目|主题)\s*[:：]\s*")
+    _FIELD_META = re.compile(r"^(?:心情|标签|天气|日期)\s*[:：]")
+    _FIELD_BODY = re.compile(r"^(?:正文|内容)\s*[:：]\s*")
+    title_src: str | None = None
+    body_lines: list[str] = []
+    for line in raw.split("\n"):
+        stripped = line.strip()
+        if title_src is None and _FIELD_TITLE.match(stripped):
+            title_src = _FIELD_TITLE.sub("", stripped).strip()
+            continue
+        if _FIELD_META.match(stripped):
+            continue
+        body_lines.append(_FIELD_BODY.sub("", stripped))
+    body_text = "\n".join(text for text in body_lines if text).strip() or raw
+
+    # 标题：字段行优先；否则跳过「今天/昨日」这类时间词，取下一句有内容的子句。
+    # 「今天，项目名字就是 liferecord」不能把标题切成「今天」。
+    title = title_src or _pick_diary_title(body_text)
     mood = _mood_hint(raw)
 
     tags: list[str] = []
@@ -446,10 +549,12 @@ def draft_diary(user_id: int, args: dict) -> ToolResult:
     if any(w in raw for w in ("旅行", "出游", "打卡", "景点")):
         tags.append("旅行")
 
-    body_parts = [f"今天，{raw.rstrip('。.')}。"]
+    core_text = body_text.rstrip("。.")
+    body_parts = [core_text if core_text.startswith("今天") else f"今天，{core_text}。"]
     if mood:
         body_parts.append(f"整体感觉：{mood}。")
-    body = "".join(body_parts)
+    # markdown 段落间空行分隔，避免句子直接粘在一起
+    body = "\n\n".join(body_parts)
 
     data: dict[str, Any] = {"title": title, "body": body}
     if tags:
@@ -494,6 +599,28 @@ PARSE_TOOL_NAMES = frozenset({PARSE_BILL_INTENT, DRAFT_DIARY})
 CARD_KIND_BY_TOOL = {
     PARSE_BILL_INTENT: "bill",
     DRAFT_DIARY: "diary",
+}
+
+# 解析型工具的 ToolMessage 回复纪律：卡片数据确定性来自工具出参，正文复述靠模型
+# 容易走样（金额/日期写错、与卡对不上），随 ToolMessage 附带此段强制正文以卡片为准
+CARD_REPLY_HINTS = {
+    PARSE_BILL_INTENT: (
+        "已生成记账确认单，金额/日期/备注等以确认单卡片展示为准。"
+        "正文中不要复述这些数值细节，只简要说明已生成确认单，请用户在卡片中核对后确认保存。"
+    ),
+    DRAFT_DIARY: (
+        "按这个结构回复，三段分开，不要粘在一行："
+        "1) 一两句说明已生成草稿（不要写日记正文）；"
+        "2) 空一行后，日记正文从新行以 markdown 标题开始，标题必须单独占一行"
+        "（例如 \\n\\n## 📝 短标题\\n\\n），下一行才是正文。禁止写成「## 标题 正文」同一行。"
+        "正文要经过整理润色——把用户口语重写成一篇像样的日记：用自然流畅的中文叙述、"
+        "合理分 2-3 个小节（## 加 emoji 单独成行）、需要强调用 **加粗**/*斜体*。"
+        "保持用户原意和事实，不要编造用户没说的事件，但语气和结构要像认真写的日记，"
+        "不要把用户原话原样复读一遍。"
+        "只有用户说「帮我扩写」「展开写」时才明显加长。"
+        "3) 日记正文结束后再空一行，才写「请在预览卡片上点一键写入日记确认保存」。"
+        "这句引导和「如果想调整…」都不是正文，禁止写进标题下面的日记里。"
+    ),
 }
 
 

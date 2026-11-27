@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -12,6 +12,7 @@ import { TagModule } from '@/constants/enums'
 import AppNavbar from '@/components/ui/AppNavbar.vue'
 import EmojiPickerPopup from '@/components/ui/EmojiPickerPopup.vue'
 import MediaPicker from '@/components/ui/MediaPicker.vue'
+import AiMarkdown from '@/components/ai/AiMarkdown.vue'
 import { MOOD_OPTIONS, VISIBILITY_OPTIONS, Visibility, WEATHER_OPTIONS } from '@/constants/enums'
 import type { CreateDiaryPayload, DiaryItem, DiaryLocationInput, TagItem } from '@/types/domain'
 import { formatDate } from '@/utils/format'
@@ -41,6 +42,17 @@ const showTagPicker = ref(false)
 const rewriting = ref(false)
 let rewriteController: { close(): void } | null = null
 let rewriteOriginal = ''
+
+/** 正文编辑/预览双态：AI 润写输出 markdown，textarea 显示裸符号，预览态用 AiMarkdown 渲染 */
+const previewMode = ref(false)
+
+function toggleContentMode(): void {
+  previewMode.value = !previewMode.value
+  if (!previewMode.value) {
+    // 切回编辑态时 textarea 高度按内容重新撑开
+    nextTick(autoResize)
+  }
+}
 
 const datePickerValue = ref<string[]>(recordDate.value.split('-'))
 
@@ -143,7 +155,7 @@ async function onLocate(): Promise<void> {
   )
 }
 
-/** AI 润写：调后端流式接口，逐字替换正文 */
+/** AI 润写：调后端流式接口，逐字替换正文；流式期间切预览态实时渲染 markdown */
 function onAiRewrite(): void {
   const original = content.value.trim()
   if (!original) {
@@ -153,6 +165,7 @@ function onAiRewrite(): void {
   rewriteOriginal = original
   rewriting.value = true
   content.value = ''
+  previewMode.value = true
   rewriteController = streamAiRewrite({
     text: original,
     onMessage(chunk) {
@@ -326,6 +339,7 @@ async function applyAiDraftPrefill(): Promise<void> {
         </div>
 
         <textarea
+          v-if="!previewMode"
           ref="contentEl"
           v-model="content"
           class="content-input"
@@ -334,15 +348,29 @@ async function applyAiDraftPrefill(): Promise<void> {
           maxlength="5000"
           @input="autoResize"
         />
-        <button
-          type="button"
-          class="rewrite-btn"
-          :disabled="rewriting"
-          @click="rewriting ? onStopRewrite() : onAiRewrite()"
-        >
-          <span class="rewrite-ic">✨</span>
-          {{ rewriting ? '停止' : 'AI 润写' }}
-        </button>
+        <div v-else class="content-preview">
+          <AiMarkdown v-if="content" :text="content" />
+          <p v-else class="content-preview--empty">暂无内容</p>
+        </div>
+        <div class="content-actions">
+          <button
+            type="button"
+            class="mode-btn"
+            :disabled="rewriting"
+            @click="toggleContentMode"
+          >
+            {{ previewMode ? '✏️ 编辑' : '👁️ 预览' }}
+          </button>
+          <button
+            type="button"
+            class="rewrite-btn"
+            :disabled="rewriting"
+            @click="rewriting ? onStopRewrite() : onAiRewrite()"
+          >
+            <span class="rewrite-ic">✨</span>
+            {{ rewriting ? '停止' : 'AI 润写' }}
+          </button>
+        </div>
       </div>
 
       <!-- 图片 -->
@@ -556,12 +584,47 @@ async function applyAiDraftPrefill(): Promise<void> {
   color: var(--color-ink-4);
 }
 
+/* 预览态：与 textarea 同尺寸约束，markdown 渲染 */
+.content-preview {
+  min-height: 84px;
+  max-height: 320px;
+  overflow-y: auto;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--color-ink-2);
+}
+
+.content-preview--empty {
+  color: var(--color-ink-4);
+}
+
+.content-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.mode-btn {
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink-2);
+  background: var(--color-surface-soft);
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  cursor: pointer;
+}
+
+.mode-btn:disabled {
+  opacity: 0.5;
+}
+
 .rewrite-btn {
   display: flex;
   align-items: center;
   gap: 5px;
   padding: 9px 14px;
-  margin-top: 10px;
   margin-left: auto;
   font-size: 13px;
   font-weight: 600;

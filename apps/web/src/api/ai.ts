@@ -104,7 +104,13 @@ export function parseSseBuffer(
           return;
         }
         if (line.startsWith('data:')) {
-          dataLines.push(line.slice(5).trimStart());
+          // SSE 规范：data: 后只剥一个前导空格（format_sse 写入的分隔符），
+          // 不能 trimStart——会吃掉载荷里的行首缩进/空格
+          let dataPart = line.slice(5);
+          if (dataPart.startsWith(' ')) {
+            dataPart = dataPart.slice(1);
+          }
+          dataLines.push(dataPart);
         }
       });
 

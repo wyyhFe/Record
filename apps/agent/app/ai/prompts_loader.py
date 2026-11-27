@@ -13,6 +13,7 @@ logger = logging.getLogger("record.ai.prompts")
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 
 SYSTEM_PROMPT_PATH = PROMPTS_DIR / "system.md"
+STYLE_SPEC_PATH = PROMPTS_DIR / "style-spec.md"
 REWRITE_SYSTEM_PROMPT_PATH = PROMPTS_DIR / "rewrite" / "system.md"
 
 DEFAULT_SYSTEM_PROMPT = "你是生活记录助手。"
@@ -95,7 +96,16 @@ def _load_prompt(path: Path, default: str) -> str:
 
 
 def get_chat_system_prompt() -> str:
-    return _load_prompt(SYSTEM_PROMPT_PATH, DEFAULT_SYSTEM_PROMPT)
+    """chat 系统提示词 = 业务规则（system.md）+ 内容排版规范（style-spec.md）。
+
+    排版规范原文见 app/ai/prompts/style-spec.md，作为附录拼在业务规则后，
+    让每次对话生成都遵循统一的 Markdown 排版/语气/事实约束。
+    """
+    base = _load_prompt(SYSTEM_PROMPT_PATH, DEFAULT_SYSTEM_PROMPT)
+    style = _load_prompt(STYLE_SPEC_PATH, "")
+    if not style:
+        return base
+    return f"{base}\n\n---\n\n# 附：内容生成与 Markdown 排版规范\n\n{style}"
 
 
 def get_rewrite_system_prompt() -> str:

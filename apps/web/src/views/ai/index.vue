@@ -372,7 +372,7 @@ onMounted(initChat)
     </Transition>
 
     <div class="chat-input-bar shrink-0 border-t border-line bg-surface px-3 pt-2.5">
-      <div class="flex items-center gap-2 rounded-full border border-line bg-page py-2 pl-4 pr-2">
+      <div class="flex items-center gap-0 rounded-full border border-line bg-page py-2 pl-4 pr-1">
         <input
           v-model="input"
           class="h-8 min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-ink-4"

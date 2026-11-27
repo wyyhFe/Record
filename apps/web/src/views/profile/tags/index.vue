@@ -30,6 +30,8 @@ const templates = ref<TagItem[]>([])
 const loading = ref(false)
 const creating = ref(false)
 const newName = ref('')
+/** 记账标签必选收支方向（TagItem.ledgerType 约定：1=支出 2=收入） */
+const newLedgerType = ref<number | null>(null)
 
 // AI 推荐标签
 const aiTags = ref<string[]>([])
@@ -95,11 +97,21 @@ async function onCreate(): Promise<void> {
     showFailToast('请输入标签名')
     return
   }
+  // 记账标签必须指定收支方向（后端 validateLedgerType 强校验）
+  if (moduleType.value === TagModule.LEDGER && newLedgerType.value === null) {
+    showFailToast('请选择收入或支出类型')
+    return
+  }
   try {
-    await createTag({ name: newName.value.trim(), moduleType: moduleType.value })
+    await createTag({
+      name: newName.value.trim(),
+      moduleType: moduleType.value,
+      ledgerType: newLedgerType.value ?? undefined
+    })
     showSuccessToast('已创建')
     creating.value = false
     newName.value = ''
+    newLedgerType.value = null
     await load()
   } catch (error) {
     showFailToast(error instanceof ApiError ? error.message : '创建失败')
@@ -128,10 +140,16 @@ async function onDelete(id: string): Promise<void> {
 function onChangeModule(value: number): void {
   moduleType.value = value
   aiTags.value = []
+  // 默认进入/切换模块时自动生成一批推荐标签
   void load()
+  void onGenerateAiTags()
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  // 首次进入自动调一次 AI 推荐
+  void onGenerateAiTags()
+})
 </script>
 
 <template>
@@ -171,18 +189,21 @@ onMounted(load)
 
       <section class="mt-5">
         <div class="mb-2 flex items-center justify-between">
-          <h3 class="section-title">AI 推荐标签</h3>
-          <AppButton
-            variant="soft"
-            size="small"
-            :loading="aiLoading"
+          <h3 class="section-title">推荐标签</h3>
+          <button
+            type="button"
+            class="pressable text-caption text-primary"
+            :disabled="aiLoading"
             @click="onGenerateAiTags"
           >
-            {{ aiTags.length === 0 ? '✨ 生成' : '换一批' }}
-          </AppButton>
+            {{ aiLoading ? '生成中…' : '换一批' }}
+          </button>
         </div>
-        <p v-if="aiTags.length === 0" class="text-meta text-ink-3">
-          点「生成」，AI 根据当前模块推荐一批好用的标签
+        <div v-if="aiLoading && aiTags.length === 0" class="py-6 text-center text-caption text-ink-3">
+          AI 推荐生成中…
+        </div>
+        <p v-else-if="aiTags.length === 0" class="text-meta text-ink-3">
+          暂无推荐，点「换一批」让 AI 根据当前模块推荐标签
         </p>
         <div v-else class="flex flex-wrap gap-2">
           <AppButton
@@ -224,6 +245,28 @@ onMounted(load)
           maxlength="12"
           placeholder="如：旅行"
         />
+        <!-- 记账标签必选收支方向 -->
+        <div v-if="moduleType === TagModule.LEDGER" class="mt-3">
+          <p class="mb-2 text-caption text-ink-2">类型（必选）</p>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              class="ledger-type-btn"
+              :class="{ 'ledger-type-btn--on': newLedgerType === 1 }"
+              @click="newLedgerType = 1"
+            >
+              支出
+            </button>
+            <button
+              type="button"
+              class="ledger-type-btn"
+              :class="{ 'ledger-type-btn--on': newLedgerType === 2 }"
+              @click="newLedgerType = 2"
+            >
+              收入
+            </button>
+          </div>
+        </div>
         <div class="mt-4 flex gap-3">
           <AppButton variant="ghost" block @click="creating = false">取消</AppButton>
           <AppButton block @click="onCreate">创建</AppButton>
@@ -247,5 +290,25 @@ onMounted(load)
 
 .field-input::placeholder {
   color: var(--color-ink-4);
+}
+
+/* 收支方向选择：两个胶囊，选中高亮 */
+.ledger-type-btn {
+  flex: 1;
+  padding: 10px 0;
+  font-size: 14px;
+  color: var(--color-ink-2);
+  background: var(--color-surface-soft);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  outline: none;
+  cursor: pointer;
+}
+
+.ledger-type-btn--on {
+  color: var(--color-primary);
+  font-weight: 600;
+  background: var(--color-surface);
+  border-color: var(--color-primary);
 }
 </style>

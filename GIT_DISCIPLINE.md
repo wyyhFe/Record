@@ -20,12 +20,21 @@ git checkout -b fix/<主题>          # 例: fix/agent-venv-path
 git add <files>
 git commit -m ':bug: fix(scope): 修复描述'
 
-# ③ 推分支 → 合并 → 推 main
+# ③ 推分支 → 【等用户在服务器验证】 → 合并 → 推 main
 git push -u origin fix/<主题>
+# ⚠️ 2026-11-27 起新流程: 分支推上去后【不要立即合 main】!
+# 用户会先在服务器上切到该分支拉代码验证,验证通过明确说"合到 main"后才执行:
 git checkout main
 git merge --ff-only fix/<主题>      # 必须干净快进;若分叉先 git pull --rebase origin main
 git push origin main
 ```
+
+### 2.1 分支验证制（2026-11-27 用户指定，重要）
+
+- **推 fix 分支 ≠ 可以合 main**。每个 fix 分支推送后，等用户在服务器 `git checkout fix/<主题> && git pull` 验证。
+- 用户验证通过并明确指示（如"合到 main"）后才合并推送 main。
+- 注意：release bot 只监听 main，推 fix 分支不会触发发版，所以验证期间无副作用。
+- 多个待验证分支并存时，各自独立验证、依次合并。
 
 ### 3. fix 分支处理约定
 

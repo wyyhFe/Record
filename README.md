@@ -27,14 +27,15 @@ lifeRecord 是一套围绕「记录生活」的个人系统，采用 **单一 mo
 
 ## 🗂 仓库结构
 
-| 目录                | 内容                                         | 技术栈                                                  |
-| ------------------- | -------------------------------------------- | ------------------------------------------------------- |
-| `apps/server`       | 业务后端 API（artifactId `record`，单模块）  | Java 21 · Spring Boot 3.5.3 · MySQL · Redis · Maven     |
-| `apps/agent`        | AI 域服务（聊天/润写/账单分析/RAG/Provider） | Python 3.12 · FastAPI · SQLAlchemy · LangGraph · Milvus |
-| `apps/web`          | H5 用户端                                    | Vue 3.5 · Vite 7 · Vant 4 · TypeScript · npm            |
-| `apps/admin`        | 管理后台（vue-pure-admin）                   | Vue 3 · Element Plus · pnpm                             |
-| `docs/apifox`       | 接口文档                                     | —                                                       |
-| `.github/workflows` | 5 条 GitHub Actions 流水线                   | —                                                       |
+| 目录                | 内容                                         | 技术栈                                                  | 详情                                                                  |
+| ------------------- | -------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------- |
+| `apps/server`       | 业务后端 API（artifactId `record`，单模块）  | Java 21 · Spring Boot 3.5.3 · MySQL · Redis · Maven     | [README](./apps/server/README.md) · [AGENTS](./apps/server/AGENTS.md) |
+| `apps/agent`        | AI 域服务（聊天/润写/账单分析/RAG/Provider） | Python 3.12 · FastAPI · SQLAlchemy · LangGraph · Milvus | [README](./apps/agent/README.md) · [AGENTS](./apps/agent/AGENTS.md)   |
+| `apps/web`          | H5 用户端                                    | Vue 3.5 · Vite 7 · Vant 4 · TypeScript · npm            | [README](./apps/web/README.md) · [AGENTS](./apps/web/AGENTS.md)       |
+| `apps/admin`        | 管理后台（vue-pure-admin）                   | Vue 3 · Element Plus · pnpm                             | [README](./apps/admin/README.md) · [AGENTS](./apps/admin/AGENTS.md)   |
+| `docs/`             | 文档中心（规范/教程/运维/规划契约）          | —                                                       | [README](./docs/README.md)                                            |
+| `docs/apifox`       | 接口文档（本地导出，不入库）                 | —                                                       | —                                                                     |
+| `.github/workflows` | 5 条 GitHub Actions 流水线                   | —                                                       | —                                                                     |
 
 > **域分割**：AI 全归 `agent`（拥有 `ai_*` / `knowledge_*` 表，alembic 迁移），业务全归 `server`（Flyway 迁移）。同一 MySQL 实例，但每张表只有一个写入方；agent 需写业务表时调 server 的 internal 接口。
 

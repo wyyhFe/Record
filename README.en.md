@@ -25,13 +25,15 @@ LifeRecord is a personal life-recording system organized as a **single monorepo*
 
 ## 🗂 Repository Layout
 
-| Directory           | Content                                    | Stack                                                |
-| ------------------- | ------------------------------------------ | ---------------------------------------------------- |
-| `apps/server`       | Backend API (single Maven module `record`) | Java 21 · Spring Boot 3.5.3 · MySQL · Redis · Milvus |
-| `apps/web`          | H5 user app                                | Vue 3.5 · Vite 7 · Vant 4 · npm                      |
-| `apps/admin`        | Admin console (vue-pure-admin)             | Vue 3 · Element Plus · pnpm                          |
-| `docs/apifox`       | API docs                                   | —                                                    |
-| `.github/workflows` | 5 GitHub Actions pipelines                 | —                                                    |
+| Directory           | Content                                    | Stack                                                | Details                                                               |
+| ------------------- | ------------------------------------------ | ---------------------------------------------------- | --------------------------------------------------------------------- |
+| `apps/server`       | Backend API (single Maven module `record`) | Java 21 · Spring Boot 3.5.3 · MySQL · Redis · Milvus | [README](./apps/server/README.md) · [AGENTS](./apps/server/AGENTS.md) |
+| `apps/agent`        | AI domain service (chat/rewrite/bill RAG)  | Python 3.12 · FastAPI · LangGraph · Milvus           | [README](./apps/agent/README.md) · [AGENTS](./apps/agent/AGENTS.md)   |
+| `apps/web`          | H5 user app                                | Vue 3.5 · Vite 7 · Vant 4 · npm                      | [README](./apps/web/README.md) · [AGENTS](./apps/web/AGENTS.md)       |
+| `apps/admin`        | Admin console (vue-pure-admin)             | Vue 3 · Element Plus · pnpm                          | [README](./apps/admin/README.md) · [AGENTS](./apps/admin/AGENTS.md)   |
+| `docs/`             | Docs hub (conventions/guides/ops/specs)    | —                                                    | [README](./docs/README.md)                                            |
+| `docs/apifox`       | API docs (local export, not committed)     | —                                                    | —                                                                     |
+| `.github/workflows` | 5 GitHub Actions pipelines                 | —                                                    | —                                                                     |
 
 ## 🚀 Quick Start
 

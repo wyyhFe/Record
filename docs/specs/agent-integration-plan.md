@@ -118,7 +118,7 @@ SSE 帧扩展（新增两种，前端加渲染）：
 ## 5. 分批执行计划
 
 > 每批 = 一个 fix 分支 + 一个提交 + 服务器验证一轮。
-> 新会话开工模板：`读 docs/specs/agent-integration-plan.md 和 docs/CONVENTIONS.md，执行 Batch N`。
+> 新会话开工模板：`读 AGENTS.md、docs/CONVENTIONS.md、docs/specs/agent-integration-plan.md，执行 Batch N，执行 Batch N`。
 
 ### Batch 1 — LangGraph 骨架（纯图跑通，无工具）
 

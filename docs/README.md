@@ -7,12 +7,15 @@
 ```
 docs/
 ├── README.md            # 本页：统一文档入口
-├── CONVENTIONS.md       # 协作与 git 纪律（分支/提交/发版规则）
+├── CONVENTIONS.md       # 协作与 git 纪律 + 文档写作纪律（模板/front-matter/状态机）
+├── _meta/rules.json     # 机器可读文档规则（AI 生成新文档前先读）
+├── adr/                 # 架构决策记录（NNNN-kebab-title.md，规划中，有内容再建）
 ├── architecture/        # 架构与设计（规划中，有内容再建）
 ├── guide/               # 操作教程（部署/配置 step-by-step）
 ├── ops/                 # 运维手册（runbook：线上排障、CI/CD）
-├── specs/               # 规划与契约（批次计划、跨会话共享的接口契约）
-└── templates/           # 文档模板（规划中，有内容再建）
+├── reviews/             # 评审结论快照（规划中，有内容再建）
+├── specs/               # 规划与契约（specs/<feature-slug>/{spec,design,tasks}.md）
+└── templates/           # 文档模板：spec / adr / tasks —— 生成新文档直接套用
 ```
 
 ## 文档索引
@@ -44,7 +47,9 @@ docs/
 
 ## 写新文档的规则
 
-1. **先归位**：教程进 `guide/`、排障进 `ops/`、规划/契约进 `specs/`、架构进 `architecture/`
-2. **入口登记**：新文档在上面的索引表加一行
-3. **不写日期**：保持模板风格，一次性事件的记录不放 docs（进 git commit message 或会话总结）
-4. **UTF-8 无乱码**：文件一律 UTF-8，中文路径避免
+1. **模板先行**：spec/adr/tasks 三类文档直接套 [`templates/`](./templates/) 模板（front-matter + 固定小节），不要从零编结构；机器可读规则见 [`_meta/rules.json`](./_meta/rules.json)
+2. **先归位**：教程进 `guide/`、排障进 `ops/`、规划/契约进 `specs/`、决策进 `adr/`、评审进 `reviews/`、架构进 `architecture/`
+3. **入口登记**：新文档在上面的索引表加一行
+4. **front-matter**：正式文档头部带 `title/type/status/owner/summary/scope/related`，status 按生命周期流转（见 CONVENTIONS.md 文档写作纪律节）
+5. **不写日期叙事**：正文不写一次性事件的时间线记录（front-matter 元数据日期除外），保持通用模板风格
+6. **UTF-8 无乱码**：文件一律 UTF-8，中文路径避免

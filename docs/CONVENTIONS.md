@@ -61,4 +61,50 @@ git push origin main
 - 本地 skip-worktree 标记的文件(登录预填等本地私有配置)永不提交。
 - 敏感信息(密码/API Key)不得入库;bootstrap-admin 等一律走 env。
 - 提交信息格式:`<gitmoji> <type>(<scope>): 描述`,commitlint 会拦截无 gitmoji 的提交。
-- 文档中不写具体日期/时间戳/一次性事件记录,保持通用模板风格,可复用为 skill。
+- 文档中不写具体日期/时间戳/一次性事件记录,保持通用模板风格,可复用为 skill（文档 front-matter 的 created/updated 元数据字段除外）。
+
+## 文档写作纪律（借鉴 Magic-Resume/Magic-Resume docs 体系）
+
+机器可读规则见 [`docs/_meta/rules.json`](./_meta/rules.json)（AI 生成新文档前先读它）。
+
+### 模板先行
+
+生成新文档**直接套用模板**，不要从零编结构：
+
+| 类型  | 模板                                         | 用途                                                           |
+| ----- | -------------------------------------------- | -------------------------------------------------------------- |
+| spec  | [`templates/spec.md`](./templates/spec.md)   | 功能规划：需求/非目标/设计要点/验收标准/追溯                   |
+| adr   | [`templates/adr.md`](./templates/adr.md)     | 架构决策记录：背景/决策/备选/影响（`adr/NNNN-kebab-title.md`） |
+| tasks | [`templates/tasks.md`](./templates/tasks.md) | 分阶段可执行清单：阶段 0 闸门 → 勾选推进 → 回滚                |
+
+### Front-matter
+
+每篇正式文档以 YAML front-matter 开头：`title / type / status / owner / created / updated / summary / scope / repos / related`（spec 另有 `batch` 对应 fix 分支）。
+
+- `type`：`adr / spec / tasks / architecture / reference / review / guide / ops`
+- `status` 生命周期：`Draft → Proposed → Accepted → Implemented/Living`，废弃走 `Superseded / Deprecated`（禁止跳状态，见 rules.json `transitions`）
+- 被取代的文档移入 `docs/archive/` 并把 status 改为 `Superseded`
+
+### 放置与命名
+
+| 问题                         | 目录                                          |
+| ---------------------------- | --------------------------------------------- |
+| 一个功能的需求/设计/任务拆解 | `specs/<feature-slug>/{spec,design,tasks}.md` |
+| 硬性的架构或技术决策         | `adr/`（`NNNN-kebab-title.md`）               |
+| 一次具体评审的结论快照       | `reviews/`                                    |
+| 描述当前真实结构，随代码更新 | `architecture/`                               |
+| 照着做就能完成的操作         | `guide/`                                      |
+| 线上排障与流程 runbook       | `ops/`                                        |
+
+文件名一律英文 kebab-case，不在文件名里写版本、状态或中文。
+
+### 权威归属
+
+一个跨切面主题只保留一份权威文档；与外部系统的契约以后端/协议实际行为为准，本文档只写「如何消费」，不复制会漂移的正文（SSE 帧契约等先改 `specs/agent-integration-plan.md` 再动代码）。
+
+### 完成检查
+
+- [ ] 文件放在正确目录（对照 rules.json `dir` 映射）
+- [ ] front-matter 字段齐全、status 符合该 type 的合法值
+- [ ] `docs/README.md` 索引已更新
+- [ ] 旧路径引用已更新；被取代文档已移入 `archive/`

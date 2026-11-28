@@ -203,7 +203,7 @@ services:
       TZ: Asia/Shanghai
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     ports:
-      - '127.0.0.1:3306:3306'
+      - '3306:3306'
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
@@ -219,7 +219,7 @@ services:
     container_name: liferecord-redis
     command: redis-server --requirepass ${REDIS_PASSWORD:?missing required env REDIS_PASSWORD in .env}
     ports:
-      - '127.0.0.1:6379:6379'
+      - '6379:6379'
     volumes:
       - redis-data:/data
     healthcheck:

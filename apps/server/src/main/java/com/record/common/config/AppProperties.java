@@ -93,6 +93,10 @@ public class AppProperties {
             private String clientId;
             private String clientSecret;
             private String redirectUri;
+            /** token 交换端点（默认官方；国内服务器可经 CF Worker 反代）。 */
+            private String tokenUrl = "https://github.com/login/oauth/access_token";
+            /** 用户信息端点（默认官方；国内服务器可经 CF Worker 反代）。 */
+            private String userUrl = "https://api.github.com/user";
         }
 
         @Data

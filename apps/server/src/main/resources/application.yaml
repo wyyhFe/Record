@@ -1,4 +1,4 @@
-﻿# 项目公共配置。
+# 项目公共配置。
 # 这里存放所有环境共用的默认值，生产环境优先通过环境变量覆盖。
 # 本地裸跑默认 18080（与 compose 宿主映射一致）；容器内部仍是 8080，由 Dockerfile/healthcheck/nginx 反代闭环，互不影响。
 server:
@@ -96,6 +96,9 @@ app:
       client-secret: ${GITHUB_CLIENT_SECRET}
       # 必须带 context-path（server.servlet.context-path=/api），否则 GitHub 回跳落在不存在的路径上 404
       redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:18080/api/auth/github/callback}
+      # token 交换/用户信息端点：国内服务器直连 GitHub 不稳时，可经 CF Worker 反代（gh/ghapi 子域）切换
+      token-url: ${GITHUB_TOKEN_URL:https://github.com/login/oauth/access_token}
+      user-url: ${GITHUB_USER_URL:https://api.github.com/user}
     google:
       client-id: ${GOOGLE_CLIENT_ID}
       client-secret: ${GOOGLE_CLIENT_SECRET}

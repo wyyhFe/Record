@@ -29,8 +29,6 @@ public class GithubOAuthProvider implements OAuthProvider {
     private static final Logger log = LoggerFactory.getLogger(GithubOAuthProvider.class);
 
     private static final String AUTHORIZE_URL = "https://github.com/login/oauth/authorize";
-    private static final String TOKEN_URL = "https://github.com/login/oauth/access_token";
-    private static final String USER_URL = "https://api.github.com/user";
 
     private final AppProperties.OAuth.Github config;
     private final RestTemplate restTemplate = new RestTemplate();
@@ -67,7 +65,7 @@ public class GithubOAuthProvider implements OAuthProvider {
                     config.getClientId(), config.getClientSecret(), code);
 
             HttpEntity<String> tokenRequest = new HttpEntity<>(tokenBody, headers);
-            ResponseEntity<String> tokenResponse = restTemplate.exchange(TOKEN_URL, HttpMethod.POST, tokenRequest, String.class);
+            ResponseEntity<String> tokenResponse = restTemplate.exchange(config.getTokenUrl(), HttpMethod.POST, tokenRequest, String.class);
 
             JsonNode tokenNode = objectMapper.readTree(tokenResponse.getBody());
             String accessToken = tokenNode.get("access_token").asText();
@@ -80,7 +78,7 @@ public class GithubOAuthProvider implements OAuthProvider {
             userHeaders.set("Accept", "application/json");
 
             HttpEntity<Void> userRequest = new HttpEntity<>(userHeaders);
-            ResponseEntity<String> userResponse = restTemplate.exchange(USER_URL, HttpMethod.GET, userRequest, String.class);
+            ResponseEntity<String> userResponse = restTemplate.exchange(config.getUserUrl(), HttpMethod.GET, userRequest, String.class);
 
             JsonNode userNode = objectMapper.readTree(userResponse.getBody());
 

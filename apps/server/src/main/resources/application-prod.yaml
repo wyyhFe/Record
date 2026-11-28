@@ -5,8 +5,8 @@ spring:
   datasource:
     # 新库名 recordlife；DB_URL 环境变量覆盖默认值时须同步带上 createDatabaseIfNotExist 或预先建库
     url: ${DB_URL:jdbc:mysql://123.207.210.150:3306/recordlife?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true}
-    username: root
-    password: wyh20040118
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
   data:
     redis:

@@ -1,6 +1,6 @@
 """Batch 2 工具层纯函数单测（不依赖 DB/网络）。
 
-覆盖契约 docs/agent-integration-plan.md §6.1.1（SSE 帧）/ §6.1.2（ToolResult + query_bill_summary）：
+覆盖契约 docs/specs/agent-integration-plan.md §6.1.1（SSE 帧）/ §6.1.2（ToolResult + query_bill_summary）：
 - SSE 帧：单行 JSON、tool_call/tool_result 配对、summary 截断 ≤60
 - query_bill_summary：区间聚合、category/keyword 过滤、limit 钳制、日期兜底
 - run_tool：未知工具与执行异常收口为 ok=False

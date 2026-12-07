@@ -2,6 +2,26 @@
 
 All notable changes to lifeRecord are documented in this file.
 
+# [v1.3.0](https://github.com/wyyhFe/Record/compare/v1.2.0...v1.3.0) (2026-12-07)
+
+## ✨ New Features
+- [`ce35b64`](https://github.com/wyyhFe/Record/commit/ce35b64)  feat(agent): LangGraph 聊天图骨架接入（Batch 1） 
+- [`904555a`](https://github.com/wyyhFe/Record/commit/904555a)  feat(agent): Batch2 LangGraph 工具层 + 只读查账工具 + tool SSE 帧契约实现 
+- [`737bf1e`](https://github.com/wyyhFe/Record/commit/737bf1e)  feat(ai): B3 前端确认卡组件 + 解析型工具接入注册表 
+- [`4d90ff2`](https://github.com/wyyhFe/Record/commit/4d90ff2)  feat(ai): 聊天正文/推理面板 markdown 渲染 —— 加粗斜体列表不再裸吐符号 
+- [`ed2cf98`](https://github.com/wyyhFe/Record/commit/ed2cf98)  feat(ai): 解析型工具确认卡打通 —— ai_card SSE 帧下发意图/草稿，前端挂确认卡走 REST 落库 
+- [`2257340`](https://github.com/wyyhFe/Record/commit/2257340)  feat(ai): 确认卡改弹窗交互+历史持久化；日记详情页 markdown 富文本回显 
+- [`4e61b03`](https://github.com/wyyhFe/Record/commit/4e61b03)  feat(ai): 确认卡弹窗化+一键写入；输入栏改版；日记正文润色与预览 
+- [`1701914`](https://github.com/wyyhFe/Record/commit/1701914)  feat(yaml):放开docker中Mysql与Redis端口开启外网访问移除本机ssh脚本连接 
+
+## 🐛 Bug Fixes
+- [`c2ecec5`](https://github.com/wyyhFe/Record/commit/c2ecec5)  fix(ai): 图路径补传 reasoning_content —— 思考过程面板恢复 
+- [`a99c91f`](https://github.com/wyyhFe/Record/commit/a99c91f)  fix(auth): OAuth 回调地址补 context-path，失败按意图回跳前端 
+- [`a913851`](https://github.com/wyyhFe/Record/commit/a913851)  fix(oauth): GitHub token/user 端点参数化 —— 支持 CF Worker 反代切换 
+
+## 🔒 Security Issues
+- [`a3817cc`](https://github.com/wyyhFe/Record/commit/a3817cc)  fix: 生产/开发配置移除硬编码数据库密码，改为环境变量注入
+
 # [v1.2.0](https://github.com/wyyhFe/Record/compare/v1.1.1...v1.2.0) (2026-11-27)
 
 ## ✨ New Features

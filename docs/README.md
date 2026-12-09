@@ -44,6 +44,7 @@ docs/
 | 文档                                                           | 内容                                                                           |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | [agent-integration-plan.md](./specs/agent-integration-plan.md) | AI Agent 接入总规划：LangGraph→A2A 六批次、23 场景清单、并行协作规约、执行进度 |
+| [scan-to-app-todo.md](./specs/scan-to-app-todo.md)             | 扫码 → 公开主页 → 唤起 App：现状已可用，App 上线后补 App Links/深链/下载引导，与 b0-capacitor 对齐 |
 
 ## 写新文档的规则
 

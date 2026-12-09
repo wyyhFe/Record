@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useTimeoutFn, useWindowScroll } from '@vueuse/core'
 
 /**
  * 右下角「回到顶部」悬浮按钮（window 滚动容器）。
@@ -14,28 +15,28 @@ const props = withDefaults(
   { showAfter: 400 }
 )
 
-const visible = ref(false)
-/** 点击后短时间内不再响应 scroll 显示，避免动画途中按钮闪现 */
-let suppressUntil = 0
-
-function onScroll(): void {
-  visible.value = Date.now() >= suppressUntil && window.scrollY > props.showAfter
-}
+const { y } = useWindowScroll()
+/**
+ * 点击后 700ms 内不再响应滚动显示，避免动画途中按钮闪现。
+ * 用计时器驱动解除，而不是在 computed 里读 Date.now()——后者不是响应式依赖，
+ * 用户若在抑制期内滑回下方且之后没有新的滚动事件，computed 会一直缓存 false，
+ * 按钮就再也不出现。
+ */
+const suppressed = ref(false)
+const { start: scheduleRelease } = useTimeoutFn(
+  () => {
+    suppressed.value = false
+  },
+  700,
+  { immediate: false }
+)
+const visible = computed(() => !suppressed.value && y.value > props.showAfter)
 
 function backToTop(): void {
-  suppressUntil = Date.now() + 700
-  visible.value = false
+  suppressed.value = true
+  scheduleRelease()
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
-
-onMounted(() => {
-  window.addEventListener('scroll', onScroll, { passive: true })
-  onScroll()
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('scroll', onScroll)
-})
 </script>
 
 <template>

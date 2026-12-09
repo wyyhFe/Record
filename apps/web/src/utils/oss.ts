@@ -24,12 +24,61 @@ export function ossUrl(path?: string | null): string {
   return `${OSS_HOST}/${path.replace(/^\/+/, '')}`
 }
 
+/** 是否启用 OSS 图片处理出缩略图（线上异常时可设 VITE_OSS_THUMB=off 一键降级） */
+const OSS_THUMB_ENABLED = (import.meta.env.VITE_OSS_THUMB as string | undefined) !== 'off'
+
+function ossHost(): string {
+  try {
+    return new URL(OSS_HOST).host
+  } catch {
+    return ''
+  }
+}
+
+/** 只给本站 OSS 域名的图片加处理参数（历史数据可能是外链） */
+function isOssUrl(url: string): boolean {
+  try {
+    return new URL(url).host === ossHost()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 缩略图 URL：按宽度等比缩放 + 质量 80（阿里云 OSS 图片处理参数，不额外存储）。
+ * 列表/头像用它，点开预览时再用 ossUrl() 拿原图。
+ */
+export function ossThumb(path?: string | null, width = 480): string {
+  const url = ossUrl(path)
+  if (!url || !OSS_THUMB_ENABLED || !isOssUrl(url)) {
+    return url
+  }
+  const params = `x-oss-process=image/resize,m_lfit,w_${Math.round(width)}/quality,q_80`
+  return url.includes('?') ? `${url}&${params}` : `${url}?${params}`
+}
+
 /** 完整 URL → 业务字段可存的相对路径；已是相对路径的原样返回 */
 export function toRelativePath(url?: string | null): string | undefined {
   if (!url) {
     return undefined
   }
   return /^https?:\/\//i.test(url) ? url.replace(/^https?:\/\/[^/]+\//i, '') : url
+}
+
+/** MIME → 后缀：压缩后文件名可能与实际格式不一致，key 后缀优先按类型推导 */
+const MIME_SUFFIX: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif'
+}
+
+function suffixOf(file: File): string {
+  const byMime = MIME_SUFFIX[file.type]
+  if (byMime) {
+    return byMime
+  }
+  return file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.')) : ''
 }
 
 /**
@@ -39,7 +88,7 @@ export function toRelativePath(url?: string | null): string | undefined {
 export async function uploadToOss(file: File, dir: string): Promise<string> {
   const policy = await fetchUploadPolicy(dir, 300)
 
-  const suffix = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.')) : ''
+  const suffix = suffixOf(file)
   const key = `${policy.dir}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}${suffix}`
 
   const form = new FormData()

@@ -72,6 +72,9 @@ public class SecurityConfig {
             "/auth/password/forgot",
             "/auth/password/reset",
             "/system/menu/get-async-routes",
+            // 公开主页：名片二维码/分享链接直达的他人公开资料与公开日记列表，无需登录
+            "/users/public/**",
+            "/diaries/public/**",
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",

@@ -1,20 +1,46 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
+import { useClipboard } from '@vueuse/core'
+import { domToPng } from 'modern-screenshot'
+import QRCode from 'qrcode'
 
 import { ApiError } from '@/api/request'
 import { fetchUserProfile } from '@/api/user'
 import AppNavbar from '@/components/ui/AppNavbar.vue'
 import type { UserProfile } from '@/types/domain'
-import { ossUrl } from '@/utils/oss'
+import { ossThumb } from '@/utils/oss'
 
 const profile = ref<UserProfile | null>(null)
 const loading = ref(false)
+const cardRef = ref<HTMLElement | null>(null)
+/** 保存名片：卡片截成 2 倍图后展示在弹层里，长按保存（iOS 不支持 a[download]） */
+const posterUrl = ref('')
+const showPoster = ref(false)
+const qrDataUrl = ref('')
+const { copy, copied } = useClipboard({ legacy: true })
+
+/** 名片二维码指向公开主页；后端放行 /users/public/** 后，未登录扫码也能直接打开 */
+const shareUrl = computed(() =>
+  profile.value?.id ? `${location.origin}/discover/user-profile/${profile.value.id}` : ''
+)
+
+async function renderQr(): Promise<void> {
+  if (!shareUrl.value) {
+    return
+  }
+  qrDataUrl.value = await QRCode.toDataURL(shareUrl.value, {
+    width: 240,
+    margin: 1,
+    color: { dark: '#1a1a22', light: '#ffffff' }
+  })
+}
 
 async function load(): Promise<void> {
   loading.value = true
   try {
     profile.value = await fetchUserProfile()
+    await renderQr()
   } catch (error) {
     showFailToast(error instanceof ApiError ? error.message : '加载失败')
   } finally {
@@ -22,14 +48,39 @@ async function load(): Promise<void> {
   }
 }
 
-function onSave(): void {
-  // 保存为图片：可接 html2canvas 等库，暂以 Toast 占位
-  showSuccessToast('名片已保存')
+async function onSave(): Promise<void> {
+  if (!cardRef.value) {
+    return
+  }
+  try {
+    posterUrl.value = await domToPng(cardRef.value, { scale: 2 })
+    showPoster.value = true
+  } catch {
+    showFailToast('图片生成失败，请直接截图保存')
+  }
 }
 
-function onShare(): void {
-  // 分享给朋友：可接 navigator.share 或生成海报，暂以 Toast 占位
-  showSuccessToast('已复制分享链接')
+async function onShare(): Promise<void> {
+  if (!shareUrl.value) {
+    return
+  }
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({
+        title: `${profile.value?.nickname || '我'}的个人名片`,
+        url: shareUrl.value
+      })
+    } catch {
+      // 用户取消分享面板不算错误
+    }
+    return
+  }
+  await copy(shareUrl.value)
+  if (copied.value) {
+    showSuccessToast('链接已复制')
+  } else {
+    showFailToast('复制失败，请手动复制地址')
+  }
 }
 
 onMounted(load)
@@ -41,14 +92,14 @@ onMounted(load)
 
     <div class="mt-3 px-1">
       <!-- 名片卡 -->
-      <div class="cardwrap">
+      <div ref="cardRef" class="cardwrap">
         <div class="brand">LIFE RECORD</div>
         <div class="avatar">
           <van-image
             round
             width="76"
             height="76"
-            :src="ossUrl(profile?.avatarPath) || ''"
+            :src="ossThumb(profile?.avatarPath, 160) || ''"
             fit="cover"
             class="avatar-img"
           >
@@ -74,7 +125,7 @@ onMounted(load)
           </div>
         </div>
         <div class="qr">
-          <i v-for="n in 9" :key="n" />
+          <img v-if="qrDataUrl" :src="qrDataUrl" alt="名片二维码" />
         </div>
       </div>
 
@@ -102,6 +153,12 @@ onMounted(load)
         分享名片给朋友，对方扫码即可访问你的公开主页
       </p>
     </div>
+
+    <!-- 存图结果：长按保存（iOS Safari 不支持 a[download]） -->
+    <van-popup v-model:show="showPoster" class="poster-popup" closeable>
+      <p class="poster-tip">长按图片保存到相册</p>
+      <img v-if="posterUrl" :src="posterUrl" alt="名片海报" class="poster-img" />
+    </van-popup>
   </div>
 </template>
 
@@ -202,9 +259,6 @@ onMounted(load)
   right: 22px;
   bottom: 24px;
   z-index: 2;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 3px;
   width: 74px;
   height: 74px;
   padding: 6px;
@@ -212,13 +266,30 @@ onMounted(load)
   border-radius: 12px;
 }
 
-.qr i {
-  background: #1a1a22;
-  border-radius: 1px;
+.qr img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
 }
 
-.qr i:nth-child(2n) {
-  background: #fff;
+.poster-popup {
+  padding: 16px;
+  background: transparent;
+}
+
+.poster-tip {
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: #fff;
+  text-align: center;
+}
+
+.poster-img {
+  display: block;
+  width: 78vw;
+  max-width: 340px;
+  border-radius: 16px;
 }
 
 .btn {

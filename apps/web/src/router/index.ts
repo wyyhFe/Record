@@ -175,7 +175,8 @@ const routes: RouteRecordRaw[] = [
     path: '/discover/user-profile/:id',
     name: 'discover-user-profile',
     component: () => import('@/views/discover/user-profile/index.vue'),
-    meta: { title: 'TA 的主页' }
+    // 名片二维码/分享链接会直达这里，未登录也要能看公开主页
+    meta: { public: true, title: 'TA 的主页' }
   },
 
   // ==================== 个人中心 ====================

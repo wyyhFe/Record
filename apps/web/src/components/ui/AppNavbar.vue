@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { useWindowScroll } from '@vueuse/core'
 
 withDefaults(defineProps<{ title: string; back?: boolean }>(), { back: true })
 
@@ -12,21 +13,9 @@ const router = useRouter()
  * 与导航视觉上黏连（用户反馈“两个盒子重合”）。滚动超过阈值后补一条
  * hairline + 轻投影，把导航和内容分开；回到顶部则移除。
  */
-const scrolled = ref(false)
+const { y } = useWindowScroll()
 const SCROLL_THRESHOLD = 8
-
-function onScroll() {
-  scrolled.value = (window.scrollY || document.documentElement.scrollTop) > SCROLL_THRESHOLD
-}
-
-onMounted(() => {
-  window.addEventListener('scroll', onScroll, { passive: true })
-  onScroll()
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('scroll', onScroll)
-})
+const scrolled = computed(() => y.value > SCROLL_THRESHOLD)
 
 function onBack() {
   if (window.history.length > 1) {

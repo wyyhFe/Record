@@ -12,7 +12,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import LineIcon from '@/components/ui/LineIcon.vue'
 import type { DiaryItem, PublicUserProfile } from '@/types/domain'
 import { formatRelativeDate } from '@/utils/format'
-import { ossUrl } from '@/utils/oss'
+import { ossThumb } from '@/utils/oss'
 
 const route = useRoute()
 const router = useRouter()
@@ -53,7 +53,7 @@ onMounted(load)
       <!-- 渐变 hero -->
       <div class="card--hero mt-3">
         <div class="flex items-center gap-3.5">
-          <van-image round width="64" height="64" :src="ossUrl(profile.avatarPath) || ''" fit="cover">
+          <van-image round width="64" height="64" lazy-load :src="ossThumb(profile.avatarPath, 160) || ''" fit="cover">
             <template #error>
               <div
                 class="flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/40 bg-white/20 text-[28px] font-extrabold"
@@ -120,9 +120,11 @@ onMounted(load)
             <img
               v-for="path in diary.mediaPaths.slice(0, 3)"
               :key="path"
-              :src="ossUrl(path)"
+              :src="ossThumb(path, 480)"
               alt=""
               class="h-20 flex-1 rounded-small object-cover"
+              loading="lazy"
+              decoding="async"
             />
           </div>
           <div class="mt-2.5 flex items-center gap-4 text-meta text-ink-3">

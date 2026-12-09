@@ -11,7 +11,7 @@ import SegTabs from '@/components/ui/SegTabs.vue'
 import { usePaging } from '@/composables/usePaging'
 import type { DiaryItem } from '@/types/domain'
 import { formatRelativeDate } from '@/utils/format'
-import { ossUrl } from '@/utils/oss'
+import { ossThumb } from '@/utils/oss'
 
 const router = useRouter()
 
@@ -59,12 +59,14 @@ onMounted(() => paging.loadMore())
       @load="paging.loadMore"
       @refresh="paging.refresh"
     >
-`n      <SkeletonList v-if="paging.loading.value && paging.items.value.length === 0" variant="image" :icon="false" :value="false" />`n      <EmptyState
-        slot="empty"
-        emoji="🌍"
-        title="暂时还没有公开日记"
-        description="写下你的第一篇公开日记吧"
-      />
+      <SkeletonList v-if="paging.loading.value && paging.items.value.length === 0" variant="image" :icon="false" :value="false" />
+      <template #empty>
+        <EmptyState
+          emoji="🌍"
+          title="暂时还没有公开日记"
+          description="写下你的第一篇公开日记吧"
+        />
+      </template>
 
       <div class="mt-3 flex flex-col gap-3">
         <article
@@ -78,7 +80,8 @@ onMounted(() => paging.loadMore())
               round
               width="36"
               height="36"
-              :src="ossUrl(diary.authorAvatar) || ''"
+              lazy-load
+              :src="ossThumb(diary.authorAvatar, 160) || ''"
               fit="cover"
             >
               <template #error>
@@ -103,9 +106,11 @@ onMounted(() => paging.loadMore())
             <img
               v-for="path in diary.mediaPaths.slice(0, 3)"
               :key="path"
-              :src="ossUrl(path)"
+              :src="ossThumb(path, 480)"
               alt=""
               class="h-20 flex-1 rounded-small object-cover"
+              loading="lazy"
+              decoding="async"
             />
           </div>
 

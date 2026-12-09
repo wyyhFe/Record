@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { showFailToast } from 'vant'
 import type { UploaderFileListItem } from 'vant'
+import imageCompression from 'browser-image-compression'
 
 import { assertImageFile, ossUrl, toRelativePath, uploadToOss } from '@/utils/oss'
 
@@ -33,6 +34,27 @@ watch(
   { immediate: true }
 )
 
+/** 只压超过 2MB 的大图（手机原图），长边 ≤2048、质量 0.85，预览画质基本无损 */
+const COMPRESS_THRESHOLD = 2 * 1024 * 1024
+
+async function compressIfNeeded(file: File): Promise<File> {
+  if (file.size <= COMPRESS_THRESHOLD) {
+    return file
+  }
+  try {
+    return await imageCompression(file, {
+      maxSizeMB: 1.5,
+      maxWidthOrHeight: 2048,
+      initialQuality: 0.85,
+      useWebWorker: true,
+      fileType: file.type
+    })
+  } catch {
+    // HEIC 等浏览器解码不了的格式：回退原图，交给 OSS 原样存
+    return file
+  }
+}
+
 async function onAfterRead(item: UploaderFileListItem | UploaderFileListItem[]) {
   const items = Array.isArray(item) ? item : [item]
   for (const current of items) {
@@ -40,10 +62,13 @@ async function onAfterRead(item: UploaderFileListItem | UploaderFileListItem[]) 
       if (!current.file) {
         continue
       }
-      assertImageFile(current.file)
+      const origin = current.file
+      assertImageFile(origin)
       current.status = 'uploading'
+      current.message = origin.size > COMPRESS_THRESHOLD ? '压缩中' : '上传中'
+      const file = await compressIfNeeded(origin)
       current.message = '上传中'
-      current.url = await uploadToOss(current.file, props.dir)
+      current.url = await uploadToOss(file, props.dir)
       current.status = 'done'
       current.message = ''
     } catch (error) {

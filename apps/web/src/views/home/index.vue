@@ -13,6 +13,7 @@ import { LedgerType } from '@/constants/enums'
 import { useAuthStore } from '@/stores/auth'
 import type { DaySummary, MemorialDay } from '@/types/domain'
 import { formatAmount, formatMonthDay, formatRelativeDate, formatWeekday, formatYearMonth } from '@/utils/format'
+import { currentPosition } from '@/utils/geolocation'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -24,21 +25,14 @@ const displayName = computed(() => authStore.nickname ?? '朋友')
 // 每日短句 + 天气（前端直连免费 API，失败静默）
 const { quote, weather, load: loadDailyInfo } = useDailyInfo()
 
-function loadWeatherByLocation(): void {
-  if (!navigator.geolocation) {
+async function loadWeatherByLocation(): Promise<void> {
+  try {
+    const position = await currentPosition(8000)
+    void loadDailyInfo(position.coords.latitude, position.coords.longitude)
+  } catch {
+    // 定位失败或不支持：只加载短句，不加载天气
     void loadDailyInfo()
-    return
   }
-  navigator.geolocation.getCurrentPosition(
-    (position) => {
-      void loadDailyInfo(position.coords.latitude, position.coords.longitude)
-    },
-    () => {
-      // 定位失败只加载短句，不加载天气
-      void loadDailyInfo()
-    },
-    { timeout: 8000 }
-  )
 }
 
 const today = new Date()

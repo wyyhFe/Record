@@ -16,6 +16,7 @@ import AiMarkdown from '@/components/ai/AiMarkdown.vue'
 import { MOOD_OPTIONS, VISIBILITY_OPTIONS, Visibility, WEATHER_OPTIONS } from '@/constants/enums'
 import type { CreateDiaryPayload, DiaryItem, DiaryLocationInput, TagItem } from '@/types/domain'
 import { formatDate } from '@/utils/format'
+import { currentPosition } from '@/utils/geolocation'
 
 const route = useRoute()
 const router = useRouter()
@@ -124,35 +125,27 @@ function toggleTag(id: string | null): void {
 }
 
 async function onLocate(): Promise<void> {
-  if (!navigator.geolocation) {
-    showFailToast('当前浏览器不支持定位')
-    return
-  }
   locating.value = true
-  navigator.geolocation.getCurrentPosition(
-    async (position) => {
-      try {
-        const data = await reverseGeocode(position.coords.latitude, position.coords.longitude)
-        location.value = {
-          ...data,
-          // 逆地理接口不回 locationName，展示层用详细地址兜底
-          locationName: data.locationName || data.address,
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          sourceType: 1
-        }
-      } catch {
-        showFailToast('定位解析失败')
-      } finally {
-        locating.value = false
+  try {
+    const position = await currentPosition(8000)
+    try {
+      const data = await reverseGeocode(position.coords.latitude, position.coords.longitude)
+      location.value = {
+        ...data,
+        // 逆地理接口不回 locationName，展示层用详细地址兜底
+        locationName: data.locationName || data.address,
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        sourceType: 1
       }
-    },
-    () => {
-      locating.value = false
-      showFailToast('定位失败，请检查权限')
-    },
-    { timeout: 8000 }
-  )
+    } catch {
+      showFailToast('定位解析失败')
+    }
+  } catch (error) {
+    showFailToast(error instanceof Error ? error.message : '定位失败，请检查权限')
+  } finally {
+    locating.value = false
+  }
 }
 
 /** AI 润写：调后端流式接口，逐字替换正文；流式期间切预览态实时渲染 markdown */

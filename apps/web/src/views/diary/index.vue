@@ -11,7 +11,7 @@ import { usePaging } from '@/composables/usePaging'
 import { Visibility, VISIBILITY_LABELS } from '@/constants/enums'
 import type { DiaryItem } from '@/types/domain'
 import { formatMonthDay, formatWeekday, isToday } from '@/utils/format'
-import { ossUrl } from '@/utils/oss'
+import { ossThumb } from '@/utils/oss'
 
 const router = useRouter()
 
@@ -182,9 +182,11 @@ function previewOf(item: DiaryItem): string {
                 <img
                   v-for="media in item.mediaPaths.slice(0, 3)"
                   :key="media"
-                  :src="ossUrl(media)"
+                  :src="ossThumb(media, 480)"
                   :class='[imageHeightClass(item.mediaPaths.length), "flex-1 rounded-medium object-cover"]'
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                 />
               </div>
 

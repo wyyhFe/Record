@@ -9,7 +9,7 @@ import AppNavbar from '@/components/ui/AppNavbar.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import type { CalendarDayDetail } from '@/types/domain'
 import { formatDate, formatMonthDay } from '@/utils/format'
-import { ossUrl } from '@/utils/oss'
+import { ossThumb } from '@/utils/oss'
 
 const today = formatDate(new Date())
 const date = ref(today)
@@ -86,9 +86,11 @@ onMounted(load)
             <img
               v-for="path in diary.mediaPaths.slice(0, 3)"
               :key="path"
-              :src="ossUrl(path)"
+              :src="ossThumb(path, 480)"
               alt=""
               class="min-w-0 flex-1 object-cover"
+              loading="lazy"
+              decoding="async"
             />
           </div>
           <div class="p-4">

@@ -9,6 +9,7 @@
   "scripts": {
     "prepare": "husky",
     "lint:admin": "pnpm --dir apps/admin lint",
+    "lint:web": "npm --prefix apps/web run lint",
     "server:package": "cd apps/server && mvnw.cmd -B -ntp -DskipTests package",
     "compose:up": "docker compose up -d --build",
     "compose:down": "docker compose down"
@@ -16,6 +17,9 @@
   "lint-staged": {
     "apps/admin/**/*.{js,jsx,mjs,cjs,ts,tsx,vue}": [
       "sh -c 'if [ -d apps/admin/node_modules ]; then pnpm --dir apps/admin exec eslint --cache --fix \"$@\"; else echo \"[pre-commit] apps/admin 依赖未安装，跳过 admin eslint\"; fi' sh"
+    ],
+    "apps/web/**/*.{js,ts,tsx,vue}": [
+      "sh -c 'if [ -d apps/web/node_modules ]; then cd apps/web && npx --no-install eslint --cache --fix \"$@\"; else echo \"[pre-commit] apps/web 依赖未安装，跳过 web eslint\"; fi' sh"
     ],
     "*.{json,md,yml,yaml}": [
       "prettier --cache --write"

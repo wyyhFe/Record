@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { showConfirmDialog, showFailToast, showSuccessToast } from 'vant'
 import { useRoute, useRouter } from 'vue-router'
+import { useClipboard } from '@vueuse/core'
 
 import {
   addComment,
@@ -23,11 +24,14 @@ import TagChip from '@/components/ui/TagChip.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { DiaryComment, DiaryItem, TagItem } from '@/types/domain'
 import { formatDate } from '@/utils/format'
-import { ossUrl } from '@/utils/oss'
+import { ossThumb, ossUrl } from '@/utils/oss'
+import { previewImages } from '@/utils/preview'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+/** legacy 回退：内网 http（非安全上下文）下 navigator.clipboard 不可用时仍能复制 */
+const { copy, copied } = useClipboard({ legacy: true })
 
 /** 位置胶囊占位（不做跳转，仅展示） */
 function noop(): void {}
@@ -87,6 +91,14 @@ function measureContentOverflow(): void {
   contentOverflow.value = el ? el.scrollHeight > el.clientHeight + 2 : false
 }
 
+/** 点图看大图：正文里放缩略图省流量，预览时才按原图加载 */
+function openMedia(index: number): void {
+  previewImages(
+    mediaPaths.value.map((path) => ossUrl(path)),
+    index
+  )
+}
+
 async function load(): Promise<void> {
   loading.value = true
   try {
@@ -125,15 +137,19 @@ async function onLike(): Promise<void> {
 /** 分享：优先系统分享面板，否则复制链接 */
 async function onShare(): Promise<void> {
   const url = `${location.origin}/diary/detail/${diaryId.value}`
-  try {
-    if (typeof navigator.share === 'function') {
+  if (typeof navigator.share === 'function') {
+    try {
       await navigator.share({ title: diary.value?.title || '日记分享', url })
-      return
+    } catch {
+      // 用户取消分享面板不算错误
     }
-    await navigator.clipboard.writeText(url)
+    return
+  }
+  await copy(url)
+  if (copied.value) {
     showSuccessToast('链接已复制')
-  } catch {
-    // 用户取消分享面板不算错误
+  } else {
+    showFailToast('复制失败，请手动复制地址')
   }
 }
 
@@ -266,26 +282,35 @@ onMounted(load)
         <div v-if="mediaPaths.length > 0" class="mt-4">
           <img
             v-if="singleMedia"
-            :src="ossUrl(mediaPaths[0])"
+            :src="ossThumb(mediaPaths[0], 720)"
             alt=""
-            class="h-[150px] w-full rounded-small object-cover"
+            class="h-[150px] w-full cursor-pointer rounded-small object-cover"
+            loading="lazy"
+            decoding="async"
+            @click="openMedia(0)"
           />
           <div v-else-if="mediaPaths.length === 2" class="grid grid-cols-2 gap-2">
             <img
-              v-for="path in mediaPaths"
+              v-for="(path, index) in mediaPaths"
               :key="path"
-              :src="ossUrl(path)"
+              :src="ossThumb(path, 720)"
               alt=""
-              class="aspect-square w-full rounded-small object-cover"
+              class="aspect-square w-full cursor-pointer rounded-small object-cover"
+              loading="lazy"
+              decoding="async"
+              @click="openMedia(index)"
             />
           </div>
           <div v-else class="grid grid-cols-3 gap-2">
             <img
-              v-for="path in mediaPaths"
+              v-for="(path, index) in mediaPaths"
               :key="path"
-              :src="ossUrl(path)"
+              :src="ossThumb(path, 720)"
               alt=""
-              class="aspect-square w-full rounded-small object-cover"
+              class="aspect-square w-full cursor-pointer rounded-small object-cover"
+              loading="lazy"
+              decoding="async"
+              @click="openMedia(index)"
             />
           </div>
         </div>

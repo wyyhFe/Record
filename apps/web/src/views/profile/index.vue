@@ -10,7 +10,7 @@ import { fetchUserProfile } from '@/api/user'
 import { useAuthStore } from '@/stores/auth'
 import type { UserProfile } from '@/types/domain'
 import { confirmAction } from '@/utils/dialog'
-import { ossUrl } from '@/utils/oss'
+import { ossThumb } from '@/utils/oss'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -97,7 +97,8 @@ onMounted(load)
           round
           width="58"
           height="58"
-          :src="ossUrl(profile?.avatarPath) || ''"
+          lazy-load
+          :src="ossThumb(profile?.avatarPath, 160) || ''"
           fit="cover"
           class="hero-avatar"
         >

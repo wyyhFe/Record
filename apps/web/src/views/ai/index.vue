@@ -26,7 +26,7 @@ import type { AiBillIntent, AiDiaryDraft } from '@/types/ai';
 import AppButton from '@/components/ui/AppButton.vue';
 import LineIcon from '@/components/ui/LineIcon.vue';
 import type { AiConversationSummary, StreamController } from '@/types/domain';
-import { ossUrl } from '@/utils/oss';
+import { ossThumb } from '@/utils/oss';
 import { useAuthStore } from '@/stores/auth';
 import ConversationDrawer from './component/ConversationDrawer.vue';
 
@@ -638,7 +638,7 @@ onMounted(initChat);
           <!-- 只保留用户头像（登录用户自己上传的头像）；AI 侧不设头像 -->
           <img
             v-if="line.role === 'user' && authStore.avatarPath"
-            :src="ossUrl(authStore.avatarPath)"
+            :src="ossThumb(authStore.avatarPath, 160)"
             alt=""
             class="h-8 w-8 shrink-0 rounded-full object-cover"
           />

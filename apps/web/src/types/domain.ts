@@ -378,6 +378,13 @@ export interface ReminderSetting {
   memorialReminderEnabled: boolean;
 }
 
+/** 提醒投递设置（IM 机器人 webhook；webhookType 见 constants/enums 的 WebhookType） */
+export interface NotifySetting {
+  webhookType: number;
+  webhookUrl?: string | null;
+  enabled: boolean;
+}
+
 // ==================== 内容安全 ====================
 
 export interface ContentCheckResult {

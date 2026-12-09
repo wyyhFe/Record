@@ -28,6 +28,23 @@ export const LEDGER_TYPE_OPTIONS = [
   { label: '支出', value: LedgerType.EXPENSE }
 ] as const
 
+/** IM 机器人类型（biz_user_notify_setting.webhook_type） */
+export const WebhookType = {
+  OFF: 0,
+  FEISHU: 1,
+  DINGTALK: 2,
+  WECOM: 3,
+  CUSTOM: 4
+} as const
+
+export const WEBHOOK_TYPE_OPTIONS = [
+  { label: '关闭', value: WebhookType.OFF },
+  { label: '飞书', value: WebhookType.FEISHU },
+  { label: '钉钉', value: WebhookType.DINGTALK },
+  { label: '企业微信', value: WebhookType.WECOM },
+  { label: '自定义', value: WebhookType.CUSTOM }
+] as const
+
 export const LedgerTagType = {
   EXPENSE: 1,
   INCOME: 2

@@ -6,8 +6,10 @@ import com.record.common.enums.DeliveryStatus;
 import com.record.common.enums.LedgerType;
 import com.record.common.enums.NotificationChannel;
 import com.record.common.enums.ReminderBusinessType;
+import com.record.common.enums.WebhookType;
 import com.record.common.exception.BusinessException;
 import com.record.common.exception.ErrorCode;
+import com.record.integration.notify.WebhookNotifyEvent;
 import com.record.modules.diary.mapper.DiaryMapper;
 import com.record.modules.diary.model.entity.Diary;
 import com.record.modules.ledger.mapper.LedgerBookMapper;
@@ -19,15 +21,18 @@ import com.record.modules.memorial.model.entity.MemorialDay;
 import com.record.modules.reminder.mapper.NotificationDeliveryMapper;
 import com.record.modules.reminder.mapper.NotificationMapper;
 import com.record.modules.reminder.mapper.ReminderPlanMapper;
+import com.record.modules.reminder.mapper.UserNotifySettingMapper;
 import com.record.modules.reminder.model.dto.ReminderSettingRequest;
 import com.record.modules.reminder.model.entity.Notification;
 import com.record.modules.reminder.model.entity.NotificationDelivery;
 import com.record.modules.reminder.model.entity.ReminderPlan;
+import com.record.modules.reminder.model.entity.UserNotifySetting;
 import com.record.modules.reminder.model.vo.NotificationVO;
 import com.record.modules.reminder.model.vo.ReminderSettingVO;
 import com.record.modules.reminder.service.ReminderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,10 +67,12 @@ public class ReminderServiceImpl implements ReminderService {
     private final ReminderPlanMapper reminderPlanMapper;
     private final NotificationMapper notificationMapper;
     private final NotificationDeliveryMapper notificationDeliveryMapper;
+    private final UserNotifySettingMapper userNotifySettingMapper;
     private final DiaryMapper diaryMapper;
     private final LedgerEntryMapper ledgerEntryMapper;
     private final LedgerBookMapper ledgerBookMapper;
     private final MemorialDayMapper memorialDayMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     // ==================== 设置 ====================
 
@@ -350,6 +357,41 @@ public class ReminderServiceImpl implements ReminderService {
         notificationDeliveryMapper.insert(delivery);
         log.info("[notification] account={} type={} target={} 已创建站内通知",
                 accountId, businessType, targetId);
+
+        // IM 通道：账号配置了 webhook 才追加一条投递记录，事务提交后异步发送
+        dispatchWebhook(accountId, notification);
+    }
+
+    /**
+     * 若账号启用了 IM 机器人通道，写一条 PENDING 投递记录并发布事件。
+     * <p>发送在事务提交后异步进行（{@code WebhookNotifyListener}）；
+     * 发送失败只回写该投递记录状态，不影响站内信主链路。</p>
+     */
+    private void dispatchWebhook(Long accountId, Notification notification) {
+        UserNotifySetting setting = userNotifySettingMapper.selectOne(
+                new LambdaQueryWrapper<UserNotifySetting>().eq(UserNotifySetting::getAccountId, accountId));
+        if (setting == null
+                || !Boolean.TRUE.equals(setting.getEnabled())
+                || setting.getWebhookType() == null
+                || setting.getWebhookType() == WebhookType.OFF
+                || setting.getWebhookUrl() == null
+                || setting.getWebhookUrl().isBlank()) {
+            return;
+        }
+
+        NotificationDelivery webhookDelivery = new NotificationDelivery();
+        webhookDelivery.setNotificationId(notification.getId());
+        webhookDelivery.setChannel(NotificationChannel.WEBHOOK);
+        webhookDelivery.setStatus(DeliveryStatus.PENDING);
+        webhookDelivery.setAttemptCount(0);
+        notificationDeliveryMapper.insert(webhookDelivery);
+
+        eventPublisher.publishEvent(new WebhookNotifyEvent(
+                webhookDelivery.getId(),
+                setting.getWebhookType(),
+                setting.getWebhookUrl(),
+                notification.getTitle(),
+                notification.getContent()));
     }
 
     private List<ReminderPlan> listEnabledPlans(ReminderBusinessType type) {

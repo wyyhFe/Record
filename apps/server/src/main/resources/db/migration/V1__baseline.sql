@@ -609,6 +609,22 @@ CREATE TABLE `biz_notification_delivery` (
   CONSTRAINT `fk_delivery_notification` FOREIGN KEY (`notification_id`) REFERENCES `biz_notification` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通知通道投递表';
 
+-- 用户提醒投递设置：IM 机器人 webhook（飞书/钉钉/企微/自定义），一个账号一行
+-- 站内信（INBOX）始终投递，本表只控制额外的 IM 通道；webhook_type=0 表示关闭
+CREATE TABLE `biz_user_notify_setting` (
+  `id` BIGINT NOT NULL COMMENT '主键 ID',
+  `account_id` BIGINT NOT NULL COMMENT '所属账号 ID',
+  `webhook_type` TINYINT NOT NULL DEFAULT 0 COMMENT 'IM 机器人类型：0=OFF 1=FEISHU 2=DINGTALK 3=WECOM 4=CUSTOM',
+  `webhook_url` VARCHAR(512) DEFAULT NULL COMMENT '机器人 webhook 地址（含 token 的完整 URL）',
+  `enabled` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否启用：0-关 1-开',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `created_by` BIGINT NOT NULL DEFAULT 0 COMMENT '创建人账号 ID，系统任务写 0',
+  `updated_by` BIGINT NOT NULL DEFAULT 0 COMMENT '更新人账号 ID，系统任务写 0',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_notify_setting_account` (`account_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户提醒投递设置表';
+
 -- =====================================================================
 -- 九、AI
 -- =====================================================================

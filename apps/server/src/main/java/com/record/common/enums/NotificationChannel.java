@@ -15,7 +15,9 @@ public enum NotificationChannel implements CodeEnum {
     /** 邮件（预留，D8 一期不实现发送器）。 */
     EMAIL(2),
     /** App 推送（预留，安卓/桌面端后续接入）。 */
-    APP_PUSH(3);
+    APP_PUSH(3),
+    /** IM 机器人 webhook（飞书/钉钉/企微/自定义，按 biz_user_notify_setting 配置投递）。 */
+    WEBHOOK(4);
 
     @EnumValue
     @JsonValue

@@ -7,4 +7,9 @@
 export { isNative, platformName } from './detect'
 export { isSpeechSupported, startSpeechRecognition } from './speech'
 export { takePhoto, type CapturedPhoto } from './camera'
-export { scheduleLocalReminders, cancelLocalReminders } from './notification'
+export {
+  cancelLocalReminders,
+  isLocalNotificationSupported,
+  scheduleLocalReminders,
+  type LocalReminderPlan
+} from './notification'

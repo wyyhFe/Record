@@ -92,10 +92,10 @@ class AiProviderService:
             is_default = 1 if (existing == 0 or bool(request.is_default)) else 0
             sql = text(
                 "INSERT INTO biz_ai_user_provider "
-                "(user_id, name, protocol, base_url, api_key_cipher, key_hint, chat_model, "
+                "(user_id, name, protocol, base_url, api_key_cipher, key_hint, chat_model, vision_model, "
                 "embedding_model, embedding_dimensions, models_json, headers_json, is_default, "
                 "created_at, updated_at, created_by, updated_by) "
-                "VALUES (:uid, :name, :protocol, :base_url, :cipher, :hint, :chat, "
+                "VALUES (:uid, :name, :protocol, :base_url, :cipher, :hint, :chat, :vision, "
                 ":emb, :dims, :models, :headers, :is_default, :now, :now, :uid, :uid)"
             )
             params: dict[str, Any] = {
@@ -106,6 +106,7 @@ class AiProviderService:
                 "cipher": cipher,
                 "hint": key_hint,
                 "chat": self._trim_to_null(request.chat_model),
+                "vision": self._trim_to_null(request.vision_model),
                 "emb": self._trim_to_null(request.embedding_model),
                 "dims": request.embedding_dimensions,
                 "models": self._to_json(request.models),
@@ -126,7 +127,7 @@ class AiProviderService:
         # 编辑：apiKey 留空沿用旧 Key
         sets: list[str] = [
             "name=:name", "protocol=:protocol", "base_url=:base_url",
-            "chat_model=:chat", "embedding_model=:emb", "embedding_dimensions=:dims",
+            "chat_model=:chat", "vision_model=:vision", "embedding_model=:emb", "embedding_dimensions=:dims",
             "models_json=:models", "headers_json=:headers", "updated_at=:now", "updated_by=:uid",
         ]
         params = {
@@ -135,6 +136,7 @@ class AiProviderService:
             "protocol": protocol,
             "base_url": request.base_url.strip(),
             "chat": self._trim_to_null(request.chat_model),
+            "vision": self._trim_to_null(request.vision_model),
             "emb": self._trim_to_null(request.embedding_model),
             "dims": request.embedding_dimensions,
             "models": self._to_json(request.models),
@@ -222,7 +224,7 @@ class AiProviderService:
             provider = ResolvedAiProvider(
                 id=0, scope="DRAFT", name="draft", protocol=protocol,
                 base_url=request.base_url.strip(), api_key=request.api_key,
-                chat_model=draft_chat.strip(), embedding_model=None,
+                chat_model=draft_chat.strip(), vision_model=None, embedding_model=None,
                 embedding_dimensions=None, models=[], headers={},
                 is_default=False, config_fingerprint=str(time.monotonic_ns()),
             )
@@ -269,7 +271,7 @@ class AiProviderService:
         return ResolvedAiProvider(
             id=0, scope="DRAFT", name="draft", protocol=protocol,
             base_url=base_url, api_key=api_key,
-            chat_model="", embedding_model=None, embedding_dimensions=None,
+            chat_model="", vision_model=None, embedding_model=None, embedding_dimensions=None,
             models=[], headers={}, is_default=False,
             config_fingerprint=str(time.monotonic_ns()),
         )
@@ -296,10 +298,10 @@ class AiProviderService:
         if is_create:
             sql = text(
                 "INSERT INTO biz_ai_provider "
-                "(name, protocol, base_url, api_key_cipher, key_hint, chat_model, "
+                "(name, protocol, base_url, api_key_cipher, key_hint, chat_model, vision_model, "
                 "embedding_model, embedding_dimensions, models_json, headers_json, enabled, "
                 "is_default, created_at, updated_at) "
-                "VALUES (:name, :protocol, :base_url, :cipher, :hint, :chat, "
+                "VALUES (:name, :protocol, :base_url, :cipher, :hint, :chat, :vision, "
                 ":emb, :dims, :models, :headers, :enabled, 0, :now, :now)"
             )
             params: dict[str, Any] = self._system_params(request, protocol, cipher, key_hint, enabled, now)
@@ -311,7 +313,7 @@ class AiProviderService:
             edit_id = int(request.id)
             sets = [
                 "name=:name", "protocol=:protocol", "base_url=:base_url",
-                "chat_model=:chat", "embedding_model=:emb", "embedding_dimensions=:dims",
+                "chat_model=:chat", "vision_model=:vision", "embedding_model=:emb", "embedding_dimensions=:dims",
                 "models_json=:models", "headers_json=:headers", "enabled=:enabled", "updated_at=:now",
             ]
             params = self._system_params(request, protocol, cipher, key_hint, enabled, now)
@@ -358,6 +360,7 @@ class AiProviderService:
             "name": request.name.strip(), "protocol": protocol,
             "base_url": request.base_url.strip(), "cipher": cipher, "hint": key_hint,
             "chat": request.chat_model.strip() if request.chat_model else None,
+            "vision": request.vision_model.strip() if request.vision_model else None,
             "emb": request.embedding_model.strip() if request.embedding_model else None,
             "dims": request.embedding_dimensions,
             "models": json.dumps([m.model_dump(by_alias=True) for m in request.models], ensure_ascii=False)
@@ -448,6 +451,7 @@ class AiProviderService:
             key_hint=row.get("key_hint"),
             has_key=bool(cipher),
             chat_model=row.get("chat_model"),
+            vision_model=row.get("vision_model"),
             embedding_model=row.get("embedding_model"),
             embedding_dimensions=row.get("embedding_dimensions"),
             models=self._parse_models(models_json),

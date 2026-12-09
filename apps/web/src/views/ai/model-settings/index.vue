@@ -23,6 +23,8 @@ interface ProviderForm {
   baseUrl: string
   apiKey: string
   chatModel: string
+  /** 视觉模型（拍照 OCR 用，留空表示不支持看图） */
+  visionModel: string
   embeddingModel: string
   isDefault: boolean
 }
@@ -49,6 +51,7 @@ function emptyForm(): ProviderForm {
     baseUrl: '',
     apiKey: '',
     chatModel: '',
+    visionModel: '',
     embeddingModel: '',
     isDefault: false
   }
@@ -79,6 +82,7 @@ function openEdit(provider: AiProviderVO): void {
     baseUrl: provider.baseUrl,
     apiKey: '',
     chatModel: provider.chatModel ?? '',
+    visionModel: provider.visionModel ?? '',
     embeddingModel: provider.embeddingModel ?? '',
     isDefault: provider.isDefault === true
   }
@@ -140,6 +144,7 @@ async function onSave(): Promise<void> {
       baseUrl: target.baseUrl.trim(),
       apiKey: target.apiKey.trim() || undefined,
       chatModel: target.chatModel.trim() || undefined,
+      visionModel: target.visionModel.trim() || undefined,
       embeddingModel: target.embeddingModel.trim() || undefined,
       isDefault: target.isDefault
     })
@@ -331,6 +336,13 @@ onMounted(loadProviders)
               {{ opt.name }}
             </option>
           </select>
+
+          <label class="form-label">视觉模型（可选，拍照记账用）</label>
+          <input
+            v-model="form.visionModel"
+            class="form-input"
+            placeholder="留空表示该供应商不支持看图"
+          />
 
           <label class="form-label">向量化模型（可选）</label>
           <select

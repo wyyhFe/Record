@@ -1,5 +1,6 @@
 import { agentRequest } from '@/api/request';
 import { AGENT_BASE_URL } from '@/config/env';
+import { ossUrl } from '@/utils/oss';
 import type { Pagination } from '@/types/api';
 import type {
   AiCardFrame,
@@ -424,6 +425,7 @@ export interface AiProviderVO {
   keyHint: string | null;
   hasKey: boolean;
   chatModel: string | null;
+  visionModel: string | null;
   embeddingModel: string | null;
   embeddingDimensions: number | null;
   models: AiModelSpec[];
@@ -452,6 +454,7 @@ export interface AiProviderSavePayload {
   baseUrl: string;
   apiKey?: string;
   chatModel?: string;
+  visionModel?: string;
   embeddingModel?: string;
   embeddingDimensions?: number;
   isDefault?: boolean;
@@ -498,6 +501,7 @@ export function testAiProvider(params: {
   baseUrl?: string;
   apiKey?: string;
   chatModel?: string;
+  visionModel?: string;
 }) {
   return agentRequest<{
     ok: boolean;
@@ -506,4 +510,26 @@ export function testAiProvider(params: {
     reply: string | null;
     error: string | null;
   }>({ url: '/ai/providers/test', method: 'POST', data: params });
+}
+
+// ==================== 拍照 OCR 记账 ====================
+
+export interface AiBillVisionResult {
+  ok: boolean;
+  amount?: number | null;
+  direction?: 'expense' | 'income' | null;
+  categoryName?: string | null;
+  entryDateHint?: string | null;
+  remark?: string | null;
+  ambiguities?: string[];
+}
+
+/** 拍照识别账单：传 OSS 相对路径（内部拼完整 URL 发给 agent） */
+export function parseBillImage(imagePath: string) {
+  const imageUrl = /^https?:\/\//.test(imagePath) ? imagePath : ossUrl(imagePath);
+  return agentRequest<AiBillVisionResult>({
+    url: '/ai/vision/parse-bill',
+    method: 'POST',
+    data: { imageUrl },
+  });
 }

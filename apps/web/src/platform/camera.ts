@@ -18,8 +18,7 @@ export interface CapturedPhoto {
  */
 export function takePhoto(source: 'camera' | 'gallery' = 'camera'): Promise<CapturedPhoto | null> {
   if (isNative()) {
-    // TODO(B5): 接线 @capacitor/camera（Camera.getPhoto → webPath 转 File）
-    return Promise.resolve(null)
+    return takeNativePhoto(source)
   }
   return new Promise((resolve) => {
     const input = document.createElement('input')
@@ -61,4 +60,34 @@ export function takePhoto(source: 'camera' | 'gallery' = 'camera'): Promise<Capt
     document.body.appendChild(input)
     input.click()
   })
+}
+
+/**
+ * 原生分支：@capacitor/camera 动态 import（H5 包体零负担）。
+ * getPhoto 返回 webPath（本地文件 URL），fetch 后转成 File 供 OSS 直传表单使用。
+ */
+async function takeNativePhoto(source: 'camera' | 'gallery'): Promise<CapturedPhoto | null> {
+  try {
+    const { Camera, CameraResultType, CameraSource } = await import('@capacitor/camera')
+    const photo = await Camera.getPhoto({
+      quality: 80,
+      // 限制长边，避免原图过大（小票识别 1280 足够）
+      width: 1280,
+      allowEditing: false,
+      resultType: CameraResultType.Uri,
+      source: source === 'camera' ? CameraSource.Camera : CameraSource.Photos
+    })
+    if (!photo.webPath) {
+      return null
+    }
+    const response = await fetch(photo.webPath)
+    const blob = await response.blob()
+    const file = new File([blob], `photo.${photo.format || 'jpg'}`, {
+      type: blob.type || `image/${photo.format || 'jpeg'}`
+    })
+    return { file, previewUrl: photo.webPath }
+  } catch {
+    // 用户取消 / 权限拒绝 / 插件缺失都按"没拍到"处理
+    return null
+  }
 }

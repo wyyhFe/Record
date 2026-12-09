@@ -25,6 +25,7 @@ class AiProviderSaveRequest(BaseModel):
     base_url: str = Field(alias="baseUrl")
     api_key: str | None = Field(default=None, alias="apiKey")
     chat_model: str | None = Field(default=None, alias="chatModel")
+    vision_model: str | None = Field(default=None, alias="visionModel")
     embedding_model: str | None = Field(default=None, alias="embeddingModel")
     embedding_dimensions: int | None = Field(default=None, alias="embeddingDimensions")
     models: list[AiModelSpecOut] | None = None
@@ -76,6 +77,7 @@ class AiProviderVO(BaseModel):
     key_hint: str | None = Field(default=None, alias="keyHint")
     has_key: bool = Field(alias="hasKey")
     chat_model: str | None = Field(default=None, alias="chatModel")
+    vision_model: str | None = Field(default=None, alias="visionModel")
     embedding_model: str | None = Field(default=None, alias="embeddingModel")
     embedding_dimensions: int | None = Field(default=None, alias="embeddingDimensions")
     models: list[AiModelSpecOut] = []

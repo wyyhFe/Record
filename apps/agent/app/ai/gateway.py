@@ -61,6 +61,33 @@ class AiGateway:
             raise BusinessException(ErrorCode.AI_ERROR, "AI 返回内容为空")
         return content
 
+    def chat_vision(
+        self,
+        provider: ResolvedAiProvider,
+        requested_model: str | None,
+        system_prompt: str,
+        user_prompt: str,
+        image_url: str,
+    ) -> str:
+        """看图问答：把图片 URL 和文字一起发给视觉模型（非流式）。
+
+        模型取 requested_model > provider.vision_model；两者都没有时抛可读错误，
+        不去回退 chat_model（文本模型多半不支持图片，回退只会得到莫名其妙的报错）。
+        """
+        model = (requested_model or "").strip() or (provider.vision_model or "").strip()
+        if not model:
+            raise BusinessException(
+                ErrorCode.AI_ERROR,
+                f"供应商「{provider.name}」未配置视觉模型，请在模型设置里填写 visionModel",
+            )
+        payload = self._build_vision_payload(provider, model, system_prompt, user_prompt, image_url)
+        with self._client(provider) as client:
+            data = self._post_chat(client, provider, payload)
+        content = self._extract_message_content(provider, data)
+        if not content:
+            raise BusinessException(ErrorCode.AI_ERROR, "AI 返回内容为空")
+        return content
+
     def chat_stream(
         self,
         provider: ResolvedAiProvider,
@@ -215,6 +242,53 @@ class AiGateway:
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
+            ],
+        }
+
+    def _build_vision_payload(
+        self,
+        provider: ResolvedAiProvider,
+        model: str,
+        system_prompt: str,
+        user_prompt: str,
+        image_url: str,
+    ) -> dict[str, object]:
+        """看图请求体：两种协议的图片块格式不同，这里分别组装。
+
+        - OpenAI 兼容：content 数组里放 {"type":"image_url","image_url":{"url":...}}
+        - Anthropic：content 数组里放 {"type":"image","source":{"type":"url","url":...}}
+        """
+        if self._is_anthropic(provider):
+            return {
+                "model": model,
+                "stream": False,
+                "temperature": settings.chat_temperature,
+                "max_tokens": settings.chat_max_tokens,
+                "system": system_prompt,
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "image", "source": {"type": "url", "url": image_url}},
+                            {"type": "text", "text": user_prompt},
+                        ],
+                    }
+                ],
+            }
+        return {
+            "model": model,
+            "stream": False,
+            "temperature": settings.chat_temperature,
+            "max_tokens": settings.chat_max_tokens,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": user_prompt},
+                        {"type": "image_url", "image_url": {"url": image_url}},
+                    ],
+                },
             ],
         }
 

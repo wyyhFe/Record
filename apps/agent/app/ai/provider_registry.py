@@ -55,6 +55,7 @@ class ResolvedAiProvider:
     base_url: str
     api_key: str | None
     chat_model: str
+    vision_model: str | None
     embedding_model: str | None
     embedding_dimensions: int | None
     models: list[AiModelSpec]
@@ -184,6 +185,7 @@ class AiProviderRegistry:
         protocol = (d.get("protocol") or "").strip() or DEFAULT_PROTOCOL
         base_url = str(d.get("base_url", "")).strip()
         chat_model = str(d.get("chat_model", "")).strip()
+        vision_model = (d.get("vision_model") or "").strip() or None
         embedding_model = (d.get("embedding_model") or "").strip() or None
         embedding_dimensions = d.get("embedding_dimensions")
 
@@ -202,7 +204,7 @@ class AiProviderRegistry:
         headers = self._parse_headers(headers_json_raw)
         key_hint = crypto.hint(api_key)
         fingerprint_src = "|".join(
-            [protocol, base_url, api_key or "", headers_json_raw, models_json_raw, key_hint or ""]
+            [protocol, base_url, api_key or "", headers_json_raw, models_json_raw, key_hint or "", vision_model or ""]
         )
         fingerprint = hashlib.sha256(fingerprint_src.encode("utf-8")).hexdigest()
 
@@ -214,6 +216,7 @@ class AiProviderRegistry:
             base_url=base_url,
             api_key=api_key,
             chat_model=chat_model,
+            vision_model=vision_model,
             embedding_model=embedding_model,
             embedding_dimensions=int(embedding_dimensions) if embedding_dimensions is not None else None,
             models=models,

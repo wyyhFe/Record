@@ -26,7 +26,9 @@ import type { AiBillIntent, AiDiaryDraft } from '@/types/ai';
 import AppButton from '@/components/ui/AppButton.vue';
 import LineIcon from '@/components/ui/LineIcon.vue';
 import type { AiConversationSummary, StreamController } from '@/types/domain';
-import { ossThumb } from '@/utils/oss';
+import { ossThumb, uploadToOss } from '@/utils/oss';
+import { startSpeechRecognition, takePhoto } from '@/platform';
+import { parseBillImage } from '@/api/ai';
 import { useAuthStore } from '@/stores/auth';
 import ConversationDrawer from './component/ConversationDrawer.vue';
 
@@ -331,7 +333,10 @@ const showExpandEditor = ref(false);
 const expandDraft = ref('');
 const showPlusSheet = ref(false);
 const billFileEl = ref<HTMLInputElement | null>(null);
-const plusActions = [{ name: '导入账单文件', subname: '支持 csv / excel，AI 解析后自动入账（即将上线）' }];
+const plusActions = [
+  { name: '拍照记账', subname: '拍小票/账单截图，AI 识别后确认入账' },
+  { name: '导入账单文件', subname: '支持 csv / excel，AI 解析后自动入账（即将上线）' }
+];
 
 /** 输入框 autosize：随内容增高至 4 行封顶（超出内部滚动），并检测是否需要展开按钮 */
 function onChatInput(): void {
@@ -342,9 +347,36 @@ function onChatInput(): void {
   inputOverflow.value = el.scrollHeight > el.clientHeight + 2;
 }
 
-/** 语音输入：占位入口（Web Speech API 国内浏览器兼容性差，后续接原生/小程序方案） */
+/** 语音输入：识别结果直接追加到输入框（原生走系统 STT，Web 走浏览器识别） */
+const voiceListening = ref(false);
+let stopVoice: (() => void) | null = null;
+
 function onVoiceClick(): void {
-  showFailToast('语音输入即将上线');
+  if (voiceListening.value) {
+    stopVoice?.();
+    return;
+  }
+  const stop = startSpeechRecognition(
+    (text) => {
+      input.value = input.value ? `${input.value} ${text}` : text;
+      void nextTick(() => onChatInput());
+    },
+    () => {
+      voiceListening.value = false;
+      stopVoice = null;
+    },
+    (message) => {
+      if (message) {
+        showFailToast(message);
+      }
+    }
+  );
+  if (!stop) {
+    showFailToast('当前环境不支持语音输入');
+    return;
+  }
+  stopVoice = stop;
+  voiceListening.value = true;
 }
 
 /** 大输入模式：近全屏编辑长文本 */
@@ -359,9 +391,43 @@ function onExpandConfirm(): void {
   nextTick(() => onChatInput());
 }
 
-function onPlusSelect(): void {
+function onPlusSelect(action: { name: string }): void {
   showPlusSheet.value = false;
+  if (action.name === '拍照记账') {
+    void onPhotoBill();
+    return;
+  }
   billFileEl.value?.click();
+}
+
+/** 拍照记账：拍照 → OSS 上传 → 视觉模型解析 → 复用记账确认卡 */
+const recognizingBill = ref(false);
+
+async function onPhotoBill(): Promise<void> {
+  if (recognizingBill.value) {
+    return;
+  }
+  const photo = await takePhoto('camera');
+  if (!photo) {
+    return;
+  }
+  recognizingBill.value = true;
+  try {
+    const imagePath = await uploadToOss(photo.file, 'vision');
+    const result = await parseBillImage(imagePath);
+    if (!result.ok) {
+      showFailToast(result.ambiguities?.[0] || '没认出账单信息，换张清晰的图试试');
+      return;
+    }
+    appendBillCard({ ...result });
+  } catch (error) {
+    showFailToast(error instanceof ApiError ? error.message : '图片识别失败');
+  } finally {
+    recognizingBill.value = false;
+    if (photo.previewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(photo.previewUrl);
+    }
+  }
 }
 
 /** 账单文件选择：后端解析导入接口就绪前先校验并提示 */
@@ -379,6 +445,22 @@ const activeCard = ref<AiCardItem | null>(null);
 let activeCardLine: ChatLine | null = null;
 
 /** 入口条点击：弹出对应卡片 */
+/** 拍照识别的结果直接落成一张 assistant 行 + 记账卡并弹窗（复用确认卡链路） */
+function appendBillCard(payload: Record<string, unknown>): void {
+  const line: ChatLine = reactive({
+    role: 'assistant',
+    content: '已识别这张图片，请确认账单信息：',
+    pending: false,
+    aiCards: [{ kind: 'bill', payload }]
+  }) as ChatLine;
+  lines.value.push(line);
+  const card = line.aiCards?.[line.aiCards.length - 1];
+  if (card) {
+    openCard(line, card);
+  }
+  void scrollToBottom();
+}
+
 function openCard(line: ChatLine, card: AiCardItem): void {
   activeCardLine = line;
   activeCard.value = card;

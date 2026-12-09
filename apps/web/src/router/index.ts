@@ -245,6 +245,18 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '分析详情' }
   },
   {
+    path: '/ai/life-report',
+    name: 'ai-life-report',
+    component: () => import('@/views/ai/life-report/index.vue'),
+    meta: { title: '生活周报' }
+  },
+  {
+    path: '/ai/life-report/:id',
+    name: 'ai-life-report-detail',
+    component: () => import('@/views/ai/life-report/detail.vue'),
+    meta: { title: '生活回顾' }
+  },
+  {
     path: '/ai/model-settings',
     name: 'ai-model-settings',
     component: () => import('@/views/ai/model-settings/index.vue'),

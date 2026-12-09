@@ -470,6 +470,49 @@ export interface BillAnalysisPayload {
   bookId?: Id;
 }
 
+// ==================== 生活周报 / 月报 ====================
+
+/** 报告周期：week=上一个自然周 month=上一个自然月 custom=自定义区间 */
+export type LifeReportPeriod = 'week' | 'month' | 'custom';
+
+export interface LifeReportPayload {
+  period: LifeReportPeriod;
+  startDate?: string;
+  endDate?: string;
+  providerId?: Id;
+  model?: string;
+}
+
+export interface LifeReportResult {
+  id?: Id;
+  period: string;
+  startDate: string;
+  endDate: string;
+  title: string;
+  summary: string;
+  highlights?: string[];
+  moodTrend?: string;
+  spendingInsight?: string;
+  checkinInsight?: string;
+  nextAdvice?: string;
+  diaryCount?: number;
+  checkinCount?: number;
+  memorialCount?: number;
+  provider?: string;
+  model?: string;
+  createdAt?: string;
+}
+
+export interface LifeReportHistoryItem {
+  id: Id;
+  period: string;
+  startDate: string;
+  endDate: string;
+  title: string;
+  summary: string;
+  createdAt?: string;
+}
+
 export interface BillAnalysisCategory {
   name: string;
   amount: number;

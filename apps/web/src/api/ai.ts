@@ -10,6 +10,9 @@ import type {
   BillAnalysisPayload,
   BillAnalysisResult,
   Id,
+  LifeReportHistoryItem,
+  LifeReportPayload,
+  LifeReportResult,
   StreamAiChatOptions,
   StreamController,
 } from '@/types/domain';
@@ -73,6 +76,34 @@ export function fetchBillAnalysisHistory(params?: { current?: number; size?: num
 export function fetchBillAnalysisDetail(id: Id) {
   return agentRequest<BillAnalysisResult>({
     url: `/ai/bill-analysis/${id}`,
+    method: 'GET',
+  });
+}
+
+// ==================== 生活周报 / 月报 ====================
+
+/** 生成生活周报/月报（同步接口，调用方需 loading 态） */
+export function requestLifeReport(payload: LifeReportPayload) {
+  return agentRequest<LifeReportResult>({
+    url: '/ai/life-report',
+    method: 'POST',
+    data: payload,
+  });
+}
+
+/** 报告历史（倒序分页） */
+export function fetchLifeReportHistory(params?: { current?: number; size?: number }) {
+  const query = `current=${params?.current ?? 1}&size=${params?.size ?? 10}`;
+  return agentRequest<Pagination<LifeReportHistoryItem>>({
+    url: `/ai/life-report/history?${query}`,
+    method: 'GET',
+  });
+}
+
+/** 报告历史详情（按 id，返回完整报告） */
+export function fetchLifeReportDetail(id: Id) {
+  return agentRequest<LifeReportResult>({
+    url: `/ai/life-report/${id}`,
     method: 'GET',
   });
 }

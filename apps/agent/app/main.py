@@ -20,9 +20,12 @@ from app.ai.bill_analysis_service import init_bill_analysis_service
 from app.ai.conversation_store import init_store
 from app.ai.gateway import init_gateway
 from app.ai.ledger_client import init_ledger_client
+from app.ai.life_report_router import router as life_report_router
+from app.ai.life_report_service import init_life_report_service
 from app.ai.provider_registry import init_registry
 from app.ai.provider_router import router as provider_router
 from app.ai.provider_service import init_provider_service
+from app.ai.report_client import init_report_client
 from app.ai.router import router as ai_router
 from app.common.response import register_exception_handlers
 from app.config import settings
@@ -42,6 +45,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # 账单分析依赖 Java 内部只读接口（ledger_client）
     ledger_client = init_ledger_client()
     init_bill_analysis_service(SessionLocal, registry, gateway, ledger_client)
+    # 生活周报/月报复用同一套跨域只读通道（report_client）
+    report_client = init_report_client()
+    init_life_report_service(SessionLocal, registry, gateway, report_client)
     try:
         init_store()  # Redis 未就绪时不阻断启动（会话功能运行时报错）
     except Exception:  # noqa: BLE001
@@ -79,6 +85,7 @@ app.include_router(knowledge_router, prefix=settings.api_prefix)
 app.include_router(provider_router, prefix=settings.api_prefix)
 app.include_router(admin_provider_router, prefix=settings.api_prefix)
 app.include_router(bill_analysis_router, prefix=settings.api_prefix)
+app.include_router(life_report_router, prefix=settings.api_prefix)
 
 
 @app.get(f"{settings.api_prefix}/health", tags=["meta"])

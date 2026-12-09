@@ -625,9 +625,17 @@ onMounted(initChat);
       <van-loading v-if="loadingHistory" class="py-16" vertical>加载中…</van-loading>
 
       <div v-else class="flex flex-col gap-4 pt-3">
-        <p v-if="lines.length === 0" class="mt-10 text-center text-caption text-ink-3">
-          和 AI 聊聊你的生活记录、心情或理财想法
-        </p>
+        <div v-if="lines.length === 0" class="mt-10 text-center">
+          <p class="text-caption text-ink-3">和 AI 聊聊你的生活记录、心情或理财想法</p>
+          <div class="mt-5 flex justify-center gap-3">
+            <AppButton size="small" variant="soft" @click="router.push('/ai/bill-analysis')">
+              账单分析
+            </AppButton>
+            <AppButton size="small" variant="soft" @click="router.push('/ai/life-report')">
+              生活周报
+            </AppButton>
+          </div>
+        </div>
 
         <div
           v-for="(line, index) in lines"

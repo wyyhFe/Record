@@ -10,13 +10,24 @@
   "scripts": {
     "dev": "vite",
     "build": "npm run type-check && vite build",
+    "build:app": "npm run type-check && vite build --mode capacitor",
     "type-check": "vue-tsc --noEmit",
     "lint": "eslint --cache src vite.config.ts",
     "lint:fix": "eslint --cache --fix src vite.config.ts",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "cap:sync": "npm run build:app && cap sync android",
+    "cap:open": "cap open android"
   },
   "dependencies": {
     "@vueuse/core": "^14.4.0",
+    "@capacitor-community/speech-recognition": "^8.0.0",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/camera": "^8.2.7",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor/preferences": "^8.0.1",
+    "@capacitor/status-bar": "^8.0.4",
     "axios": "^1.7.9",
     "browser-image-compression": "^2.0.2",
     "dompurify": "^3.5.0",
@@ -30,6 +41,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@capacitor/cli": "^8.6.3",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.15.3",
     "@types/qrcode": "^1.5.6",

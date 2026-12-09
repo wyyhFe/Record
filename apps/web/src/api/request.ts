@@ -92,7 +92,10 @@ async function redirectToLogin(): Promise<void> {
     return
   }
   const redirect = encodeURIComponent(window.location.pathname + window.location.search)
-  window.location.assign(`/login?redirect=${redirect}`)
+  // 用路由跳转而非整页重载：Capacitor 壳内 location.assign 会重建 WebView（丢失 SPA 状态、闪屏），
+  // router.push 在 H5 与原生壳内行为一致。动态 import 规避 router↔request 的循环依赖风险。
+  const { router } = await import('@/router')
+  await router.replace(`/login?redirect=${redirect}`)
 }
 
 /** 已触发过静默刷新重试的请求配置集合 */

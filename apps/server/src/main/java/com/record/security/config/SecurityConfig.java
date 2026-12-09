@@ -93,7 +93,10 @@ public class SecurityConfig {
         // H5（localhost:13000）与管理后台（18848）跨域；生产由 nginx 同源反代，不再依赖 CORS。
         // 反代/多域名部署时可通过 CORS_ALLOWED_ORIGIN_PATTERNS 注入额外来源（逗号分隔，
         // 如 https://recordlife.top），否则跨域请求会被 Spring Security 的 CORS 过滤器以 403 拒绝。
-        List<String> originPatterns = new ArrayList<>(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        // Capacitor Android 壳（server.androidScheme=https）的 WebView origin 是 https://localhost，
+        // 同样需要放行；capacitor://localhost 为 iOS 壳的惯用 origin，一并预留。
+        List<String> originPatterns = new ArrayList<>(
+                List.of("http://localhost:*", "http://127.0.0.1:*", "https://localhost", "capacitor://localhost"));
         String extra = System.getenv("CORS_ALLOWED_ORIGIN_PATTERNS");
         if (extra != null && !extra.isBlank()) {
             for (String pattern : extra.split(",")) {

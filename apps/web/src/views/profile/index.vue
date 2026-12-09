@@ -20,6 +20,7 @@ const unread = ref(0)
 
 const recordEntries = [
   { label: '标签管理', tone: 'b', path: '/profile/tags', icon: 'tag' },
+  { label: '我的足迹', tone: 'c', path: '/map', icon: 'pin' },
   { label: '回收站', tone: 'c', path: '/profile/recycle', icon: 'trash' },
   { label: '我的勋章', tone: 'd', path: '/checkin/medals', icon: 'star' }
 ]
@@ -32,6 +33,7 @@ const settingEntries = [
 
 const icons = {
   tag: 'M3 11l9-8 9 8v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  pin: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z M12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6',
   star: 'M12 3l2.4 5.4L20 9l-4 4 .9 5.8L12 16.4 7.1 18.8 8 13 4 9l5.6-.6z',
   bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10.3 21a2 2 0 0 0 3.4 0',

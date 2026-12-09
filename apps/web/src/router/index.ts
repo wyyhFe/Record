@@ -163,6 +163,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/memory/index.vue'),
     meta: { title: '那年今日' }
   },
+  {
+    path: '/map',
+    name: 'map',
+    component: () => import('@/views/map/index.vue'),
+    meta: { title: '我的足迹' }
+  },
 
   // ==================== 大厅（公开日记） ====================
   {

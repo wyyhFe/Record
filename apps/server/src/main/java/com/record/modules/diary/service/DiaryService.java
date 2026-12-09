@@ -8,6 +8,7 @@ import com.record.modules.diary.model.dto.CreateDiaryRequest;
 import com.record.modules.diary.model.dto.DiaryCommentRequest;
 import com.record.modules.diary.model.dto.UpdateDiaryRequest;
 import com.record.modules.diary.model.vo.DiaryCommentVO;
+import com.record.modules.diary.model.vo.DiaryMapPointVO;
 import com.record.modules.diary.model.vo.DiaryVO;
 
 import java.time.LocalDate;
@@ -31,6 +32,13 @@ public interface DiaryService {
     void forceDelete(Long userId, Long diaryId);
 
     List<DiaryVO> listByDate(Long userId, LocalDate date);
+
+    /**
+     * 查询足迹地图点位：当前账号、未删除、经纬度非空的日记，按记录日期倒序取最新若干条。
+     * @param startDate 起始日期（含），null 表示不限
+     * @param endDate 结束日期（含），null 表示不限
+     */
+    List<DiaryMapPointVO> mapPoints(Long userId, LocalDate startDate, LocalDate endDate);
 
     long countByUser(Long userId);
 

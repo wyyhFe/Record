@@ -7,11 +7,13 @@ import com.record.common.model.PageResult;
 import com.record.common.util.PageQuery;
 import com.record.modules.diary.model.dto.CreateDiaryRequest;
 import com.record.modules.diary.model.dto.UpdateDiaryRequest;
+import com.record.modules.diary.model.vo.DiaryMapPointVO;
 import com.record.modules.diary.model.vo.DiaryVO;
 import com.record.modules.diary.service.DiaryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,7 +21,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 日记基础接口。
@@ -60,6 +66,17 @@ public class DiaryController {
     @GetMapping("/detail/{id}")
     public ApiResponse<DiaryVO> detail(@PathVariable Long id) {
         return ApiResponse.success(diaryService.detail(UserContext.getUserId(), id));
+    }
+
+    /**
+     * 足迹地图点位：当前账号、未删除、经纬度非空的日记（上限 500 条，按记录日期倒序）。
+     */
+    @Operation(summary = "足迹地图点位")
+    @GetMapping("/map-points")
+    public ApiResponse<List<DiaryMapPointVO>> mapPoints(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return ApiResponse.success(diaryService.mapPoints(UserContext.getUserId(), startDate, endDate));
     }
 
     @Operation(summary = "删除日记")

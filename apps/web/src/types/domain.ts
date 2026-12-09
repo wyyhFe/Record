@@ -80,6 +80,19 @@ export interface DiaryItem {
   tags?: Array<{ id: Id; name: string }>;
 }
 
+/** 足迹地图点位（GET /diaries/map-points） */
+export interface DiaryMapPoint {
+  id: Id;
+  title: string;
+  recordDate: string;
+  latitude: number;
+  longitude: number;
+  locationName?: string;
+  city?: string;
+  /** 封面图（OSS 相对路径，展示时用 ossUrl 拼接） */
+  coverImage?: string | null;
+}
+
 /** 日记附件（IMAGE=1 / VIDEO=2 / AUDIO=3） */
 export interface DiaryMediaInput {
   mediaType: number;

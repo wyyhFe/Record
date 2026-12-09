@@ -27,6 +27,7 @@ import com.record.modules.diary.model.entity.DiaryLike;
 import com.record.modules.diary.model.entity.DiaryMedia;
 import com.record.modules.diary.model.entity.DiaryTagRel;
 import com.record.modules.diary.model.vo.DiaryCommentVO;
+import com.record.modules.diary.model.vo.DiaryMapPointVO;
 import com.record.modules.diary.model.vo.DiaryVO;
 import com.record.modules.diary.service.DiaryService;
 import com.record.modules.location.service.LocationService;
@@ -50,6 +51,12 @@ import java.util.stream.Collectors;
  */
 @Service
 public class DiaryServiceImpl implements DiaryService {
+
+    /** 足迹地图点位上限：超过后地图渲染明显卡顿，取最近 500 条足够覆盖常用范围。 */
+    private static final int MAP_POINT_LIMIT = 500;
+
+    /** diary_media.media_type 的图片值（DB TINYINT，实体按 String 承接）。 */
+    private static final String MEDIA_TYPE_IMAGE = "1";
 
     private final DiaryMapper diaryMapper;
     private final DiaryMediaMapper diaryMediaMapper;
@@ -239,6 +246,53 @@ public class DiaryServiceImpl implements DiaryService {
         return diaryMapper.selectCount(new LambdaQueryWrapper<Diary>()
                 .eq(Diary::getAccountId, userId)
                 .isNull(Diary::getDeletedAt));
+    }
+
+    @Override
+    public List<DiaryMapPointVO> mapPoints(Long userId, LocalDate startDate, LocalDate endDate) {
+        // 上限保护：个人足迹点过多时地图渲染会卡，取最近 500 条足够覆盖常用范围
+        LambdaQueryWrapper<Diary> wrapper = new LambdaQueryWrapper<Diary>()
+                .eq(Diary::getAccountId, userId)
+                .isNull(Diary::getDeletedAt)
+                .isNotNull(Diary::getLatitude)
+                .isNotNull(Diary::getLongitude)
+                .ge(startDate != null, Diary::getRecordDate, startDate)
+                .le(endDate != null, Diary::getRecordDate, endDate)
+                .orderByDesc(Diary::getRecordDate)
+                .last("LIMIT " + MAP_POINT_LIMIT);
+        List<Diary> diaries = diaryMapper.selectList(wrapper);
+        if (diaries.isEmpty()) {
+            return List.of();
+        }
+
+        // 批量查封面，避免 N+1：只取图片类型（DB 存 1=IMAGE）、按 sortOrder 升序，取每篇第一张
+        List<Long> diaryIds = diaries.stream().map(Diary::getId).toList();
+        Map<Long, List<String>> mediaMap = diaryMediaMapper.selectList(
+                        new LambdaQueryWrapper<DiaryMedia>()
+                                .in(DiaryMedia::getDiaryId, diaryIds)
+                                .eq(DiaryMedia::getMediaType, MEDIA_TYPE_IMAGE)
+                                .orderByAsc(DiaryMedia::getSortOrder))
+                .stream()
+                .collect(Collectors.groupingBy(
+                        DiaryMedia::getDiaryId,
+                        Collectors.mapping(DiaryMedia::getFilePath, Collectors.toList())
+                ));
+
+        return diaries.stream()
+                .map(diary -> {
+                    List<String> media = mediaMap.getOrDefault(diary.getId(), List.of());
+                    return DiaryMapPointVO.builder()
+                            .id(diary.getId())
+                            .title(diary.getTitle())
+                            .recordDate(diary.getRecordDate())
+                            .latitude(diary.getLatitude())
+                            .longitude(diary.getLongitude())
+                            .locationName(diary.getLocationName())
+                            .city(diary.getCity())
+                            .coverImage(media.isEmpty() ? null : media.get(0))
+                            .build();
+                })
+                .toList();
     }
 
     @Override

@@ -58,6 +58,9 @@ public class AppProperties {
 
         /** 逆地理编码接口地址。 */
         private String reverseGeocodeUrl;
+
+        /** 天气查询接口地址（腾讯位置服务，与逆地理共用同一个 key）。 */
+        private String weatherUrl;
     }
 
     @Data

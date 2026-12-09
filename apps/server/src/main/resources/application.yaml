@@ -107,6 +107,7 @@ app:
     provider: tencent
     api-key: ${TENCENT_MAP_API_KEY}
     reverse-geocode-url: https://apis.map.qq.com/ws/geocoder/v1/
+    weather-url: https://apis.map.qq.com/ws/weather/v1/
   file:
     max-size-mb: 50
     allowed-image-suffixes:

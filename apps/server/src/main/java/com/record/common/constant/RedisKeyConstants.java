@@ -19,6 +19,9 @@ public final class RedisKeyConstants {
     /** OAuth state 上下文（防 CSRF + 区分登录/绑定/找回意图）。完整 key 为 OAUTH_STATE + {state}。 */
     public static final String OAUTH_STATE = "record:oauth:state:";
 
+    /** 天气实况缓存：完整 key = WEATHER_NOW + {adcode}，value = WeatherVO JSON（TTL 30 分钟）。 */
+    public static final String WEATHER_NOW = "record:weather:now:";
+
     private RedisKeyConstants() {
     }
 }

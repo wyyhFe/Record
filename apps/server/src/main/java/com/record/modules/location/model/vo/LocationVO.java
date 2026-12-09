@@ -29,4 +29,7 @@ public class LocationVO {
 
     @Schema(description = "经度", example = "113.9506")
     private Double longitude;
+
+    @Schema(description = "行政区划代码（天气查询入参）", example = "440305")
+    private String adcode;
 }

@@ -32,6 +32,8 @@ public class LocationServiceImpl implements LocationService {
                 .province(response.getResult().getAddressComponent().getProvince())
                 .city(response.getResult().getAddressComponent().getCity())
                 .district(response.getResult().getAddressComponent().getDistrict())
+                // adcode 供前端随定位一起带出，天气接口直接按它查，省一次逆地理
+                .adcode(response.getResult().getAdInfo() == null ? null : response.getResult().getAdInfo().getAdcode())
                 .build();
     }
 

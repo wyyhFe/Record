@@ -99,6 +99,20 @@ export interface DiaryLocationInput {
   sourceType?: number;
 }
 
+/** 当前天气实况（GET /weather/current） */
+export interface WeatherNow {
+  /** 天气现象（腾讯原文，如 晴/多云/小雨） */
+  text?: string;
+  /** 温度 ℃ */
+  temperature?: number;
+  /** 湿度 % */
+  humidity?: number;
+  /** 风向风力（如 东风 <3级） */
+  wind?: string;
+  /** 行政区划代码 */
+  adcode?: string;
+}
+
 /** 新建/编辑日记请求体（CreateDiaryRequest） */
 export interface CreateDiaryPayload {
   title: string;

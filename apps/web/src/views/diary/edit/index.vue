@@ -8,12 +8,13 @@ import { createDiary, fetchDiaryDetail, updateDiary } from '@/api/diary'
 import { reverseGeocode } from '@/api/location'
 import { ApiError } from '@/api/request'
 import { createTag, fetchUserTags } from '@/api/tag'
+import { fetchCurrentWeather } from '@/api/weather'
 import { TagModule } from '@/constants/enums'
 import AppNavbar from '@/components/ui/AppNavbar.vue'
 import EmojiPickerPopup from '@/components/ui/EmojiPickerPopup.vue'
 import MediaPicker from '@/components/ui/MediaPicker.vue'
 import AiMarkdown from '@/components/ai/AiMarkdown.vue'
-import { MOOD_OPTIONS, VISIBILITY_OPTIONS, Visibility, WEATHER_OPTIONS } from '@/constants/enums'
+import { MOOD_OPTIONS, VISIBILITY_OPTIONS, Visibility, WEATHER_OPTIONS, mapWeatherText } from '@/constants/enums'
 import type { CreateDiaryPayload, DiaryItem, DiaryLocationInput, TagItem } from '@/types/domain'
 import { formatDate } from '@/utils/format'
 import { currentPosition } from '@/utils/geolocation'
@@ -129,17 +130,34 @@ async function onLocate(): Promise<void> {
   try {
     const position = await currentPosition(8000)
     try {
-      const data = await reverseGeocode(position.coords.latitude, position.coords.longitude)
+      const { latitude, longitude } = position.coords
+      const data = await reverseGeocode(latitude, longitude)
+      // adcode 只用于查天气，不落库（DiaryLocationInput 不含该字段）
+      const { adcode, ...locationInput } = data
       location.value = {
-        ...data,
+        ...locationInput,
         // 逆地理接口不回 locationName，展示层用详细地址兜底
         locationName: data.locationName || data.address,
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
+        latitude,
+        longitude,
         sourceType: 1
+      }
+      // 天气是锦上添花：失败静默，且不覆盖用户已手选的天气
+      if (adcode && !weather.value) {
+        try {
+          const now = await fetchCurrentWeather(adcode)
+          const mapped = mapWeatherText(now.text)
+          if (mapped && !weather.value) {
+            weather.value = mapped
+          }
+        } catch {
+          // 天气接口失败不影响定位结果
+        }
       }
     } catch {
       showFailToast('定位解析失败')
+    } finally {
+      locating.value = false
     }
   } catch (error) {
     showFailToast(error instanceof Error ? error.message : '定位失败，请检查权限')

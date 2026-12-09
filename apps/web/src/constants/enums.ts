@@ -100,6 +100,54 @@ export const WEATHER_OPTIONS = [
   { emoji: '🌪️', label: '大风' }
 ] as const
 
+/**
+ * 腾讯天气文案 → WEATHER_OPTIONS 的 label（写日记自动填充用）。
+ * 腾讯返回的天气现象比选项细（如「中雨」「雨夹雪」「霾」），按语义归并到最接近的一项；
+ * 认不出（如「沙尘」「冰雹」）返回空串，保持用户手选，不硬塞。
+ */
+export function mapWeatherText(text?: string): string {
+  if (!text) {
+    return ''
+  }
+  const value = text.trim()
+  if (!value) {
+    return ''
+  }
+  const exact = WEATHER_OPTIONS.find((option) => option.label === value)
+  if (exact) {
+    return exact.label
+  }
+  if (/雷/.test(value)) {
+    return '雷阵雨'
+  }
+  if (/阵雨/.test(value)) {
+    return '阵雨'
+  }
+  if (/雨/.test(value)) {
+    // 小雨/中雨/大雨/暴雨/雨夹雪统一归入「小雨」（选项里雨类只有这一档大雨量级不明显）
+    return '小雨'
+  }
+  if (/雪/.test(value)) {
+    return '雪'
+  }
+  if (/雾|霾/.test(value)) {
+    return '雾'
+  }
+  if (/风/.test(value)) {
+    return '大风'
+  }
+  if (/晴/.test(value)) {
+    return '晴'
+  }
+  if (/云/.test(value)) {
+    return '多云'
+  }
+  if (/阴/.test(value)) {
+    return '阴'
+  }
+  return ''
+}
+
 /** 心情选项（写日记用，emoji 图标 + 文案；存储 emoji，预留外接数据源） */
 export const MOOD_OPTIONS = [
   { emoji: '😊', label: '开心' },

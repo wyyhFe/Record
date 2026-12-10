@@ -109,6 +109,31 @@ export const updateDiary = (id: number | string, data: DiarySaveRequest) => {
   });
 };
 
+/** 足迹地图点位（只返回带坐标的日记） */
+export type DiaryMapPoint = {
+  id: number | string;
+  title?: string;
+  recordDate?: string;
+  latitude?: number;
+  longitude?: number;
+  locationName?: string;
+  city?: string;
+  coverImage?: string;
+};
+
+export const getDiaryMapPoints = (params?: {
+  startDate?: string;
+  endDate?: string;
+}) => {
+  return http.request<ApiResult<DiaryMapPoint[]>>(
+    "get",
+    "/diaries/map-points",
+    {
+      params
+    }
+  );
+};
+
 export const deleteDiary = (id: number | string) => {
   return http.request<ApiResult<void>>("delete", `/diaries/delete/${id}`);
 };

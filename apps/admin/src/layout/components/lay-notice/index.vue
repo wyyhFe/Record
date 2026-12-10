@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import { Bell } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 import { message } from "@/utils/message";
@@ -24,6 +25,14 @@ const RECONNECT_MAX_MS = 30_000;
 const LIST_LIMIT = 6;
 
 const loggedIn = useLoggedIn();
+const router = useRouter();
+const popoverRef = ref();
+
+/** 弹层只看最新几条，完整列表在消息中心整页 */
+function openAll() {
+  popoverRef.value?.hide();
+  router.push("/me/notifications");
+}
 
 const badge = ref(0);
 const loading = ref(false);
@@ -229,6 +238,7 @@ onBeforeUnmount(() => {
 
 <template>
   <el-popover
+    ref="popoverRef"
     trigger="click"
     placement="bottom-end"
     :width="340"
@@ -294,6 +304,19 @@ onBeforeUnmount(() => {
             {{ item.content }}
           </div>
         </div>
+      </div>
+      <div
+        v-if="loggedIn"
+        style="
+          display: flex;
+          justify-content: center;
+          padding-top: 10px;
+          border-top: 1px solid var(--lr-line);
+        "
+      >
+        <el-button link type="primary" size="small" @click="openAll">
+          查看全部
+        </el-button>
       </div>
     </div>
   </el-popover>

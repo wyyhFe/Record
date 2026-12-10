@@ -257,8 +257,14 @@ public class SystemMenuBootstrap implements ApplicationRunner {
                 "纪念日", "ep:calendar", 5, "user", "user"));
         DEFINITIONS.add(page(105, "MeKnowledge", null, "/me/knowledge", "user-center/knowledge/index",
                 "知识库", "ep:collection", 6, "user", "user"));
+        DEFINITIONS.add(page(107, "MeAi", null, "/me/ai", "user-center/ai/index",
+                "AI 助手", "ep:magic-stick", 7, "user", "user"));
+        DEFINITIONS.add(page(108, "MeFootprint", null, "/me/footprint", "user-center/footprint/index",
+                "足迹", "ep:location", 8, "user", "user"));
+        DEFINITIONS.add(page(109, "MeNotifications", null, "/me/notifications", "user-center/notifications/index",
+                "消息中心", "ep:bell", 9, "user", "user"));
         DEFINITIONS.add(page(106, "MeProfile", null, "/me/profile", "user-center/profile/index",
-                "我的", "ep:user", 7, "user", "user"));
+                "我的", "ep:user", 10, "user", "user"));
 
         // ===== 管理台：AI 配置 =====
         DEFINITIONS.add(dir(50, "AiDir", "/ai", "/ai/providers", "AI 配置", "ep:cpu", 15, "admin"));
@@ -284,6 +290,7 @@ public class SystemMenuBootstrap implements ApplicationRunner {
 
         // ===== 按钮权限：日记 =====
         DEFINITIONS.add(button(70, "diary:delete", "DiaryList", "删除日记", 1, "admin", "editor"));
+        DEFINITIONS.add(button(74, "diary:create", "DiaryList", "新建/编辑日记", 2, "admin", "editor"));
 
         // ===== 按钮权限：打卡 =====
         DEFINITIONS.add(button(71, "checkin:task:create", "CheckinList", "新建打卡任务", 1, "admin", "editor"));

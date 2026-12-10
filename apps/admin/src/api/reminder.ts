@@ -29,8 +29,14 @@ export const getNotifications = (params?: {
   });
 };
 
+/** 轮询/心跳这类后台请求：失败不弹全局提示，否则服务不可用时会反复打扰 */
 export const getUnreadCount = () => {
-  return http.request<ApiResult<number>>("get", "/notifications/unread-count");
+  return http.request<ApiResult<number>>(
+    "get",
+    "/notifications/unread-count",
+    undefined,
+    { silent: true }
+  );
 };
 
 export const markNotificationRead = (id: number | string) => {
@@ -39,6 +45,16 @@ export const markNotificationRead = (id: number | string) => {
 
 export const markAllNotificationsRead = () => {
   return http.request<ApiResult<number>>("put", "/notifications/read-all");
+};
+
+/**
+ * 站内通知 SSE 长连接地址。
+ *
+ * 浏览器 EventSource 不能自定义请求头，accessToken 只能放查询参数；
+ * 后端 JwtAuthenticationFilter 仅对 `/notifications/stream` 接受 `?token=`。
+ */
+export const notificationStreamUrl = (accessToken: string) => {
+  return `/api/notifications/stream?token=${encodeURIComponent(accessToken)}`;
 };
 
 export const getReminderSettings = () => {

@@ -41,7 +41,8 @@ public class CachingRequestResponseFilter extends OncePerRequestFilter {
      */
     private static final List<String> STREAMING_PATH_SUFFIXES = List.of(
             "/ai/chat/stream",
-            "/ai/rewrite/stream"
+            "/ai/rewrite/stream",
+            "/notifications/stream"
     );
 
     @Override

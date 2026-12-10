@@ -29,6 +29,7 @@ import com.record.modules.reminder.model.entity.ReminderPlan;
 import com.record.modules.reminder.model.entity.UserNotifySetting;
 import com.record.modules.reminder.model.vo.NotificationVO;
 import com.record.modules.reminder.model.vo.ReminderSettingVO;
+import com.record.modules.reminder.service.NotificationStreamService;
 import com.record.modules.reminder.service.ReminderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -73,6 +74,7 @@ public class ReminderServiceImpl implements ReminderService {
     private final LedgerBookMapper ledgerBookMapper;
     private final MemorialDayMapper memorialDayMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final NotificationStreamService notificationStreamService;
 
     // ==================== 设置 ====================
 
@@ -347,6 +349,9 @@ public class ReminderServiceImpl implements ReminderService {
         notification.setContent(content);
         notification.setReadFlag(false);
         notificationMapper.insert(notification);
+
+        // 在线标签页立即收到，不必等前端下一次轮询
+        notificationStreamService.push(accountId, toVO(notification));
 
         NotificationDelivery delivery = new NotificationDelivery();
         delivery.setNotificationId(notification.getId());

@@ -25,6 +25,8 @@ export interface PureHttpResponse extends AxiosResponse {
 export interface PureHttpRequestConfig extends AxiosRequestConfig {
   beforeRequestCallback?: (request: PureHttpRequestConfig) => void;
   beforeResponseCallback?: (response: PureHttpResponse) => void;
+  /** 失败时不弹全局错误提示（轮询/心跳这类后台请求用，避免反复打扰） */
+  silent?: boolean;
 }
 
 export default class PureHttp {

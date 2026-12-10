@@ -1,17 +1,29 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { Bell } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 import { message } from "@/utils/message";
 import { getToken } from "@/utils/auth";
+import { useLoggedIn } from "@/composables/useLoggedIn";
 import {
   getNotifications,
   getUnreadCount,
   markAllNotificationsRead,
+  notificationStreamUrl,
   type NotificationVO
 } from "@/api/reminder";
 
 defineOptions({ name: "NotificationBell" });
+
+/** 轮询回退间隔：SSE 没连上时按这个频率刷新未读数 */
+const POLL_INTERVAL_MS = 30_000;
+/** SSE 重连退避：3s 起翻倍，封顶 30s */
+const RECONNECT_BASE_MS = 3_000;
+const RECONNECT_MAX_MS = 30_000;
+/** 弹层里展示的条数 */
+const LIST_LIMIT = 6;
+
+const loggedIn = useLoggedIn();
 
 const badge = ref(0);
 const loading = ref(false);
@@ -19,6 +31,28 @@ const notifications = ref<NotificationVO[]>([]);
 const loaded = ref(false);
 
 const hasUnread = computed(() => badge.value > 0);
+
+/** 首次点铃铛时申请桌面通知权限；用户拒绝或浏览器不支持都静默跳过 */
+function ensureDesktopPermission() {
+  if (typeof Notification === "undefined") return;
+  if (Notification.permission !== "default") return;
+  Notification.requestPermission().catch(() => {});
+}
+
+function notifyDesktop(item: NotificationVO) {
+  if (typeof Notification === "undefined") return;
+  if (Notification.permission !== "granted") return;
+  // 页面在前台时不打扰，铃铛本身已经变红
+  if (!document.hidden) return;
+  try {
+    new Notification(item.title || "站内通知", {
+      body: item.content ?? "",
+      tag: String(item.id)
+    });
+  } catch {
+    // 桌面通知失败不影响站内提示
+  }
+}
 
 async function refreshBadge() {
   if (!getToken()) return;
@@ -36,10 +70,12 @@ async function loadList() {
   try {
     const { code, data } = await getNotifications({
       unreadOnly: false,
-      limit: 6
+      limit: LIST_LIMIT
     });
     if (code === 0) notifications.value = data ?? [];
     loaded.value = true;
+  } catch {
+    // 失败提示由请求拦截器统一弹，这里只保证不抛未处理的 rejection
   } finally {
     loading.value = false;
   }
@@ -57,11 +93,138 @@ async function onReadAll() {
   }
 }
 
+function openPanel() {
+  ensureDesktopPermission();
+  loadList();
+}
+
 function timeOf(value?: string) {
   return value ? dayjs(value).format("MM-DD HH:mm") : "";
 }
 
-onMounted(refreshBadge);
+// ==================== 轮询回退 ====================
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+function startPolling() {
+  if (pollTimer) return;
+  pollTimer = setInterval(refreshBadge, POLL_INTERVAL_MS);
+}
+
+function stopPolling() {
+  if (!pollTimer) return;
+  clearInterval(pollTimer);
+  pollTimer = null;
+}
+
+// ==================== SSE 长连接 ====================
+let source: EventSource | null = null;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let reconnectDelay = RECONNECT_BASE_MS;
+/** 主动关闭（登出/卸载）时不再重连 */
+let closedByUs = false;
+
+function onNotificationEvent(event: MessageEvent) {
+  let payload: NotificationVO | null = null;
+  try {
+    payload = JSON.parse(event.data) as NotificationVO;
+  } catch {
+    payload = null;
+  }
+  // 未读数直接 +1，不依赖 payload：推送顺序与轮询刷新可能交错，以服务端计数为准的那次刷新会覆盖它
+  badge.value += 1;
+  if (payload) {
+    notifications.value = [payload, ...notifications.value].slice(
+      0,
+      LIST_LIMIT
+    );
+    loaded.value = true;
+    notifyDesktop(payload);
+  }
+}
+
+function closeStream() {
+  closedByUs = true;
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  if (source) {
+    source.close();
+    source = null;
+  }
+}
+
+function scheduleReconnect() {
+  if (closedByUs || reconnectTimer) return;
+  const delay = reconnectDelay;
+  reconnectDelay = Math.min(reconnectDelay * 2, RECONNECT_MAX_MS);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (!getToken()) return;
+    connectStream();
+  }, delay);
+}
+
+function connectStream() {
+  const token = getToken();
+  // 访客不建连接；环境不支持 EventSource 就只能靠轮询
+  if (!token?.accessToken || typeof EventSource === "undefined") {
+    startPolling();
+    return;
+  }
+
+  closeStream();
+  closedByUs = false;
+
+  const es = new EventSource(notificationStreamUrl(token.accessToken));
+  source = es;
+
+  es.addEventListener("ready", () => {
+    // 通道通了就停轮询；顺手对齐一次未读数，避免断线期间漏掉的计数
+    reconnectDelay = RECONNECT_BASE_MS;
+    stopPolling();
+    refreshBadge();
+  });
+
+  es.addEventListener("notification", onNotificationEvent);
+
+  es.onerror = () => {
+    es.close();
+    if (source === es) source = null;
+    // 断开期间退回轮询，保证未读数不掉队
+    startPolling();
+    scheduleReconnect();
+  };
+}
+
+function start() {
+  refreshBadge();
+  // 先轮询兜底，SSE 收到 ready 后自动停掉
+  startPolling();
+  connectStream();
+}
+
+function stop() {
+  stopPolling();
+  closeStream();
+  badge.value = 0;
+  notifications.value = [];
+  loaded.value = false;
+}
+
+watch(
+  loggedIn,
+  value => {
+    if (value) start();
+    else stop();
+  },
+  { immediate: true }
+);
+
+onBeforeUnmount(() => {
+  stopPolling();
+  closeStream();
+});
 </script>
 
 <template>
@@ -70,7 +233,7 @@ onMounted(refreshBadge);
     placement="bottom-end"
     :width="340"
     popper-class="lr-notice-pop"
-    @show="loadList"
+    @show="openPanel"
   >
     <template #reference>
       <button class="lr-icon-btn" type="button" aria-label="站内通知">

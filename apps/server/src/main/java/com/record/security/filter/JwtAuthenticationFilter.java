@@ -34,6 +34,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
 
+    /**
+     * 允许用 {@code ?token=} 传递 accessToken 的路径。
+     * 只开给 SSE 长连接：浏览器 EventSource 无法设置 Authorization 头，
+     * 不给例外就只能让推送接口匿名。查询串会进访问日志，所以不要扩大到普通接口。
+     */
+    private static final String[] QUERY_TOKEN_PATHS = {
+            "/notifications/stream"
+    };
+
     private final JwtTokenProvider jwtTokenProvider;
     private final RoleService roleService;
 
@@ -89,6 +98,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (StringUtils.hasText(header) && header.startsWith(BEARER_PREFIX)) {
             return header.substring(BEARER_PREFIX.length()).trim();
+        }
+        for (String path : QUERY_TOKEN_PATHS) {
+            if (request.getRequestURI().endsWith(path)) {
+                String queryToken = request.getParameter("token");
+                if (StringUtils.hasText(queryToken)) {
+                    return queryToken.trim();
+                }
+                break;
+            }
         }
         return null;
     }

@@ -168,9 +168,10 @@ class PureHttp {
               });
               useUserStoreHook().logOut();
             }
-          } else {
+          } else if (!($error.config as PureHttpRequestConfig)?.silent) {
             // 非 401 的失败：这里统一兜底提示，保证「有报错一定有提示」。
             // 页面自己 catch 后用 userFacingError 处理的，由 notifyUserError 去重避免重复弹。
+            // 后台轮询/心跳类请求传 silent: true 跳过，避免服务不可用时反复弹窗。
             notifyUserError(
               ($error.response?.data as { message?: string })?.message,
               "操作失败，请稍后重试",

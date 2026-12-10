@@ -5,6 +5,7 @@ import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
 import { confirmAction } from "@/utils/confirm";
 import LrPage from "@/components/lr/LrPage.vue";
+import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import {
   getSystemProviderList,
@@ -251,11 +252,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <LrPage
-    title="模型供应商"
-    description="系统级供应商供所有账号的智能对话与知识问答使用；默认供应商只能有一个。"
-    accent="var(--lr-ai)"
-  >
+  <LrPage title="模型供应商" accent="var(--lr-ai)">
     <template #actions>
       <el-button :icon="Refresh" :loading="loading" @click="loadList"
         >刷新</el-button
@@ -271,148 +268,138 @@ onMounted(() => {
     </template>
 
     <section class="lr-surface">
-      <div class="lr-toolbar">
-        <el-input
-          v-model="searchName"
-          placeholder="搜索供应商名称"
-          clearable
-          style="width: 220px"
-        />
-        <span class="lr-toolbar-spacer" />
-        <span class="lr-muted lr-num" style="font-size: 12px">
-          共 {{ providerList.length }} 个
-        </span>
-      </div>
+      <LrTable
+        :data="
+          providerList.filter(p => !searchName || p.name.includes(searchName))
+        "
+        :loading="loading"
+      >
+        <template #toolbar>
+          <el-input
+            v-model="searchName"
+            placeholder="搜索供应商名称"
+            clearable
+            style="width: 220px"
+          />
+          <span class="lr-toolbar-spacer" />
+          <span class="lr-muted lr-num" style="font-size: 12px">
+            共 {{ providerList.length }} 个
+          </span>
+        </template>
 
-      <div class="lr-table-wrap">
-        <el-table
-          v-loading="loading"
-          :data="
-            providerList.filter(p => !searchName || p.name.includes(searchName))
-          "
-        >
-          <template #empty>
-            <LrEmpty
-              title="还没有模型供应商"
-              description="先配置一家供应商，AI 对话与知识库问答才有可用的模型。"
-            />
+        <template #empty>
+          <LrEmpty
+            title="还没有模型供应商"
+            description="先配置一家供应商，AI 对话与知识库问答才有可用的模型。"
+          />
+        </template>
+        <el-table-column label="名称" min-width="170">
+          <template #default="{ row }">
+            <span class="lr-strong">{{ row.name }}</span>
+            <span
+              class="lr-chip"
+              style="margin-left: 8px"
+              :style="{
+                '--chip-color':
+                  row.protocol === 'anthropic' ? '#8b5cf6' : '#0ea5e9',
+                '--chip-bg':
+                  row.protocol === 'anthropic'
+                    ? 'rgb(139 92 246 / 10%)'
+                    : 'rgb(14 165 233 / 10%)'
+              }"
+            >
+              {{ row.protocol === "anthropic" ? "Anthropic" : "OpenAI 兼容" }}
+            </span>
           </template>
-          <el-table-column label="名称" min-width="170">
-            <template #default="{ row }">
-              <span class="lr-strong">{{ row.name }}</span>
-              <span
-                class="lr-chip"
-                style="margin-left: 8px"
-                :style="{
-                  '--chip-color':
-                    row.protocol === 'anthropic' ? '#8b5cf6' : '#0ea5e9',
-                  '--chip-bg':
-                    row.protocol === 'anthropic'
-                      ? 'rgb(139 92 246 / 10%)'
-                      : 'rgb(14 165 233 / 10%)'
-                }"
-              >
-                {{ row.protocol === "anthropic" ? "Anthropic" : "OpenAI 兼容" }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="Base URL"
-            min-width="230"
-            show-overflow-tooltip
-          >
-            <template #default="{ row }">
-              <span class="lr-muted" style="font-size: 12px">{{
-                row.baseUrl
-              }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="对话模型"
-            min-width="180"
-            show-overflow-tooltip
-          >
-            <template #default="{ row }">
-              <span class="lr-muted">{{ row.chatModel || "—" }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="API Key" width="120">
-            <template #default="{ row }">
-              <span
-                class="lr-chip"
-                :style="{
-                  '--chip-color': row.hasKey ? '#0e9f6e' : '#8c91a3',
-                  '--chip-bg': row.hasKey
-                    ? 'rgb(14 159 110 / 10%)'
-                    : 'var(--lr-surface-soft)'
-                }"
-              >
-                {{ row.hasKey ? row.keyHint || "已配置" : "未配置" }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="状态" width="140">
-            <template #default="{ row }">
-              <span
-                v-if="row.isDefault"
-                class="lr-chip"
-                style="--chip-color: #4f46e5; --chip-bg: rgb(79 70 229 / 10%)"
-              >
-                默认
-              </span>
-              <span
-                class="lr-chip"
-                style="margin-left: 4px"
-                :style="{
-                  '--chip-color': row.enabled ? '#0e9f6e' : '#8c91a3',
-                  '--chip-bg': row.enabled
-                    ? 'rgb(14 159 110 / 10%)'
-                    : 'var(--lr-surface-soft)'
-                }"
-              >
-                {{ row.enabled ? "启用" : "停用" }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="220" fixed="right">
-            <template #default="{ row }">
-              <el-button
-                v-perms="'ai:provider:manage'"
-                type="primary"
-                link
-                @click="openEdit(row as unknown as SystemProviderVO)"
-              >
-                编辑
-              </el-button>
-              <el-button
-                v-if="!row.isDefault"
-                v-perms="'ai:provider:manage'"
-                type="success"
-                link
-                @click="handleSetDefault(row as unknown as SystemProviderVO)"
-              >
-                设默认
-              </el-button>
-              <el-button
-                :loading="testing"
-                type="info"
-                link
-                @click="handleTest(row as unknown as SystemProviderVO)"
-              >
-                测试
-              </el-button>
-              <el-button
-                v-perms="'ai:provider:manage'"
-                type="danger"
-                link
-                @click="handleDelete(row as unknown as SystemProviderVO)"
-              >
-                删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
+        </el-table-column>
+        <el-table-column label="Base URL" min-width="230" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="lr-muted" style="font-size: 12px">{{
+              row.baseUrl
+            }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="对话模型" min-width="180" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="lr-muted">{{ row.chatModel || "—" }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="API Key" width="120">
+          <template #default="{ row }">
+            <span
+              class="lr-chip"
+              :style="{
+                '--chip-color': row.hasKey ? '#0e9f6e' : '#8c91a3',
+                '--chip-bg': row.hasKey
+                  ? 'rgb(14 159 110 / 10%)'
+                  : 'var(--lr-surface-soft)'
+              }"
+            >
+              {{ row.hasKey ? row.keyHint || "已配置" : "未配置" }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="140">
+          <template #default="{ row }">
+            <span
+              v-if="row.isDefault"
+              class="lr-chip"
+              style="--chip-color: #4f46e5; --chip-bg: rgb(79 70 229 / 10%)"
+            >
+              默认
+            </span>
+            <span
+              class="lr-chip"
+              style="margin-left: 4px"
+              :style="{
+                '--chip-color': row.enabled ? '#0e9f6e' : '#8c91a3',
+                '--chip-bg': row.enabled
+                  ? 'rgb(14 159 110 / 10%)'
+                  : 'var(--lr-surface-soft)'
+              }"
+            >
+              {{ row.enabled ? "启用" : "停用" }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="220" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-perms="'ai:provider:manage'"
+              type="primary"
+              link
+              @click="openEdit(row as unknown as SystemProviderVO)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-if="!row.isDefault"
+              v-perms="'ai:provider:manage'"
+              type="success"
+              link
+              @click="handleSetDefault(row as unknown as SystemProviderVO)"
+            >
+              设默认
+            </el-button>
+            <el-button
+              :loading="testing"
+              type="info"
+              link
+              @click="handleTest(row as unknown as SystemProviderVO)"
+            >
+              测试
+            </el-button>
+            <el-button
+              v-perms="'ai:provider:manage'"
+              type="danger"
+              link
+              @click="handleDelete(row as unknown as SystemProviderVO)"
+            >
+              删除
+            </el-button>
+          </template>
+        </el-table-column>
+      </LrTable>
     </section>
 
     <!-- 新建/编辑系统供应商 -->

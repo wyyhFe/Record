@@ -6,6 +6,7 @@ import { userFacingError } from "@/utils/errors";
 import { confirmAction } from "@/utils/confirm";
 import { formatDate, daysUntil } from "@/utils/format";
 import LrPage from "@/components/lr/LrPage.vue";
+import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
 import {
@@ -125,114 +126,108 @@ function countdown(row: any) {
 </script>
 
 <template>
-  <LrPage
-    title="纪念日管理"
-    description="生日、纪念日与节日；每年重复的日期会按下一次到来计算。"
-    accent="var(--lr-memorial)"
-  >
+  <LrPage title="纪念日管理" accent="var(--lr-memorial)">
     <section class="lr-surface">
-      <div class="lr-toolbar">
-        <LrAccountSelect v-model="accountId" />
-        <span class="lr-toolbar-spacer" />
-        <span class="lr-muted lr-num" style="font-size: 12px"
-          >共 {{ total }} 个</span
-        >
-        <el-button
-          v-perms="'memorial:create'"
-          type="primary"
-          :icon="Plus"
-          @click="openCreate"
-        >
-          新建纪念日
-        </el-button>
-      </div>
+      <LrTable :data="rows" :loading="loading">
+        <template #toolbar>
+          <LrAccountSelect v-model="accountId" />
+          <span class="lr-toolbar-spacer" />
+          <span class="lr-muted lr-num" style="font-size: 12px"
+            >共 {{ total }} 个</span
+          >
+          <el-button
+            v-perms="'memorial:create'"
+            type="primary"
+            :icon="Plus"
+            @click="openCreate"
+          >
+            新建纪念日
+          </el-button>
+        </template>
 
-      <div class="lr-table-wrap">
-        <el-table v-loading="loading" :data="rows">
-          <template #empty>
-            <LrEmpty
-              title="还没有纪念日"
-              description="把重要的日子记下来，提醒才会按时触达。"
-            />
+        <template #empty>
+          <LrEmpty
+            title="还没有纪念日"
+            description="把重要的日子记下来，提醒才会按时触达。"
+          />
+        </template>
+        <el-table-column label="标题" min-width="200">
+          <template #default="{ row }">
+            <span class="lr-strong">{{ row.title }}</span>
+            <span
+              v-if="row.remark"
+              class="lr-muted"
+              style="display: block; margin-top: 2px; font-size: 11.5px"
+            >
+              {{ row.remark }}
+            </span>
           </template>
-          <el-table-column label="标题" min-width="200">
-            <template #default="{ row }">
-              <span class="lr-strong">{{ row.title }}</span>
-              <span
-                v-if="row.remark"
-                class="lr-muted"
-                style="display: block; margin-top: 2px; font-size: 11.5px"
-              >
-                {{ row.remark }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="类型" width="100">
-            <template #default="{ row }">
-              <span class="lr-chip">{{
-                TYPE_LABELS[row.type] || row.type || "其他"
-              }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="纪念日期" width="120">
-            <template #default="{ row }">
-              <span class="lr-num">{{ formatDate(row.memorialDate) }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="倒计时" width="110">
-            <template #default="{ row }">
-              <span
-                class="lr-num"
-                :style="{
-                  color:
-                    countdown(row) === '就是今天'
-                      ? 'var(--lr-primary)'
-                      : 'var(--lr-ink-2)',
-                  fontWeight: countdown(row) === '就是今天' ? 600 : 400
-                }"
-              >
-                {{ countdown(row) }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="每年重复" width="96">
-            <template #default="{ row }">
-              <span class="lr-muted">{{ row.annualRepeat ? "是" : "否" }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="120" fixed="right">
-            <template #default="{ row }">
-              <el-button
-                v-perms="'memorial:update'"
-                link
-                type="primary"
-                @click="openEdit(row)"
-              >
-                编辑
-              </el-button>
-              <el-button
-                v-perms="'memorial:delete'"
-                link
-                type="danger"
-                @click="remove(row)"
-              >
-                删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
+        </el-table-column>
+        <el-table-column label="类型" width="100">
+          <template #default="{ row }">
+            <span class="lr-chip">{{
+              TYPE_LABELS[row.type] || row.type || "其他"
+            }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="纪念日期" width="120">
+          <template #default="{ row }">
+            <span class="lr-num">{{ formatDate(row.memorialDate) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="倒计时" width="110">
+          <template #default="{ row }">
+            <span
+              class="lr-num"
+              :style="{
+                color:
+                  countdown(row) === '就是今天'
+                    ? 'var(--lr-primary)'
+                    : 'var(--lr-ink-2)',
+                fontWeight: countdown(row) === '就是今天' ? 600 : 400
+              }"
+            >
+              {{ countdown(row) }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="每年重复" width="96">
+          <template #default="{ row }">
+            <span class="lr-muted">{{ row.annualRepeat ? "是" : "否" }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="120" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-perms="'memorial:update'"
+              link
+              type="primary"
+              @click="openEdit(row)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-perms="'memorial:delete'"
+              link
+              type="danger"
+              @click="remove(row)"
+            >
+              删除
+            </el-button>
+          </template>
+        </el-table-column>
 
-      <div style="display: flex; justify-content: flex-end; padding: 0 14px">
-        <el-pagination
-          :current-page="current"
-          :page-size="size"
-          :total="total"
-          layout="total, prev, pager, next"
-          background
-          @current-change="pageChange"
-        />
-      </div>
+        <template #pagination>
+          <el-pagination
+            :current-page="current"
+            :page-size="size"
+            :total="total"
+            layout="total, prev, pager, next"
+            background
+            @current-change="pageChange"
+          />
+        </template>
+      </LrTable>
     </section>
 
     <el-dialog

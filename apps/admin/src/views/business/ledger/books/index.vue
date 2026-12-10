@@ -6,6 +6,7 @@ import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
 import { formatMoney } from "@/utils/format";
 import LrPage from "@/components/lr/LrPage.vue";
+import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
 import { getAdminLedgerBooks, createAdminLedgerBook } from "@/api/admin";
@@ -60,88 +61,83 @@ function viewEntries(book: any) {
 </script>
 
 <template>
-  <LrPage
-    title="账本管理"
-    description="一个账号可以有多个账本；流水必须归属某个账本。"
-    accent="var(--lr-ledger)"
-  >
+  <LrPage title="账本管理" accent="var(--lr-ledger)">
     <section class="lr-surface">
-      <div class="lr-toolbar">
-        <LrAccountSelect v-model="accountId" />
-        <span class="lr-toolbar-spacer" />
-        <span class="lr-muted lr-num" style="font-size: 12px"
-          >共 {{ total }} 本</span
-        >
-        <el-button
-          v-perms="'ledger:book:create'"
-          type="primary"
-          :icon="Plus"
-          @click="openCreate"
-        >
-          新建账本
-        </el-button>
-      </div>
+      <LrTable :data="rows" :loading="loading">
+        <template #toolbar>
+          <LrAccountSelect v-model="accountId" />
+          <span class="lr-toolbar-spacer" />
+          <span class="lr-muted lr-num" style="font-size: 12px"
+            >共 {{ total }} 本</span
+          >
+          <el-button
+            v-perms="'ledger:book:create'"
+            type="primary"
+            :icon="Plus"
+            @click="openCreate"
+          >
+            新建账本
+          </el-button>
+        </template>
 
-      <div class="lr-table-wrap">
-        <el-table v-loading="loading" :data="rows">
-          <template #empty>
-            <LrEmpty
-              title="这个账号还没有账本"
-              description="先建一本默认账本，再去「记账管理」录入第一笔流水。"
-            >
-              <template #action>
-                <el-button
-                  v-perms="'ledger:book:create'"
-                  type="primary"
-                  @click="openCreate"
-                >
-                  新建账本
-                </el-button>
-              </template>
-            </LrEmpty>
-          </template>
-          <el-table-column label="账本名称" min-width="180">
-            <template #default="{ row }">
-              <span class="lr-strong">{{ row.name }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="说明" min-width="260" show-overflow-tooltip>
-            <template #default="{ row }">
-              <span class="lr-muted">{{ row.description || "—" }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="流水条数" width="110" align="right">
-            <template #default="{ row }">
-              <span class="lr-num lr-strong">{{ row.entryCount ?? 0 }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="本月支出" width="130" align="right">
-            <template #default="{ row }">
-              <span class="lr-num" style="color: var(--lr-danger)">
-                ¥{{ formatMoney(row.monthExpense) }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="100" fixed="right">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="viewEntries(row)">
-                查看流水
+        <template #empty>
+          <LrEmpty
+            title="这个账号还没有账本"
+            description="先建一本默认账本，再去「记账管理」录入第一笔流水。"
+          >
+            <template #action>
+              <el-button
+                v-perms="'ledger:book:create'"
+                type="primary"
+                @click="openCreate"
+              >
+                新建账本
               </el-button>
             </template>
-          </el-table-column>
-        </el-table>
-      </div>
+          </LrEmpty>
+        </template>
 
-      <div style="display: flex; justify-content: flex-end; padding: 0 14px">
-        <el-pagination
-          :current-page="current"
-          :page-size="size"
-          :total="total"
-          layout="total, prev, pager, next"
-          background
-          @current-change="pageChange"
-        />
-      </div>
+        <el-table-column label="账本名称" min-width="180">
+          <template #default="{ row }">
+            <span class="lr-strong">{{ row.name }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="说明" min-width="260" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="lr-muted">{{ row.description || "—" }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="流水条数" width="110" align="right">
+          <template #default="{ row }">
+            <span class="lr-num lr-strong">{{ row.entryCount ?? 0 }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="本月支出" width="130" align="right">
+          <template #default="{ row }">
+            <span class="lr-num" style="color: var(--lr-danger)">
+              ¥{{ formatMoney(row.monthExpense) }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="100" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="viewEntries(row)">
+              查看流水
+            </el-button>
+          </template>
+        </el-table-column>
+
+        <template #pagination>
+          <el-pagination
+            :current-page="current"
+            :page-size="size"
+            :total="total"
+            layout="total, prev, pager, next"
+            background
+            @current-change="pageChange"
+          />
+        </template>
+      </LrTable>
     </section>
 
     <el-dialog v-model="dialogVisible" title="新建账本" width="420px">

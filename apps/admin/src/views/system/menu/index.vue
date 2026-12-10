@@ -5,6 +5,7 @@ import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
 import { confirmAction } from "@/utils/confirm";
 import LrPage from "@/components/lr/LrPage.vue";
+import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import LrIcon from "@/components/lr/LrIcon.vue";
 import {
@@ -258,141 +259,131 @@ onMounted(load);
 </script>
 
 <template>
-  <LrPage
-    title="菜单管理"
-    description="菜单决定每个角色登录后看到什么；按钮类型即按钮权限码，供 v-perms 与后端权限下发使用。"
-    accent="var(--lr-system)"
-  >
+  <LrPage title="菜单管理" accent="var(--lr-system)">
     <section class="lr-surface">
-      <div class="lr-toolbar">
-        <span class="lr-muted" style="font-size: 12px">
-          共 {{ menus.length }} 项，其中按钮
-          {{ menus.filter(item => item.menuType === 3).length }} 个
-        </span>
-        <span class="lr-toolbar-spacer" />
-        <el-button :icon="Refresh" :loading="loading" @click="load"
-          >刷新</el-button
-        >
-        <el-button
-          v-perms="'system:menu:save'"
-          type="primary"
-          :icon="Plus"
-          @click="openCreate()"
-        >
-          新建菜单
-        </el-button>
-      </div>
+      <LrTable
+        :data="tree"
+        :loading="loading"
+        row-key="id"
+        default-expand-all
+        :tree-props="{ children: 'children' }"
+      >
+        <template #toolbar>
+          <span class="lr-muted" style="font-size: 12px">
+            共 {{ menus.length }} 项，其中按钮
+            {{ menus.filter(item => item.menuType === 3).length }} 个
+          </span>
+          <span class="lr-toolbar-spacer" />
+          <el-button :icon="Refresh" :loading="loading" @click="load"
+            >刷新</el-button
+          >
+          <el-button
+            v-perms="'system:menu:save'"
+            type="primary"
+            :icon="Plus"
+            @click="openCreate()"
+          >
+            新建菜单
+          </el-button>
+        </template>
 
-      <div class="lr-table-wrap">
-        <el-table
-          v-loading="loading"
-          :data="tree"
-          row-key="id"
-          default-expand-all
-          :tree-props="{ children: 'children' }"
-        >
-          <template #empty>
-            <LrEmpty
-              title="还没有菜单"
-              description="先建目录，再建页面；按钮挂在页面下作为权限码。"
-            />
-          </template>
-          <el-table-column label="名称" min-width="240">
-            <template #default="{ row }">
-              <span class="lr-row lr-gap-10">
-                <LrIcon
-                  v-if="row.menuType !== 3"
-                  :name="row.meta?.icon || 'ep:document'"
-                  :size="15"
-                />
-                <span class="lr-strong" style="font-size: 13.5px">
-                  {{ row.meta?.title || row.name }}
-                </span>
-                <span class="lr-muted" style="font-size: 11px">{{
-                  row.name
-                }}</span>
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="类型" width="86">
-            <template #default="{ row }">
-              <span
-                class="lr-chip"
-                :style="{
-                  '--chip-color':
-                    row.menuType === 3
-                      ? '#8b5cf6'
-                      : row.menuType === 1
-                        ? '#64748b'
-                        : '#4f46e5',
-                  '--chip-bg':
-                    row.menuType === 3
-                      ? 'rgb(139 92 246 / 10%)'
-                      : row.menuType === 1
-                        ? 'rgb(100 116 139 / 10%)'
-                        : 'rgb(79 70 229 / 10%)'
-                }"
-              >
-                {{ TYPE_LABELS[row.menuType] || row.menuType }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="路由" min-width="170">
-            <template #default="{ row }">
-              <span class="lr-muted lr-num" style="font-size: 12px">{{
-                row.path
-              }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="组件" min-width="230">
-            <template #default="{ row }">
-              <span class="lr-muted" style="font-size: 12px">{{
-                row.component || "—"
-              }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="排序" width="76" align="right">
-            <template #default="{ row }">
-              <span class="lr-muted lr-num">{{ row.meta?.rank ?? 0 }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="状态" width="82">
-            <template #default="{ row }">
-              <span class="lr-muted">{{
-                Number(row.status) === 1 ? "启用" : "停用"
-              }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="190" fixed="right">
-            <template #default="{ row }">
-              <el-button
+        <template #empty>
+          <LrEmpty
+            title="还没有菜单"
+            description="先建目录，再建页面；按钮挂在页面下作为权限码。"
+          />
+        </template>
+        <el-table-column label="名称" min-width="240">
+          <template #default="{ row }">
+            <span class="lr-row lr-gap-10">
+              <LrIcon
                 v-if="row.menuType !== 3"
-                v-perms="'system:menu:save'"
-                link
-                type="primary"
-                @click="openCreate(row)"
-              >
-                加子项
-              </el-button>
-              <el-button
-                v-perms="'system:menu:save'"
-                link
-                @click="openEdit(row)"
-              >
-                编辑
-              </el-button>
-              <el-button
-                v-perms="'system:menu:delete'"
-                link
-                type="danger"
-                @click="remove(row)"
-              >
-                删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
+                :name="row.meta?.icon || 'ep:document'"
+                :size="15"
+              />
+              <span class="lr-strong" style="font-size: 13.5px">
+                {{ row.meta?.title || row.name }}
+              </span>
+              <span class="lr-muted" style="font-size: 11px">{{
+                row.name
+              }}</span>
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="类型" width="86">
+          <template #default="{ row }">
+            <span
+              class="lr-chip"
+              :style="{
+                '--chip-color':
+                  row.menuType === 3
+                    ? '#8b5cf6'
+                    : row.menuType === 1
+                      ? '#64748b'
+                      : '#4f46e5',
+                '--chip-bg':
+                  row.menuType === 3
+                    ? 'rgb(139 92 246 / 10%)'
+                    : row.menuType === 1
+                      ? 'rgb(100 116 139 / 10%)'
+                      : 'rgb(79 70 229 / 10%)'
+              }"
+            >
+              {{ TYPE_LABELS[row.menuType] || row.menuType }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="路由" min-width="170">
+          <template #default="{ row }">
+            <span class="lr-muted lr-num" style="font-size: 12px">{{
+              row.path
+            }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="组件" min-width="230">
+          <template #default="{ row }">
+            <span class="lr-muted" style="font-size: 12px">{{
+              row.component || "—"
+            }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="排序" width="76" align="right">
+          <template #default="{ row }">
+            <span class="lr-muted lr-num">{{ row.meta?.rank ?? 0 }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="82">
+          <template #default="{ row }">
+            <span class="lr-muted">{{
+              Number(row.status) === 1 ? "启用" : "停用"
+            }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="190" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-if="row.menuType !== 3"
+              v-perms="'system:menu:save'"
+              link
+              type="primary"
+              @click="openCreate(row)"
+            >
+              加子项
+            </el-button>
+            <el-button v-perms="'system:menu:save'" link @click="openEdit(row)">
+              编辑
+            </el-button>
+            <el-button
+              v-perms="'system:menu:delete'"
+              link
+              type="danger"
+              @click="remove(row)"
+            >
+              删除
+            </el-button>
+          </template>
+        </el-table-column>
+      </LrTable>
     </section>
 
     <el-dialog

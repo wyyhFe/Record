@@ -6,6 +6,7 @@ import { userFacingError } from "@/utils/errors";
 import { confirmAction } from "@/utils/confirm";
 import { formatDateTime } from "@/utils/format";
 import LrPage from "@/components/lr/LrPage.vue";
+import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import MenuAssignDialog from "./components/MenuAssignDialog.vue";
 import { getRoleList, saveRole, deleteRole, type RoleVO } from "@/api/system";
@@ -124,120 +125,110 @@ onMounted(load);
 </script>
 
 <template>
-  <LrPage
-    title="角色管理"
-    description="角色决定登录后看到哪套形态与哪些菜单；菜单分配支持拖拽。"
-    accent="var(--lr-system)"
-  >
+  <LrPage title="角色管理" accent="var(--lr-system)">
     <section class="lr-surface">
-      <div class="lr-toolbar">
-        <span class="lr-strong" style="font-size: 13px">全部角色</span>
-        <span class="lr-muted lr-num" style="font-size: 12px"
-          >{{ roles.length }} 个</span
-        >
-        <span class="lr-toolbar-spacer" />
-        <el-button
-          v-perms="'system:role:save'"
-          type="primary"
-          :icon="Plus"
-          @click="openCreate"
-        >
-          新建角色
-        </el-button>
-      </div>
+      <LrTable :data="roles" :loading="loading">
+        <template #toolbar>
+          <span class="lr-strong" style="font-size: 13px">全部角色</span>
+          <span class="lr-muted lr-num" style="font-size: 12px"
+            >{{ roles.length }} 个</span
+          >
+          <span class="lr-toolbar-spacer" />
+          <el-button
+            v-perms="'system:role:save'"
+            type="primary"
+            :icon="Plus"
+            @click="openCreate"
+          >
+            新建角色
+          </el-button>
+        </template>
 
-      <div class="lr-table-wrap">
-        <el-table v-loading="loading" :data="roles">
-          <template #empty>
-            <LrEmpty
-              title="还没有角色"
-              description="创建角色后，把菜单拖给它，再把角色分配给账号。"
-            />
-          </template>
-          <el-table-column label="角色" min-width="220">
-            <template #default="{ row }">
-              <span class="lr-row lr-gap-10">
-                <span
-                  class="lr-chip"
-                  :style="{
-                    '--chip-color': roleTone(row.name).color,
-                    '--chip-bg': roleTone(row.name).bg
-                  }"
-                >
-                  {{ row.label }}
-                </span>
-                <span class="lr-muted lr-num" style="font-size: 11.5px">
-                  {{ row.name }}
-                </span>
-                <span
-                  v-if="BUILTIN.includes(row.name)"
-                  class="lr-muted"
-                  style="font-size: 10.5px"
-                >
-                  内置
-                </span>
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="说明" min-width="260" show-overflow-tooltip>
-            <template #default="{ row }">
-              <span class="lr-muted">{{ row.remark || "—" }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="状态" width="90">
-            <template #default="{ row }">
+        <template #empty>
+          <LrEmpty
+            title="还没有角色"
+            description="创建角色后，把菜单拖给它，再把角色分配给账号。"
+          />
+        </template>
+        <el-table-column label="角色" min-width="220">
+          <template #default="{ row }">
+            <span class="lr-row lr-gap-10">
               <span
                 class="lr-chip"
                 :style="{
-                  '--chip-color':
-                    Number(row.status) === 1 ? '#0e9f6e' : '#e5484d',
-                  '--chip-bg':
-                    Number(row.status) === 1
-                      ? 'rgb(14 159 110 / 10%)'
-                      : 'rgb(229 72 77 / 10%)'
+                  '--chip-color': roleTone(row.name).color,
+                  '--chip-bg': roleTone(row.name).bg
                 }"
               >
-                {{ Number(row.status) === 1 ? "启用" : "停用" }}
+                {{ row.label }}
               </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="创建时间" width="160">
-            <template #default="{ row }">
-              <span class="lr-muted lr-num" style="font-size: 12px">
-                {{ formatDateTime(row.createdAt) }}
+              <span class="lr-muted lr-num" style="font-size: 11.5px">
+                {{ row.name }}
               </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="220" fixed="right">
-            <template #default="{ row }">
-              <el-button
-                v-perms="'system:role:assign'"
-                link
-                type="primary"
-                @click="openAssign(row)"
+              <span
+                v-if="BUILTIN.includes(row.name)"
+                class="lr-muted"
+                style="font-size: 10.5px"
               >
-                分配菜单
-              </el-button>
-              <el-button
-                v-perms="'system:role:save'"
-                link
-                @click="openEdit(row)"
-              >
-                编辑
-              </el-button>
-              <el-button
-                v-perms="'system:role:delete'"
-                link
-                type="danger"
-                :disabled="BUILTIN.includes(row.name)"
-                @click="remove(row)"
-              >
-                删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
+                内置
+              </span>
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="说明" min-width="260" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="lr-muted">{{ row.remark || "—" }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="90">
+          <template #default="{ row }">
+            <span
+              class="lr-chip"
+              :style="{
+                '--chip-color':
+                  Number(row.status) === 1 ? '#0e9f6e' : '#e5484d',
+                '--chip-bg':
+                  Number(row.status) === 1
+                    ? 'rgb(14 159 110 / 10%)'
+                    : 'rgb(229 72 77 / 10%)'
+              }"
+            >
+              {{ Number(row.status) === 1 ? "启用" : "停用" }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="创建时间" width="160">
+          <template #default="{ row }">
+            <span class="lr-muted lr-num" style="font-size: 12px">
+              {{ formatDateTime(row.createdAt) }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="220" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-perms="'system:role:assign'"
+              link
+              type="primary"
+              @click="openAssign(row)"
+            >
+              分配菜单
+            </el-button>
+            <el-button v-perms="'system:role:save'" link @click="openEdit(row)">
+              编辑
+            </el-button>
+            <el-button
+              v-perms="'system:role:delete'"
+              link
+              type="danger"
+              :disabled="BUILTIN.includes(row.name)"
+              @click="remove(row)"
+            >
+              删除
+            </el-button>
+          </template>
+        </el-table-column>
+      </LrTable>
     </section>
 
     <el-dialog

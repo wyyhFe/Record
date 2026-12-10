@@ -5,7 +5,7 @@ import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
 import { confirmAction } from "@/utils/confirm";
 import LrPage from "@/components/lr/LrPage.vue";
-import LrEmpty from "@/components/lr/LrEmpty.vue";
+import LrTable from "@/components/lr/LrTable.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
 import {
   getAdminTags,
@@ -166,11 +166,7 @@ function moduleText(tag: any) {
 </script>
 
 <template>
-  <LrPage
-    title="标签库"
-    description="标签用于日记与记账的归类；系统模板可直接复制给账号使用。"
-    accent="var(--lr-ops)"
-  >
+  <LrPage title="标签库" accent="var(--lr-ops)">
     <section class="lr-surface">
       <div class="lr-toolbar">
         <LrAccountSelect v-model="accountId" />
@@ -199,98 +195,94 @@ function moduleText(tag: any) {
         </el-button>
       </div>
 
-      <div v-if="tab === 'user'" class="lr-table-wrap">
-        <el-table v-loading="loading" :data="userTags">
-          <template #empty>
-            <LrEmpty
-              title="这个账号还没有自定义标签"
-              description="从系统模板里挑一个，或新建一个贴合账号内容的标签。"
-            />
+      <LrTable
+        v-if="tab === 'user'"
+        :data="userTags"
+        :loading="loading"
+        empty-title="这个账号还没有自定义标签"
+        empty-description="从系统模板里挑一个，或新建一个贴合账号内容的标签。"
+      >
+        <el-table-column label="标签" min-width="200">
+          <template #default="{ row }">
+            <span class="lr-row lr-gap-10">
+              <span
+                class="tag-dot"
+                :style="{ background: row.color || '#64748b' }"
+              />
+              <span class="lr-strong">{{ row.name }}</span>
+            </span>
           </template>
-          <el-table-column label="标签" min-width="200">
-            <template #default="{ row }">
-              <span class="lr-row lr-gap-10">
-                <span
-                  class="tag-dot"
-                  :style="{ background: row.color || '#64748b' }"
-                />
-                <span class="lr-strong">{{ row.name }}</span>
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="适用" width="140">
-            <template #default="{ row }">
-              <span class="lr-muted">{{ moduleText(row) }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="颜色" width="120">
-            <template #default="{ row }">
-              <span class="lr-muted lr-num" style="font-size: 12px">
-                {{ row.color || "—" }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="130" fixed="right">
-            <template #default="{ row }">
-              <el-button
-                v-perms="'tag:update'"
-                link
-                type="primary"
-                @click="openEdit(row)"
-              >
-                编辑
-              </el-button>
-              <el-button
-                v-perms="'tag:delete'"
-                link
-                type="danger"
-                @click="remove(row)"
-              >
-                删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
+        </el-table-column>
+        <el-table-column label="适用" width="140">
+          <template #default="{ row }">
+            <span class="lr-muted">{{ moduleText(row) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="颜色" width="120">
+          <template #default="{ row }">
+            <span class="lr-muted lr-num" style="font-size: 12px">
+              {{ row.color || "—" }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="130" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-perms="'tag:update'"
+              link
+              type="primary"
+              @click="openEdit(row)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-perms="'tag:delete'"
+              link
+              type="danger"
+              @click="remove(row)"
+            >
+              删除
+            </el-button>
+          </template>
+        </el-table-column>
+      </LrTable>
 
-      <div v-else class="lr-table-wrap">
-        <el-table v-loading="loading" :data="visibleTemplates">
-          <template #empty>
-            <LrEmpty
-              title="没有匹配的模板"
-              description="换一个模块筛选试试。"
-            />
+      <LrTable
+        v-else
+        :data="visibleTemplates"
+        :loading="loading"
+        empty-title="没有匹配的模板"
+        empty-description="换一个模块筛选试试。"
+      >
+        <el-table-column label="模板" min-width="200">
+          <template #default="{ row }">
+            <span class="lr-row lr-gap-10">
+              <span
+                class="tag-dot"
+                :style="{ background: row.color || '#64748b' }"
+              />
+              <span class="lr-strong">{{ row.name }}</span>
+            </span>
           </template>
-          <el-table-column label="模板" min-width="200">
-            <template #default="{ row }">
-              <span class="lr-row lr-gap-10">
-                <span
-                  class="tag-dot"
-                  :style="{ background: row.color || '#64748b' }"
-                />
-                <span class="lr-strong">{{ row.name }}</span>
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="适用" width="140">
-            <template #default="{ row }">
-              <span class="lr-muted">{{ moduleText(row) }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="130" fixed="right">
-            <template #default="{ row }">
-              <el-button
-                v-perms="'tag:create'"
-                link
-                type="primary"
-                @click="useTemplate(row)"
-              >
-                添加到账号
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
+        </el-table-column>
+        <el-table-column label="适用" width="140">
+          <template #default="{ row }">
+            <span class="lr-muted">{{ moduleText(row) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="130" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-perms="'tag:create'"
+              link
+              type="primary"
+              @click="useTemplate(row)"
+            >
+              添加到账号
+            </el-button>
+          </template>
+        </el-table-column>
+      </LrTable>
     </section>
 
     <el-dialog

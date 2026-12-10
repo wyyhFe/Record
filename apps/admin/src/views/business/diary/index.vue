@@ -110,11 +110,7 @@ async function remove(row: any) {
 </script>
 
 <template>
-  <LrPage
-    title="日记管理"
-    description="按账号查看日记内容、可见范围与互动数据，删除会进入该账号的回收站。"
-    accent="var(--lr-diary)"
-  >
+  <LrPage title="日记管理" accent="var(--lr-diary)">
     <section class="lr-surface">
       <div class="lr-toolbar">
         <LrAccountSelect v-model="accountId" />

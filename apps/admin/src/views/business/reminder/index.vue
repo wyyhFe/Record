@@ -169,11 +169,7 @@ async function markAll() {
 </script>
 
 <template>
-  <LrPage
-    title="提醒与通知"
-    description="提醒计划决定什么时候提醒账号；站内通知是已经产生的消息。"
-    accent="var(--lr-checkin)"
-  >
+  <LrPage title="提醒与通知" accent="var(--lr-checkin)">
     <section class="lr-surface">
       <div class="lr-toolbar">
         <LrAccountSelect v-model="accountId" />

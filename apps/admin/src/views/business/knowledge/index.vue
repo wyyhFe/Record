@@ -99,11 +99,7 @@ onMounted(load);
 </script>
 
 <template>
-  <LrPage
-    title="知识库"
-    description="文档进入知识库后会被整理并建立索引，供知识问答检索使用。"
-    accent="var(--lr-knowledge)"
-  >
+  <LrPage title="知识库" accent="var(--lr-knowledge)">
     <section class="lr-surface">
       <div class="lr-toolbar">
         <el-input

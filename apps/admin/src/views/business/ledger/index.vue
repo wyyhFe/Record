@@ -8,6 +8,7 @@ import { confirmAction } from "@/utils/confirm";
 import { formatDate, formatMoney } from "@/utils/format";
 import { resolveImage } from "@/utils/image";
 import LrPage from "@/components/lr/LrPage.vue";
+import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
 import {
@@ -210,11 +211,7 @@ function tagsOf(row: any) {
 </script>
 
 <template>
-  <LrPage
-    title="记账管理"
-    description="按账号、月份查看流水；金额保留两位小数，收入与支出用颜色区分。"
-    accent="var(--lr-ledger)"
-  >
+  <LrPage title="记账管理" accent="var(--lr-ledger)">
     <section class="lr-surface">
       <div class="lr-toolbar">
         <LrAccountSelect v-model="accountId" />
@@ -277,133 +274,130 @@ function tagsOf(row: any) {
         </div>
       </div>
 
-      <div class="lr-table-wrap">
-        <el-table v-loading="loading" :data="rows">
-          <template #empty>
-            <LrEmpty
-              title="这个月份还没有流水"
-              description="换个月份，或点击「记一笔」为账号补录一条。"
-            />
+      <LrTable :data="rows" :loading="loading">
+        <template #empty>
+          <LrEmpty
+            title="这个月份还没有流水"
+            description="换个月份，或点击「记一笔」为账号补录一条。"
+          />
+        </template>
+        <el-table-column label="日期" width="116">
+          <template #default="{ row }">
+            <span class="lr-num">{{ formatDate(row.entryDate) }}</span>
           </template>
-          <el-table-column label="日期" width="116">
-            <template #default="{ row }">
-              <span class="lr-num">{{ formatDate(row.entryDate) }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="类型" width="84">
-            <template #default="{ row }">
+        </el-table-column>
+        <el-table-column label="类型" width="84">
+          <template #default="{ row }">
+            <span
+              class="lr-chip"
+              :style="{
+                '--chip-color': Number(row.type) === 1 ? '#0e9f6e' : '#e5484d',
+                '--chip-bg':
+                  Number(row.type) === 1
+                    ? 'rgb(14 159 110 / 10%)'
+                    : 'rgb(229 72 77 / 10%)'
+              }"
+            >
+              {{ Number(row.type) === 1 ? "收入" : "支出" }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="金额" width="130" align="right">
+          <template #default="{ row }">
+            <b
+              class="lr-num"
+              :style="{
+                color:
+                  Number(row.type) === 1
+                    ? 'var(--lr-success)'
+                    : 'var(--lr-danger)'
+              }"
+            >
+              {{ Number(row.type) === 1 ? "+" : "-"
+              }}{{ formatMoney(row.amount) }}
+            </b>
+          </template>
+        </el-table-column>
+        <el-table-column label="账本" width="130">
+          <template #default="{ row }">
+            <span class="lr-muted">{{
+              bookMap.get(String(row.bookId))?.name || "—"
+            }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="标签" min-width="150">
+          <template #default="{ row }">
+            <div
+              v-if="tagsOf(row).length"
+              style="display: flex; flex-wrap: wrap; gap: 4px"
+            >
               <span
+                v-for="tag in tagsOf(row)"
+                :key="tag.id"
                 class="lr-chip"
                 :style="{
-                  '--chip-color':
-                    Number(row.type) === 1 ? '#0e9f6e' : '#e5484d',
-                  '--chip-bg':
-                    Number(row.type) === 1
-                      ? 'rgb(14 159 110 / 10%)'
-                      : 'rgb(229 72 77 / 10%)'
+                  '--chip-color': tag.color || 'var(--lr-ink-2)',
+                  '--chip-bg': `${tag.color || '#64748b'}14`
                 }"
               >
-                {{ Number(row.type) === 1 ? "收入" : "支出" }}
+                {{ tag.name }}
               </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="金额" width="130" align="right">
-            <template #default="{ row }">
-              <b
-                class="lr-num"
-                :style="{
-                  color:
-                    Number(row.type) === 1
-                      ? 'var(--lr-success)'
-                      : 'var(--lr-danger)'
-                }"
-              >
-                {{ Number(row.type) === 1 ? "+" : "-"
-                }}{{ formatMoney(row.amount) }}
-              </b>
-            </template>
-          </el-table-column>
-          <el-table-column label="账本" width="130">
-            <template #default="{ row }">
-              <span class="lr-muted">{{
-                bookMap.get(String(row.bookId))?.name || "—"
-              }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="标签" min-width="150">
-            <template #default="{ row }">
-              <div
-                v-if="tagsOf(row).length"
-                style="display: flex; flex-wrap: wrap; gap: 4px"
-              >
-                <span
-                  v-for="tag in tagsOf(row)"
-                  :key="tag.id"
-                  class="lr-chip"
-                  :style="{
-                    '--chip-color': tag.color || 'var(--lr-ink-2)',
-                    '--chip-bg': `${tag.color || '#64748b'}14`
-                  }"
-                >
-                  {{ tag.name }}
-                </span>
-              </div>
-              <span v-else class="lr-muted">—</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="备注" min-width="180" show-overflow-tooltip>
-            <template #default="{ row }">
-              <span class="lr-muted">{{ row.remark || "—" }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="凭证" width="74">
-            <template #default="{ row }">
-              <el-image
-                v-if="row.imagePath"
-                :src="resolveImage(row.imagePath)"
-                :preview-src-list="[resolveImage(row.imagePath)]"
-                preview-teleported
-                fit="cover"
-                style="width: 34px; height: 34px; border-radius: 7px"
-              />
-              <span v-else class="lr-muted">—</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="120" fixed="right">
-            <template #default="{ row }">
-              <el-button
-                v-perms="'ledger:entry:update'"
-                link
-                type="primary"
-                @click="openEdit(row)"
-              >
-                编辑
-              </el-button>
-              <el-button
-                v-perms="'ledger:entry:delete'"
-                link
-                type="danger"
-                @click="remove(row)"
-              >
-                删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
+            </div>
+            <span v-else class="lr-muted">—</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="备注" min-width="180" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="lr-muted">{{ row.remark || "—" }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="凭证" width="74">
+          <template #default="{ row }">
+            <el-image
+              v-if="row.imagePath"
+              :src="resolveImage(row.imagePath)"
+              :preview-src-list="[resolveImage(row.imagePath)]"
+              preview-teleported
+              fit="cover"
+              style="width: 34px; height: 34px; border-radius: 7px"
+            />
+            <span v-else class="lr-muted">—</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="120" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-perms="'ledger:entry:update'"
+              link
+              type="primary"
+              @click="openEdit(row)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-perms="'ledger:entry:delete'"
+              link
+              type="danger"
+              @click="remove(row)"
+            >
+              删除
+            </el-button>
+          </template>
+        </el-table-column>
 
-      <div style="display: flex; justify-content: flex-end; padding: 0 14px">
-        <el-pagination
-          :current-page="current"
-          :page-size="size"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next"
-          background
-          @current-change="pageChange"
-          @size-change="sizeChange"
-        />
-      </div>
+        <template #pagination>
+          <el-pagination
+            :current-page="current"
+            :page-size="size"
+            :total="total"
+            :page-sizes="[10, 20, 50]"
+            layout="total, sizes, prev, pager, next"
+            background
+            @current-change="pageChange"
+            @size-change="sizeChange"
+          />
+        </template>
+      </LrTable>
       <p
         v-if="error"
         style="padding: 0 16px 14px; font-size: 12px; color: var(--lr-danger)"

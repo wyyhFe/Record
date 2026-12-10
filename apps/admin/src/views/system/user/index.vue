@@ -7,6 +7,7 @@ import { confirmAction } from "@/utils/confirm";
 import { formatDateTime } from "@/utils/format";
 import { resolveImage } from "@/utils/image";
 import LrPage from "@/components/lr/LrPage.vue";
+import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import {
   getUserList,
@@ -229,173 +230,167 @@ onMounted(load);
 </script>
 
 <template>
-  <LrPage
-    title="用户管理"
-    description="管理账号与角色；普通用户登录后只会看到自己的个人页面。"
-    accent="var(--lr-system)"
-  >
+  <LrPage title="用户管理" accent="var(--lr-system)">
     <section class="lr-surface">
-      <div class="lr-toolbar">
-        <el-input
-          v-model="query.keyword"
-          placeholder="昵称或账号 ID"
-          clearable
-          style="width: 200px"
-          @keyup.enter="search"
-        />
-        <el-select
-          v-model="query.status"
-          placeholder="状态"
-          clearable
-          style="width: 120px"
-        >
-          <el-option label="启用" :value="1" />
-          <el-option label="禁用" :value="0" />
-        </el-select>
-        <el-button type="primary" :icon="Search" @click="search"
-          >查询</el-button
-        >
-        <el-button :icon="Refresh" @click="reset">重置</el-button>
-        <span class="lr-toolbar-spacer" />
-        <span class="lr-muted lr-num" style="font-size: 12px"
-          >共 {{ total }} 个</span
-        >
-        <el-button
-          v-perms="'system:user:merge'"
-          :icon="SwitchButton"
-          @click="openMerge"
-        >
-          合并账号
-        </el-button>
-      </div>
+      <LrTable :data="rows" :loading="loading">
+        <template #toolbar>
+          <el-input
+            v-model="query.keyword"
+            placeholder="昵称或账号 ID"
+            clearable
+            style="width: 200px"
+            @keyup.enter="search"
+          />
+          <el-select
+            v-model="query.status"
+            placeholder="状态"
+            clearable
+            style="width: 120px"
+          >
+            <el-option label="启用" :value="1" />
+            <el-option label="禁用" :value="0" />
+          </el-select>
+          <el-button type="primary" :icon="Search" @click="search"
+            >查询</el-button
+          >
+          <el-button :icon="Refresh" @click="reset">重置</el-button>
+          <span class="lr-toolbar-spacer" />
+          <span class="lr-muted lr-num" style="font-size: 12px"
+            >共 {{ total }} 个</span
+          >
+          <el-button
+            v-perms="'system:user:merge'"
+            :icon="SwitchButton"
+            @click="openMerge"
+          >
+            合并账号
+          </el-button>
+        </template>
 
-      <div class="lr-table-wrap">
-        <el-table v-loading="loading" :data="rows">
-          <template #empty>
-            <LrEmpty
-              title="没有匹配的账号"
-              description="换一个关键词或状态试试。"
-            />
-          </template>
-          <el-table-column label="账号" min-width="220">
-            <template #default="{ row }">
-              <div class="lr-row lr-gap-10">
-                <span class="lr-avatar" style="width: 32px; height: 32px">
-                  <img
-                    v-if="row.avatarPath"
-                    :src="resolveImage(row.avatarPath)"
-                    alt=""
-                  />
-                  <span v-else>{{ (row.nickname || "?").slice(0, 1) }}</span>
-                </span>
-                <span style="min-width: 0">
-                  <span
-                    class="lr-strong"
-                    style="display: block; font-size: 13.5px"
-                  >
-                    {{ row.nickname || "未命名账号" }}
-                  </span>
-                  <span
-                    class="lr-muted lr-num"
-                    style="display: block; font-size: 11px"
-                  >
-                    ID {{ row.id }}
-                  </span>
-                </span>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="角色" min-width="160">
-            <template #default="{ row }">
-              <div
-                v-if="row.roles?.length"
-                style="display: flex; flex-wrap: wrap; gap: 4px"
-              >
+        <template #empty>
+          <LrEmpty
+            title="没有匹配的账号"
+            description="换一个关键词或状态试试。"
+          />
+        </template>
+        <el-table-column label="账号" min-width="220">
+          <template #default="{ row }">
+            <div class="lr-row lr-gap-10">
+              <span class="lr-avatar" style="width: 32px; height: 32px">
+                <img
+                  v-if="row.avatarPath"
+                  :src="resolveImage(row.avatarPath)"
+                  alt=""
+                />
+                <span v-else>{{ (row.nickname || "?").slice(0, 1) }}</span>
+              </span>
+              <span style="min-width: 0">
                 <span
-                  v-for="role in row.roles"
-                  :key="role"
-                  class="lr-chip"
-                  :style="{
-                    '--chip-color':
-                      role === 'admin'
-                        ? '#4f46e5'
-                        : role === 'editor'
-                          ? '#0e9f6e'
-                          : '#5b6072',
-                    '--chip-bg':
-                      role === 'admin'
-                        ? 'rgb(79 70 229 / 10%)'
-                        : role === 'editor'
-                          ? 'rgb(14 159 110 / 10%)'
-                          : 'var(--lr-surface-soft)'
-                  }"
+                  class="lr-strong"
+                  style="display: block; font-size: 13.5px"
                 >
-                  {{ role }}
+                  {{ row.nickname || "未命名账号" }}
                 </span>
-              </div>
-              <span v-else class="lr-muted">未分配</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="状态" width="90">
-            <template #default="{ row }">
+                <span
+                  class="lr-muted lr-num"
+                  style="display: block; font-size: 11px"
+                >
+                  ID {{ row.id }}
+                </span>
+              </span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="角色" min-width="160">
+          <template #default="{ row }">
+            <div
+              v-if="row.roles?.length"
+              style="display: flex; flex-wrap: wrap; gap: 4px"
+            >
               <span
+                v-for="role in row.roles"
+                :key="role"
                 class="lr-chip"
                 :style="{
                   '--chip-color':
-                    Number(row.status) === 1 ? '#0e9f6e' : '#e5484d',
+                    role === 'admin'
+                      ? '#4f46e5'
+                      : role === 'editor'
+                        ? '#0e9f6e'
+                        : '#5b6072',
                   '--chip-bg':
-                    Number(row.status) === 1
-                      ? 'rgb(14 159 110 / 10%)'
-                      : 'rgb(229 72 77 / 10%)'
+                    role === 'admin'
+                      ? 'rgb(79 70 229 / 10%)'
+                      : role === 'editor'
+                        ? 'rgb(14 159 110 / 10%)'
+                        : 'var(--lr-surface-soft)'
                 }"
               >
-                {{ Number(row.status) === 1 ? "启用" : "禁用" }}
+                {{ role }}
               </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="注册时间" width="160">
-            <template #default="{ row }">
-              <span class="lr-muted lr-num" style="font-size: 12px">
-                {{ formatDateTime(row.createdAt) }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="220" fixed="right">
-            <template #default="{ row }">
-              <el-button
-                v-perms="'system:user:assign-role'"
-                link
-                type="primary"
-                @click="openRoles(row)"
-              >
-                分配角色
-              </el-button>
-              <el-button link @click="openIdentities(row)">身份</el-button>
-              <el-button
-                v-perms="'system:user:status'"
-                link
-                :type="Number(row.status) === 1 ? 'danger' : 'success'"
-                @click="toggleStatus(row)"
-              >
-                {{ Number(row.status) === 1 ? "禁用" : "启用" }}
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
+            </div>
+            <span v-else class="lr-muted">未分配</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="90">
+          <template #default="{ row }">
+            <span
+              class="lr-chip"
+              :style="{
+                '--chip-color':
+                  Number(row.status) === 1 ? '#0e9f6e' : '#e5484d',
+                '--chip-bg':
+                  Number(row.status) === 1
+                    ? 'rgb(14 159 110 / 10%)'
+                    : 'rgb(229 72 77 / 10%)'
+              }"
+            >
+              {{ Number(row.status) === 1 ? "启用" : "禁用" }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="注册时间" width="160">
+          <template #default="{ row }">
+            <span class="lr-muted lr-num" style="font-size: 12px">
+              {{ formatDateTime(row.createdAt) }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="220" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-perms="'system:user:assign-role'"
+              link
+              type="primary"
+              @click="openRoles(row)"
+            >
+              分配角色
+            </el-button>
+            <el-button link @click="openIdentities(row)">身份</el-button>
+            <el-button
+              v-perms="'system:user:status'"
+              link
+              :type="Number(row.status) === 1 ? 'danger' : 'success'"
+              @click="toggleStatus(row)"
+            >
+              {{ Number(row.status) === 1 ? "禁用" : "启用" }}
+            </el-button>
+          </template>
+        </el-table-column>
 
-      <div style="display: flex; justify-content: flex-end; padding: 0 14px">
-        <el-pagination
-          :current-page="current"
-          :page-size="size"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next"
-          background
-          @current-change="pageChange"
-          @size-change="sizeChange"
-        />
-      </div>
+        <template #pagination>
+          <el-pagination
+            :current-page="current"
+            :page-size="size"
+            :total="total"
+            :page-sizes="[10, 20, 50]"
+            layout="total, sizes, prev, pager, next"
+            background
+            @current-change="pageChange"
+            @size-change="sizeChange"
+          />
+        </template>
+      </LrTable>
       <p
         v-if="error"
         style="padding: 0 16px 14px; font-size: 12px; color: var(--lr-danger)"

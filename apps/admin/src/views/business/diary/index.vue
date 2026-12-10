@@ -5,10 +5,13 @@ import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
 import { confirmAction } from "@/utils/confirm";
 import { formatDate, visibilityLabel, moodLabel } from "@/utils/format";
+import { markdownExcerpt } from "@/utils/markdown";
 import { resolveImage } from "@/utils/image";
+import { useTheme } from "@/composables/useTheme";
 import LrPage from "@/components/lr/LrPage.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
+import MarkdownPreview from "@/components/markdown-editor/MarkdownPreview.vue";
 import {
   getAdminDiaries,
   getAdminDiaryDetail,
@@ -20,6 +23,8 @@ import type { DiaryVO } from "@/api/diary";
 import { useAdminList } from "@/composables/useAdminList";
 
 defineOptions({ name: "DiaryManage" });
+
+const { isDark } = useTheme();
 
 const {
   accountId,
@@ -159,7 +164,9 @@ async function remove(row: any) {
             <template #default="{ row }">
               <div class="diary-cell" @click="openDetail(row)">
                 <span class="diary-title">{{ row.title }}</span>
-                <span class="diary-excerpt">{{ row.content }}</span>
+                <span class="diary-excerpt">{{
+                  markdownExcerpt(row.content, 120)
+                }}</span>
               </div>
             </template>
           </el-table-column>
@@ -294,7 +301,9 @@ async function remove(row: any) {
               {{ tag.name }}
             </span>
           </div>
-          <div class="diary-content">{{ detail.content }}</div>
+          <div class="diary-content">
+            <MarkdownPreview :content="detail.content" :dark="isDark" />
+          </div>
           <div
             v-if="detail.mediaPaths?.length"
             style="
@@ -352,12 +361,14 @@ async function remove(row: any) {
 }
 
 .diary-content {
-  padding: 16px 0;
+  padding-top: 16px;
   margin-top: 16px;
-  font-size: 14px;
-  line-height: 1.9;
   color: var(--lr-ink);
-  white-space: pre-wrap;
   border-top: 1px solid var(--lr-line);
+}
+
+/* MarkdownPreview 自带阅读器留白，抽屉里收掉 */
+.diary-content :deep(.markdown-preview) {
+  padding: 0;
 }
 </style>

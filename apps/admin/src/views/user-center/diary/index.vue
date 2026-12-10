@@ -6,8 +6,12 @@ import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
 import { confirmAction } from "@/utils/confirm";
 import { formatDate, visibilityLabel } from "@/utils/format";
+import { markdownExcerpt } from "@/utils/markdown";
 import { resolveImage } from "@/utils/image";
+import { useTheme } from "@/composables/useTheme";
 import LrIcon from "@/components/lr/LrIcon.vue";
+import MarkdownEditor from "@/components/markdown-editor/MarkdownEditor.vue";
+import MarkdownPreview from "@/components/markdown-editor/MarkdownPreview.vue";
 import {
   getDiaryList,
   getDiaryDetail,
@@ -19,6 +23,8 @@ import {
 import { getTagList, type TagVO } from "@/api/tags";
 
 defineOptions({ name: "MeDiary" });
+
+const { isDark } = useTheme();
 
 const loading = ref(false);
 const rows = ref<DiaryVO[]>([]);
@@ -237,7 +243,9 @@ onMounted(async () => {
             <span class="uc-pill">{{ visibilityLabel(row.visibility) }}</span>
           </div>
           <h3 class="diary-card-title">{{ row.title }}</h3>
-          <p class="diary-card-excerpt">{{ row.content }}</p>
+          <p class="diary-card-excerpt">
+            {{ markdownExcerpt(row.content, 90) }}
+          </p>
           <div class="diary-card-foot">
             <div class="lr-row lr-gap-6" style="flex-wrap: wrap">
               <span v-if="row.mood" class="diary-mood">{{ row.mood }}</span>
@@ -321,7 +329,9 @@ onMounted(async () => {
               {{ tag.name }}
             </span>
           </div>
-          <div class="diary-detail-content">{{ detail.content }}</div>
+          <div class="diary-detail-content">
+            <MarkdownPreview :content="detail.content" :dark="isDark" />
+          </div>
           <div
             v-if="detail.mediaPaths?.length"
             style="
@@ -353,7 +363,7 @@ onMounted(async () => {
 
     <el-drawer
       v-model="editorVisible"
-      size="560px"
+      size="760px"
       :title="isEdit ? '编辑日记' : '写日记'"
     >
       <el-form label-position="top">
@@ -413,12 +423,13 @@ onMounted(async () => {
           </el-select>
         </el-form-item>
         <el-form-item label="正文">
-          <el-input
-            v-model="form.content"
-            type="textarea"
-            :rows="12"
-            placeholder="慢慢写，不用着急。"
-          />
+          <div class="diary-editor">
+            <MarkdownEditor
+              v-model="form.content"
+              :dark="isDark"
+              placeholder="慢慢写，不用着急。支持 Markdown 语法。"
+            />
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -501,11 +512,40 @@ onMounted(async () => {
 .diary-detail-content {
   padding-top: 18px;
   margin-top: 18px;
-  font-size: 14.5px;
-  line-height: 1.95;
   color: var(--lr-ink);
-  white-space: pre-wrap;
-  border-top: 1px solid #f0f1f6;
+  border-top: 1px solid var(--lr-line);
+}
+
+/* MarkdownPreview 自带 24/32 的阅读器留白，抽屉里收掉，交给外层控制 */
+.diary-detail-content :deep(.markdown-preview) {
+  padding: 0;
+}
+
+.diary-editor {
+  width: 100%;
+  height: 300px;
+}
+
+/* 编辑器组件自身的边框/工具栏色是写死的浅色，这里跟随设计 token，深色下才不会突兀 */
+.diary-editor :deep(.markdown-editor) {
+  border-color: var(--lr-line-strong);
+  border-radius: var(--lr-radius-sm);
+}
+
+.diary-editor :deep(.editor-toolbar) {
+  background: var(--lr-surface-2);
+  border-bottom-color: var(--lr-line);
+}
+
+.diary-editor :deep(.editor-toolbar button),
+.diary-editor :deep(.toolbar-btn) {
+  color: var(--lr-ink-2);
+}
+
+.diary-editor :deep(.editor-toolbar button:hover),
+.diary-editor :deep(.toolbar-btn:hover) {
+  color: var(--lr-primary);
+  background: var(--lr-primary-soft);
 }
 
 .mood-chip {

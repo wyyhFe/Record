@@ -171,6 +171,7 @@ public class AuthServiceImpl implements AuthService {
 
         Account account = findAccountByCredential(CredentialType.USERNAME, username);
         verifyPasswordLogin(account, request.getPassword());
+        // 所有账号都可以登录后台：user 角色看到 C 端形态，admin/editor 看到管理台形态
         clearLoginRate(device == null ? null : device.getIp(), username);
         return issueSession(account, device);
     }
@@ -532,6 +533,7 @@ public class AuthServiceImpl implements AuthService {
                 .refreshToken(refreshToken)
                 .expiresIn(appProperties.getSecurity().getJwt().getAccessTokenExpireMinutes() * 60)
                 .roles(roleService.getRoleNamesByAccountId(account.getId()))
+                .permissions(roleService.getPermissionCodesByAccountId(account.getId()))
                 .hasPassword(account.getPasswordHash() != null)
                 .requirePasswordChange(false)
                 .build();

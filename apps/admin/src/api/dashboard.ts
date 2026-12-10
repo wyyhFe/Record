@@ -7,6 +7,13 @@ type ApiResult<T> = {
   timestamp: string;
 };
 
+export type DailyActivityVO = {
+  date: string;
+  diaryCount: number;
+  checkinCount: number;
+  ledgerCount: number;
+};
+
 export type DashboardStatsVO = {
   userCount: number;
   diaryCount: number;
@@ -14,6 +21,10 @@ export type DashboardStatsVO = {
   ledgerCount: number;
   memorialCount: number;
   knowledgeCount: number;
+  todayDiaryCount: number;
+  todayCheckinCount: number;
+  todayLedgerCount: number;
+  dailyActivity: DailyActivityVO[];
 };
 
 /** 获取仪表盘统计数据 */

@@ -5,25 +5,19 @@ import NProgress from "@/utils/progress";
 import { transformI18n } from "@/plugins/i18n";
 import { buildHierarchyTree } from "@/utils/tree";
 import remainingRouter from "./modules/remaining";
-import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { usePermissionStoreHook } from "@/store/modules/permission";
-import {
-  isUrl,
-  openLink,
-  cloneDeep,
-  isAllEmpty,
-  storageLocal
-} from "@pureadmin/utils";
+import { useSiteConfigStore } from "@/store/modules/siteConfig";
+import { isUrl, openLink, cloneDeep, storageLocal } from "@pureadmin/utils";
 import {
   ascending,
   initRouter,
   isOneOfArray,
   getHistoryMode,
-  findRouteByPath,
   handleAliveRoute,
   formatTwoStageRoutes,
   formatFlatteningRoutes
 } from "./utils";
+import { firstMenuPath, hasAdminShell } from "@/utils/menu";
 import {
   type Router,
   type RouteRecordRaw,
@@ -93,11 +87,6 @@ export const router: Router = createRouter({
   }
 });
 
-// 临时调试：挂载 router 到 window，方便控制台调试
-if (typeof window !== "undefined") {
-  (window as any).__router = router;
-}
-
 /** 记录已经加载的页面路径 */
 const loadedPaths = new Set<string>();
 
@@ -119,22 +108,12 @@ export function resetRouter() {
   resetLoadedPaths();
 }
 
-/** 路由白名单 */
-const whiteList = ["/login", "/auth/callback"];
+/** 免登录可访问的页面 */
+const whiteList = ["/explore", "/auth/callback"];
 
 const { VITE_HIDE_HOME } = import.meta.env;
 
 router.beforeEach((to: ToRouteType, _from) => {
-  console.log(
-    "[router.beforeEach]",
-    "to:",
-    to.path,
-    "from:",
-    _from?.path,
-    "userInfo:",
-    !!storageLocal().getItem<DataInfo<number>>(userKey)
-  );
-
   to.meta.loaded = loadedPaths.has(to.path);
 
   if (!to.meta.loaded) {
@@ -153,30 +132,41 @@ router.beforeEach((to: ToRouteType, _from) => {
   if (!externalLink) {
     to.matched.some(item => {
       if (!item.meta.title) return "";
-      const Title = getConfig().Title;
-      if (Title)
-        document.title = `${transformI18n(item.meta.title)} | ${Title}`;
+      const fallbackTitle = getConfig().Title;
+      const siteName = useSiteConfigStore().pick("site.name", fallbackTitle);
+      if (siteName)
+        document.title = `${transformI18n(item.meta.title)} | ${siteName}`;
       else document.title = transformI18n(item.meta.title);
     });
   }
-  /** 如果已经登录并存在登录信息后不能跳转到路由白名单，而是继续保持在当前页面 */
+  /** 登录后不再强制拦截 /explore：发现页对登录用户同样可看 */
   function toCorrectRoute() {
-    // _from 在某些边缘情况下可能没有 fullPath
-    if (whiteList.includes(to.fullPath) && _from?.fullPath) {
-      return _from.fullPath;
-    }
     return undefined;
   }
   if (Cookies.get(multipleTabsKey) && userInfo) {
-    // 无权限跳转403页面
+    // 静态路由（首页/仪表盘）按角色校验；动态路由由服务端 sys_role_menu 过滤
     if (to.meta?.roles && !isOneOfArray(to.meta?.roles, userInfo?.roles)) {
-      console.log("[router.beforeEach] 无权限，跳 403");
       return { path: "/error/403" };
     }
     // 开启隐藏首页后在浏览器地址栏手动输入首页welcome路由则跳转到404页面
     if (VITE_HIDE_HOME === "true" && to.fullPath === "/welcome") {
       return { path: "/error/404" };
     }
+
+    // 普通用户不停留在管理台仪表盘
+    const redirectUserHome = () => {
+      if (
+        !hasAdminShell(userInfo?.roles ?? []) &&
+        ["/", "/dashboard"].includes(to.path) &&
+        usePermissionStoreHook().wholeMenus.length > 0
+      ) {
+        return { path: firstMenuPath("user") || "/me/home" };
+      }
+      return undefined;
+    };
+    const userHome = redirectUserHome();
+    if (userHome) return userHome;
+
     if (_from?.name) {
       // name为超链接
       if (externalLink) {
@@ -192,65 +182,20 @@ router.beforeEach((to: ToRouteType, _from) => {
         usePermissionStoreHook().wholeMenus.length === 0 &&
         to.path !== "/login"
       ) {
-        console.log(
-          "[router.beforeEach] 首次进入，调用 initRouter(), to.path=",
-          to.path
-        );
-        // ✅ 关键修复：必须 return Promise，路由守卫才会等待
-        return initRouter().then((router: Router) => {
-          console.log(
-            "[router.beforeEach] initRouter 完成，重新跳转:",
-            to.fullPath
-          );
-          if (!useMultiTagsStoreHook().getMultiTagsCache) {
-            const { path } = to;
-            const route = findRouteByPath(
-              path,
-              router.options.routes[0].children
-            );
-            if (route && route.meta?.title) {
-              if (isAllEmpty(route.parentId) && route.meta?.backstage) {
-                // 目录类型：取第一个子路由作为标签页
-                const firstChild = route.children?.[0];
-                if (firstChild) {
-                  const { path, name, meta } = firstChild;
-                  useMultiTagsStoreHook().handleTags("push", {
-                    path,
-                    name,
-                    meta
-                  });
-                }
-              } else {
-                const { path, name, meta } = route;
-                useMultiTagsStoreHook().handleTags("push", {
-                  path,
-                  name,
-                  meta
-                });
-              }
-            }
-          }
-          // 重新触发一次导航，让新注册的路由生效
-          return to.fullPath;
+        return initRouter().then(() => {
+          // 标签页由 Layout 统一维护，这里只负责首次导航的落点
+          return redirectUserHome() ?? to.fullPath;
         });
       }
-      console.log("[router.beforeEach] 菜单已加载，放行:", to.path);
       return toCorrectRoute();
     }
   } else {
-    // 未登录
-    console.log("[router.beforeEach] 未登录，to.path=", to.path);
-    if (to.path !== "/login") {
-      if (whiteList.indexOf(to.path) !== -1) {
-        return true;
-      } else {
-        removeToken();
-        console.log("[router.beforeEach] 重定向到 /login");
-        return { path: "/login" };
-      }
-    } else {
+    // 未登录：允许公开发现页 / OAuth 回调；其余统一落到发现页（不再强制登录页）
+    if ((to.meta as any)?.public || whiteList.includes(to.path)) {
       return true;
     }
+    removeToken();
+    return { path: "/explore" };
   }
 });
 

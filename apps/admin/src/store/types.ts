@@ -38,6 +38,7 @@ export type setType = {
 };
 
 export type userType = {
+  accountId?: string;
   avatar?: string;
   username?: string;
   nickname?: string;

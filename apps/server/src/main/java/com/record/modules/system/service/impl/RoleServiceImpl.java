@@ -1,9 +1,13 @@
 package com.record.modules.system.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.record.common.enums.CommonStatus;
+import com.record.common.enums.MenuType;
+import com.record.modules.system.mapper.MenuMapper;
 import com.record.modules.system.mapper.RoleMapper;
 import com.record.modules.system.mapper.RoleMenuMapper;
 import com.record.modules.system.mapper.UserRoleMapper;
+import com.record.modules.system.model.entity.Menu;
 import com.record.modules.system.model.entity.Role;
 import com.record.modules.system.model.entity.RoleMenu;
 import com.record.modules.system.model.entity.UserRole;
@@ -11,7 +15,13 @@ import com.record.modules.system.service.RoleService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -20,14 +30,76 @@ import java.util.stream.Collectors;
 @Service
 public class RoleServiceImpl implements RoleService {
 
+    /** 后台超管角色：拥有全部按钮权限。 */
+    private static final String ADMIN_ROLE = "admin";
+    private static final String ALL_PERMS = "*:*:*";
+
     private final RoleMapper roleMapper;
     private final UserRoleMapper userRoleMapper;
     private final RoleMenuMapper roleMenuMapper;
+    private final MenuMapper menuMapper;
 
-    public RoleServiceImpl(RoleMapper roleMapper, UserRoleMapper userRoleMapper, RoleMenuMapper roleMenuMapper) {
+    public RoleServiceImpl(RoleMapper roleMapper, UserRoleMapper userRoleMapper,
+                           RoleMenuMapper roleMenuMapper, MenuMapper menuMapper) {
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
         this.roleMenuMapper = roleMenuMapper;
+        this.menuMapper = menuMapper;
+    }
+
+    @Override
+    public List<Long> getRoleIdsByAccountId(Long accountId) {
+        return userRoleMapper.selectList(
+                        new LambdaQueryWrapper<UserRole>().eq(UserRole::getAccountId, accountId))
+                .stream().map(UserRole::getRoleId).distinct().collect(Collectors.toList());
+    }
+
+    @Override
+    public List<String> getPermissionCodesByAccountId(Long accountId) {
+        List<Long> roleIds = getRoleIdsByAccountId(accountId);
+        if (roleIds.isEmpty()) {
+            return List.of();
+        }
+        List<Role> roles = roleMapper.selectBatchIds(roleIds);
+        if (roles.stream().anyMatch(r -> ADMIN_ROLE.equals(r.getName()))) {
+            return List.of(ALL_PERMS);
+        }
+        List<Long> menuIds = roleMenuMapper.selectList(
+                        new LambdaQueryWrapper<RoleMenu>().in(RoleMenu::getRoleId, roleIds))
+                .stream().map(RoleMenu::getMenuId).distinct().collect(Collectors.toList());
+        if (menuIds.isEmpty()) {
+            return List.of();
+        }
+        List<Menu> buttons = menuMapper.selectBatchIds(menuIds).stream()
+                .filter(Objects::nonNull)
+                .filter(m -> MenuType.BUTTON == m.getMenuType())
+                .filter(m -> m.getStatus() == null || m.getStatus() == CommonStatus.ENABLED)
+                .collect(Collectors.toList());
+        Set<String> codes = new LinkedHashSet<>();
+        for (Menu menu : buttons) {
+            // 约定：按钮菜单 name 即权限码；meta.auths 可额外声明同义码
+            if (menu.getName() != null && !menu.getName().isBlank()) {
+                codes.add(menu.getName());
+            }
+            codes.addAll(readAuths(menu));
+        }
+        return new ArrayList<>(codes);
+    }
+
+    private List<String> readAuths(Menu menu) {
+        Map<String, Object> meta = menu.getMeta();
+        if (meta == null) {
+            return List.of();
+        }
+        Object value = meta.get("auths");
+        if (value instanceof List<?> list) {
+            return list.stream().filter(Objects::nonNull).map(Object::toString).collect(Collectors.toList());
+        }
+        if (value instanceof String str && !str.isBlank()) {
+            return Arrays.stream(str.split(",")).map(String::trim)
+                    .filter(s -> !s.isEmpty()).collect(Collectors.toList());
+        }
+        return List.of();
     }
 
     @Override

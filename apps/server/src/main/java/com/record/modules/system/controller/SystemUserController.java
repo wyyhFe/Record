@@ -4,8 +4,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.record.common.enums.CommonStatus;
 import com.record.common.model.ApiResponse;
+import com.record.common.model.PageResult;
 import com.record.modules.system.model.dto.UserMergeRequest;
 import com.record.modules.system.model.entity.UserRole;
+import com.record.modules.system.model.vo.SystemUserVO;
 import com.record.modules.system.service.AdminIdentityBindingService;
 import com.record.modules.system.service.RoleService;
 import com.record.modules.system.service.UserMergeService;
@@ -43,15 +45,57 @@ public class SystemUserController {
         this.userMergeService = userMergeService;
     }
 
-    @Operation(summary = "获取用户列表（分页）")
+    @Operation(summary = "获取用户列表（分页，可按昵称/ID/状态筛选）")
     @GetMapping("/list")
-    public ApiResponse<Page<User>> list(
+    public ApiResponse<PageResult<SystemUserVO>> list(
             @RequestParam(defaultValue = "1") int currentPage,
-            @RequestParam(defaultValue = "10") int pageSize) {
-        Page<User> page = userMapper.selectPage(
-                new Page<>(currentPage, pageSize),
-                new LambdaQueryWrapper<User>().orderByDesc(User::getCreatedAt));
-        return ApiResponse.success(page);
+            @RequestParam(defaultValue = "10") int pageSize,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) CommonStatus status) {
+        LambdaQueryWrapper<User> query = new LambdaQueryWrapper<User>()
+                .orderByDesc(User::getCreatedAt);
+        if (keyword != null && !keyword.isBlank()) {
+            String kw = keyword.trim();
+            query.and(w -> {
+                w.like(User::getNickname, kw);
+                Long id = null;
+                try {
+                    id = Long.parseLong(kw);
+                } catch (NumberFormatException ignored) {
+                    // 非数字关键词只按昵称搜索
+                }
+                if (id != null) {
+                    w.or().eq(User::getId, id);
+                }
+            });
+        }
+        if (status != null) {
+            query.eq(User::getStatus, status);
+        }
+        Page<User> page = userMapper.selectPage(new Page<>(currentPage, pageSize), query);
+
+        List<SystemUserVO> rows = page.getRecords().stream()
+                .map(user -> SystemUserVO.builder()
+                        .id(user.getId())
+                        .nickname(user.getNickname())
+                        .avatarPath(user.getAvatarPath())
+                        .gender(user.getGender())
+                        .birthday(user.getBirthday())
+                        .signature(user.getSignature())
+                        .status(user.getStatus())
+                        .timezone(user.getTimezone())
+                        .createdAt(user.getCreatedAt())
+                        .mergedIntoAccountId(user.getMergedIntoAccountId())
+                        .roles(roleService.getRoleNamesByAccountId(user.getId()))
+                        .build())
+                .collect(Collectors.toList());
+
+        PageResult<SystemUserVO> result = new PageResult<>();
+        result.setList(rows);
+        result.setTotal(page.getTotal());
+        result.setPageNum(page.getCurrent());
+        result.setPageSize(page.getSize());
+        return ApiResponse.success(result);
     }
 
     @Operation(summary = "修改用户状态")
@@ -67,9 +111,11 @@ public class SystemUserController {
 
     @Operation(summary = "获取用户已分配的角色 ID 列表")
     @GetMapping("/role-ids")
-    public ApiResponse<List<Long>> getRoleIds(@RequestParam Long userId) {
+    public ApiResponse<List<String>> getRoleIds(@RequestParam Long userId) {
         List<UserRole> userRoles = roleService.getAccountRoles(userId);
-        return ApiResponse.success(userRoles.stream().map(UserRole::getRoleId).collect(Collectors.toList()));
+        return ApiResponse.success(userRoles.stream()
+                .map(UserRole::getRoleId).map(String::valueOf)
+                .collect(Collectors.toList()));
     }
 
     @Operation(summary = "分配用户角色")

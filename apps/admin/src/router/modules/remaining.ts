@@ -3,14 +3,15 @@ const Layout = () => import("@/layout/index.vue");
 
 export default [
   {
+    // 不再提供独立登录页：统一在 C 端右上角弹窗登录
     path: "/login",
     name: "Login",
-    component: () => import("@/views/login/index.vue"),
+    redirect: "/explore?login=1",
     meta: {
       title: $t("menus.pureLogin"),
       showLink: false
     }
-  },
+  } as any,
   // 全屏403（无权访问）页面
   {
     path: "/access-denied",

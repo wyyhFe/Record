@@ -1,169 +1,363 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { useDiary } from "./utils/hook";
-import { PureTableBar } from "@/components/RePureTableBar";
-import { useRenderIcon } from "@/components/ReIcon/src/hooks";
-
-import Delete from "~icons/ep/delete";
-import Refresh from "~icons/ep/refresh";
-import Search from "~icons/ep/search";
+import { computed, ref, watch } from "vue";
+import { Search, Refresh } from "@element-plus/icons-vue";
+import { message } from "@/utils/message";
+import { userFacingError } from "@/utils/errors";
+import { confirmAction } from "@/utils/confirm";
+import { formatDate, visibilityLabel, moodLabel } from "@/utils/format";
+import { resolveImage } from "@/utils/image";
+import LrPage from "@/components/lr/LrPage.vue";
+import LrEmpty from "@/components/lr/LrEmpty.vue";
+import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
+import {
+  getAdminDiaries,
+  getAdminDiaryDetail,
+  deleteAdminDiary,
+  getAdminTags,
+  type TagVO
+} from "@/api/admin";
+import type { DiaryVO } from "@/api/diary";
+import { useAdminList } from "@/composables/useAdminList";
 
 defineOptions({ name: "DiaryManage" });
 
-const formRef = ref();
-const tableRef = ref();
-
 const {
-  form,
+  accountId,
+  rows,
+  total,
+  current,
+  size,
   loading,
-  columns,
-  dataList,
-  pagination,
-  selectedIds,
-  onSearch,
-  resetForm,
-  handleDelete,
-  handleBatchDelete,
-  handleSizeChange,
-  handleCurrentChange,
-  handleSelectionChange
-} = useDiary();
+  error,
+  filters,
+  load,
+  search,
+  reset,
+  pageChange,
+  sizeChange
+} = useAdminList<DiaryVO>(getAdminDiaries, {
+  keyword: "",
+  visibility: ""
+});
 
-function onFullscreen() {
-  tableRef.value.setAdaptive();
+const tags = ref<TagVO[]>([]);
+const detailVisible = ref(false);
+const detailLoading = ref(false);
+const detail = ref<DiaryVO | null>(null);
+
+const tagMap = computed(() => {
+  const map = new Map<string, TagVO>();
+  tags.value.forEach(tag => map.set(String(tag.id), tag));
+  return map;
+});
+
+async function loadTags() {
+  if (!accountId.value) return;
+  try {
+    const { code, data } = await getAdminTags({
+      accountId: accountId.value,
+      moduleType: 1
+    });
+    if (code === 0) tags.value = data ?? [];
+  } catch {
+    tags.value = [];
+  }
+}
+
+watch(accountId, loadTags, { immediate: true });
+
+function tagsOf(row: any) {
+  return (row.tagIds ?? [])
+    .map(id => tagMap.value.get(String(id)))
+    .filter(Boolean) as TagVO[];
+}
+
+async function openDetail(row: any) {
+  detailVisible.value = true;
+  detailLoading.value = true;
+  detail.value = null;
+  try {
+    const { code, data } = await getAdminDiaryDetail(accountId.value, row.id);
+    if (code === 0) detail.value = data;
+  } finally {
+    detailLoading.value = false;
+  }
+}
+
+async function remove(row: any) {
+  const ok = await confirmAction(
+    `删除《${row.title}》后将进入该账号的回收站。`,
+    "删除日记",
+    "删除"
+  );
+  if (!ok) return;
+  const { code, message: msg } = await deleteAdminDiary(
+    accountId.value,
+    row.id
+  );
+  if (code === 0) {
+    message("已移入回收站", { type: "success" });
+    load();
+  } else {
+    message(userFacingError(msg, "删除失败，请稍后重试"), { type: "error" });
+  }
 }
 </script>
 
 <template>
-  <div class="main">
-    <el-form
-      ref="formRef"
-      :inline="true"
-      :model="form"
-      class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
-    >
-      <el-form-item label="记录日期：" prop="recordDate">
-        <el-date-picker
-          v-model="form.recordDate"
-          type="date"
-          placeholder="选择日期"
-          format="YYYY-MM-DD"
-          value-format="YYYY-MM-DD"
-          class="w-45!"
-        />
-      </el-form-item>
-      <el-form-item label="心情：" prop="mood">
-        <el-select
-          v-model="form.mood"
-          placeholder="选择心情"
-          clearable
-          class="w-45!"
-        >
-          <el-option label="开心" value="HAPPY" />
-          <el-option label="难过" value="SAD" />
-          <el-option label="生气" value="ANGRY" />
-          <el-option label="平静" value="CALM" />
-          <el-option label="兴奋" value="EXCITED" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="内容：" prop="content">
+  <LrPage
+    title="日记管理"
+    description="按账号查看日记内容、可见范围与互动数据，删除会进入该账号的回收站。"
+    accent="var(--lr-diary)"
+  >
+    <section class="lr-surface">
+      <div class="lr-toolbar">
+        <LrAccountSelect v-model="accountId" />
         <el-input
-          v-model="form.content"
-          placeholder="搜索内容"
+          v-model="filters.keyword"
+          placeholder="搜索标题或正文"
           clearable
-          class="w-45!"
+          style="width: 220px"
+          @keyup.enter="search"
         />
-      </el-form-item>
-      <el-form-item>
-        <el-button
-          type="primary"
-          :icon="useRenderIcon(Search)"
-          :loading="loading"
-          @click="onSearch"
+        <el-select
+          v-model="filters.visibility"
+          placeholder="可见范围"
+          clearable
+          style="width: 140px"
         >
-          搜索
-        </el-button>
-        <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-          重置
-        </el-button>
-      </el-form-item>
-    </el-form>
+          <el-option label="仅自己" :value="1" />
+          <el-option label="共享" :value="2" />
+          <el-option label="公开" :value="3" />
+        </el-select>
+        <el-button type="primary" :icon="Search" @click="search"
+          >查询</el-button
+        >
+        <el-button :icon="Refresh" @click="reset">重置</el-button>
+        <span class="lr-toolbar-spacer" />
+        <span class="lr-muted lr-num" style="font-size: 12px"
+          >共 {{ total }} 条</span
+        >
+      </div>
 
-    <PureTableBar
-      title="日记管理"
-      :columns="columns"
-      :tableRef="tableRef?.getTableRef()"
-      @refresh="onSearch"
-      @fullscreen="onFullscreen"
-    >
-      <template #buttons>
-        <el-button
-          type="danger"
-          :icon="useRenderIcon(Delete)"
-          :disabled="selectedIds.length === 0"
-          @click="handleBatchDelete"
-        >
-          批量删除
-        </el-button>
-      </template>
-      <template v-slot="{ size, dynamicColumns }">
-        <pure-table
-          ref="tableRef"
-          adaptive
-          :adaptiveConfig="{ offsetBottom: 45 }"
-          align-whole="center"
-          row-key="id"
-          showOverflowTooltip
-          table-layout="auto"
-          :loading="loading"
-          :size="size"
-          :data="dataList"
-          :columns="dynamicColumns"
-          :pagination="pagination"
-          :header-cell-style="{
-            background: 'var(--el-fill-color-light)',
-            color: 'var(--el-text-color-primary)'
-          }"
-          @selection-change="handleSelectionChange"
-          @page-size-change="handleSizeChange"
-          @page-current-change="handleCurrentChange"
-        >
-          <template #operation="{ row }">
-            <el-popconfirm
-              :title="`是否确认删除这条日记？`"
-              @confirm="handleDelete(row)"
-            >
-              <template #reference>
-                <el-button
-                  class="reset-margin"
-                  link
-                  type="primary"
-                  :size="size"
-                  :icon="useRenderIcon(Delete)"
-                >
-                  删除
-                </el-button>
-              </template>
-            </el-popconfirm>
+      <div class="lr-table-wrap">
+        <el-table v-loading="loading" :data="rows" style="width: 100%">
+          <template #empty>
+            <LrEmpty
+              title="没有匹配的日记"
+              description="换一个关键词或可见范围试试；也可以先确认账号是否正确。"
+            />
           </template>
-        </pure-table>
-      </template>
-    </PureTableBar>
-  </div>
+
+          <el-table-column label="记录日期" width="118">
+            <template #default="{ row }">
+              <span class="lr-num">{{ formatDate(row.recordDate) }}</span>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="日记" min-width="300">
+            <template #default="{ row }">
+              <div class="diary-cell" @click="openDetail(row)">
+                <span class="diary-title">{{ row.title }}</span>
+                <span class="diary-excerpt">{{ row.content }}</span>
+              </div>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="心情" width="86">
+            <template #default="{ row }">
+              <span class="lr-muted">{{ moodLabel(row.mood) }}</span>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="可见" width="94">
+            <template #default="{ row }">
+              <span
+                class="lr-chip"
+                :style="{
+                  '--chip-color':
+                    row.visibility === 3 ? '#0e9f6e' : 'var(--lr-ink-2)',
+                  '--chip-bg':
+                    row.visibility === 3
+                      ? 'rgb(14 159 110 / 10%)'
+                      : 'var(--lr-surface-soft)'
+                }"
+              >
+                {{ visibilityLabel(row.visibility) }}
+              </span>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="标签" min-width="150">
+            <template #default="{ row }">
+              <div
+                v-if="tagsOf(row).length"
+                style="display: flex; flex-wrap: wrap; gap: 4px"
+              >
+                <span
+                  v-for="tag in tagsOf(row)"
+                  :key="tag.id"
+                  class="lr-chip"
+                  :style="{
+                    '--chip-color': tag.color || 'var(--lr-ink-2)',
+                    '--chip-bg': `${tag.color || '#64748b'}14`
+                  }"
+                >
+                  {{ tag.name }}
+                </span>
+              </div>
+              <span v-else class="lr-muted">—</span>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="互动" width="110">
+            <template #default="{ row }">
+              <span class="lr-muted lr-num" style="font-size: 12px">
+                {{ row.likeCount ?? 0 }} 赞 · {{ row.commentCount ?? 0 }} 评
+              </span>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="操作" width="132" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="openDetail(row)">
+                详情
+              </el-button>
+              <el-button
+                v-perms="'diary:delete'"
+                link
+                type="danger"
+                @click="remove(row)"
+              >
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; padding: 0 14px">
+        <el-pagination
+          :current-page="current"
+          :page-size="size"
+          :total="total"
+          :page-sizes="[10, 20, 50]"
+          layout="total, sizes, prev, pager, next"
+          background
+          @current-change="pageChange"
+          @size-change="sizeChange"
+        />
+      </div>
+
+      <p
+        v-if="error"
+        style="padding: 0 16px 14px; font-size: 12px; color: var(--lr-danger)"
+      >
+        {{ error }}
+      </p>
+    </section>
+
+    <el-drawer v-model="detailVisible" size="520px" title="日记详情">
+      <div v-loading="detailLoading" style="min-height: 160px">
+        <template v-if="detail">
+          <h2
+            style="
+              margin: 0;
+              font-size: 20px;
+              font-weight: 650;
+              letter-spacing: -0.01em;
+            "
+          >
+            {{ detail.title }}
+          </h2>
+          <div class="lr-muted" style="margin-top: 8px; font-size: 12.5px">
+            {{ formatDate(detail.recordDate) }} ·
+            {{ visibilityLabel(detail.visibility) }}
+            <template v-if="detail.locationName">
+              · {{ detail.locationName }}</template
+            >
+          </div>
+          <div
+            style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px"
+          >
+            <span
+              v-for="tag in (detail.tagIds ?? [])
+                .map(id => tagMap.get(String(id)))
+                .filter(Boolean) as TagVO[]"
+              :key="tag.id"
+              class="lr-chip"
+              :style="{
+                '--chip-color': tag.color || 'var(--lr-ink-2)',
+                '--chip-bg': `${tag.color || '#64748b'}14`
+              }"
+            >
+              {{ tag.name }}
+            </span>
+          </div>
+          <div class="diary-content">{{ detail.content }}</div>
+          <div
+            v-if="detail.mediaPaths?.length"
+            style="
+              display: grid;
+              grid-template-columns: repeat(3, 1fr);
+              gap: 8px;
+              margin-top: 16px;
+            "
+          >
+            <el-image
+              v-for="path in detail.mediaPaths"
+              :key="path"
+              :src="resolveImage(path)"
+              :preview-src-list="detail.mediaPaths.map(resolveImage)"
+              preview-teleported
+              fit="cover"
+              style="width: 100%; aspect-ratio: 1; border-radius: 10px"
+            />
+          </div>
+        </template>
+      </div>
+    </el-drawer>
+  </LrPage>
 </template>
 
-<style lang="scss" scoped>
-:deep(.el-table__inner-wrapper::before) {
-  height: 0;
+<style scoped lang="scss">
+.diary-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
 }
 
-.main-content {
-  margin: 24px 24px 0 !important;
+.diary-title {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--lr-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.search-form {
-  :deep(.el-form-item) {
-    margin-bottom: 12px;
-  }
+.diary-cell:hover .diary-title {
+  color: var(--lr-primary);
+}
+
+.diary-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--lr-ink-3);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+.diary-content {
+  padding: 16px 0;
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--lr-ink);
+  white-space: pre-wrap;
+  border-top: 1px solid var(--lr-line);
 }
 </style>

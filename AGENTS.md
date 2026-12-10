@@ -7,12 +7,12 @@
 
 **lifeRecord**：单仓四端的个人生活记录系统（记账、日历、日记、纪念日、知识库、AI 助手）。
 
-| 端        | 目录          | 技术栈                                            | 端口（dev）            | 细则                              |
-| --------- | ------------- | ------------------------------------------------- | ---------------------- | --------------------------------- |
-| 业务后端  | `apps/server` | Java 21 · Spring Boot 3.5 · MyBatis-Plus · Flyway | 18080（ctx `/api`）    | [AGENTS](./apps/server/AGENTS.md) |
-| AI 域服务 | `apps/agent`  | Python 3.12 · FastAPI · SQLAlchemy · LangGraph    | 18100（前缀 `/agent`） | [AGENTS](./apps/agent/AGENTS.md)  |
-| H5 用户端 | `apps/web`    | Vue 3.5 · Vite · Vant 4 · TS                      | 13000                  | [AGENTS](./apps/web/AGENTS.md)    |
-| 管理后台  | `apps/admin`  | Vue 3 · Element Plus（vue-pure-admin）            | pnpm dev               | [AGENTS](./apps/admin/AGENTS.md)  |
+| 端                 | 目录          | 技术栈                                            | 端口（dev）            | 细则                              |
+| ------------------ | ------------- | ------------------------------------------------- | ---------------------- | --------------------------------- |
+| 业务后端           | `apps/server` | Java 21 · Spring Boot 3.5 · MyBatis-Plus · Flyway | 18080（ctx `/api`）    | [AGENTS](./apps/server/AGENTS.md) |
+| AI 域服务          | `apps/agent`  | Python 3.12 · FastAPI · SQLAlchemy · LangGraph    | 18100（前缀 `/agent`） | [AGENTS](./apps/agent/AGENTS.md)  |
+| H5 用户端          | `apps/web`    | Vue 3.5 · Vite · Vant 4 · TS                      | 13000                  | [AGENTS](./apps/web/AGENTS.md)    |
+| 后台（管理台+C端） | `apps/admin`  | Vue 3 · Element Plus（vue-pure-admin）            | pnpm dev               | [AGENTS](./apps/admin/AGENTS.md)  |
 
 **域分割（最重要的一条架构规则）**：AI 全归 `agent`（拥有 `ai_*` / `knowledge_*` 表，alembic 迁移），业务全归 `server`（Flyway 迁移）。同一 MySQL 实例，**每张表只有一个写入方**；agent 需写业务数据时调 server 的 internal 接口（`INTERNAL_TOKEN` 鉴权），绝不直连业务表。
 

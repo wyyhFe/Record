@@ -3,7 +3,8 @@ import { ref, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { message } from "@/utils/message";
 import { setToken } from "@/utils/auth";
-import { initRouter, getTopMenu } from "@/router/utils";
+import { initRouter } from "@/router/utils";
+import { defaultEntryPath } from "@/utils/menu";
 import { useUserStoreHook } from "@/store/modules/user";
 
 defineOptions({
@@ -14,13 +15,34 @@ const router = useRouter();
 const route = useRoute();
 const loading = ref(true);
 
+function parseList(value: unknown): string[] {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(String(value));
+    return Array.isArray(parsed) ? parsed.map(String) : [String(value)];
+  } catch {
+    return String(value)
+      .split(",")
+      .map(item => item.trim())
+      .filter(Boolean);
+  }
+}
+
 onMounted(async () => {
-  const { accessToken, refreshToken, userId, provider, roles, expiresIn } =
-    route.query;
+  const {
+    accessToken,
+    refreshToken,
+    provider,
+    roles,
+    permissions,
+    expiresIn,
+    nickname,
+    accountId
+  } = route.query;
 
   if (!accessToken || !refreshToken) {
     message("授权失败，未获取到登录信息", { type: "error" });
-    router.push("/login");
+    router.push("/explore");
     return;
   }
 
@@ -29,31 +51,28 @@ onMounted(async () => {
     const expiresInSeconds = expiresIn ? Number(expiresIn) : 4 * 60 * 60;
     const expires = new Date(Date.now() + expiresInSeconds * 1000);
 
-    // 解析 roles（后端传的是逗号分隔或 JSON 数组）
-    let parsedRoles: string[] = [];
-    if (roles) {
-      try {
-        parsedRoles = JSON.parse(roles as string);
-      } catch {
-        parsedRoles = (roles as string).split(",");
-      }
-    }
-
-    // 复用现有 token 存储机制（包含 roles）
+    // 复用现有 token 存储机制（含角色、按钮权限与账号 ID）
     setToken({
       accessToken: accessToken as string,
       refreshToken: refreshToken as string,
       expires,
-      roles: parsedRoles
+      roles: parseList(roles),
+      permissions: parseList(permissions),
+      nickname: nickname ? String(nickname) : "",
+      accountId: accountId ? String(accountId) : ""
     } as any);
 
     // 获取后端路由并跳转首页
     await initRouter();
-    message(`通过 ${provider || "OAuth"} 登录成功`, { type: "success" });
-    router.push(getTopMenu(true).path);
+    const providerLabel =
+      provider === "github" ? "GitHub" : provider === "google" ? "Google" : "";
+    message(providerLabel ? `已通过 ${providerLabel} 登录` : "登录成功", {
+      type: "success"
+    });
+    router.push(defaultEntryPath());
   } catch (err) {
     message("登录处理失败", { type: "error" });
-    router.push("/login");
+    router.push("/explore");
   } finally {
     loading.value = false;
   }

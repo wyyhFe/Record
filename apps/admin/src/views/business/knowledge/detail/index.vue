@@ -1,195 +1,277 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { ArrowLeft, Refresh, Upload } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
+import { userFacingError } from "@/utils/errors";
+import { formatDateTime } from "@/utils/format";
+import LrPage from "@/components/lr/LrPage.vue";
+import LrEmpty from "@/components/lr/LrEmpty.vue";
 import {
   getKnowledgeDocumentList,
-  uploadKnowledgeDocument,
   getKnowledgeTaskList,
-  type KnowledgeDocumentVO,
-  type KnowledgeChunkTaskVO
+  uploadKnowledgeDocument
 } from "@/api/knowledge";
 
-defineOptions({ name: "KnowledgeDocument" });
+defineOptions({ name: "KnowledgeDetail" });
 
 const route = useRoute();
 const router = useRouter();
-const baseId = Number(route.query.id);
-const baseName = String(route.query.name || "");
+
+const baseId = computed(() => Number(route.query.id || 0));
+const baseName = computed(() => String(route.query.name || "知识库"));
 
 const loading = ref(false);
-const documentList = ref<KnowledgeDocumentVO[]>([]);
-const uploadDialogVisible = ref(false);
-const uploadTitle = ref("");
-const uploadFile = ref<File | null>(null);
-const uploading = ref(false);
+const documents = ref<any[]>([]);
+const tasks = ref<any[]>([]);
 
-const taskDialogVisible = ref(false);
-const taskList = ref<KnowledgeChunkTaskVO[]>([]);
-const taskLoading = ref(false);
-
-async function loadDocuments() {
+async function load() {
+  if (!baseId.value) return;
   loading.value = true;
   try {
-    const { data } = await getKnowledgeDocumentList(baseId);
-    documentList.value = data || [];
+    const [docRes, taskRes] = await Promise.all([
+      getKnowledgeDocumentList(baseId.value),
+      getKnowledgeTaskList(baseId.value)
+    ]);
+    if (docRes.code === 0) documents.value = docRes.data ?? [];
+    if (taskRes.code === 0) tasks.value = taskRes.data ?? [];
   } finally {
     loading.value = false;
   }
 }
 
-function handleFileChange(file: File | undefined) {
-  if (file) uploadFile.value = file;
+const dialogVisible = ref(false);
+const uploading = ref(false);
+const form = reactive({
+  title: "",
+  file: null as File | null
+});
+
+function openUpload() {
+  form.title = "";
+  form.file = null;
+  dialogVisible.value = true;
 }
 
-async function handleUpload() {
-  if (!uploadFile.value) {
-    message("请选择文件", { type: "warning" });
+function onFileChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  form.file = input.files?.[0] ?? null;
+  if (form.file && !form.title) {
+    form.title = form.file.name.replace(/\.[^.]+$/, "");
+  }
+}
+
+async function submitUpload() {
+  if (!form.file) {
+    message("请选择要上传的文件", { type: "warning" });
     return;
   }
   uploading.value = true;
   try {
-    await uploadKnowledgeDocument(
-      baseId,
-      uploadTitle.value || undefined,
-      uploadFile.value
+    const { code, message: msg } = await uploadKnowledgeDocument(
+      baseId.value,
+      form.title || undefined,
+      form.file
     );
-    message("上传成功，正在解析...", { type: "success" });
-    uploadDialogVisible.value = false;
-    uploadTitle.value = "";
-    uploadFile.value = null;
-    loadDocuments();
+    if (code === 0) {
+      message("文档已上传，正在切片建索引", { type: "success" });
+      dialogVisible.value = false;
+      load();
+    } else {
+      message(userFacingError(msg, "上传失败，请稍后重试"), { type: "error" });
+    }
   } finally {
     uploading.value = false;
   }
 }
 
-function viewTasks(docId: number) {
-  taskLoading.value = true;
-  taskDialogVisible.value = true;
-  getKnowledgeTaskList(baseId, docId)
-    .then(({ data }) => {
-      taskList.value = data || [];
-    })
-    .finally(() => {
-      taskLoading.value = false;
-    });
+function statusText(status?: string) {
+  const map: Record<string, string> = {
+    READY: "就绪",
+    PROCESSING: "处理中",
+    PENDING: "排队中",
+    FAILED: "失败"
+  };
+  return map[status ?? ""] ?? status ?? "—";
 }
 
-function goBack() {
-  router.push("/business/knowledge");
-}
-
-onMounted(() => {
-  loadDocuments();
-});
+onMounted(load);
 </script>
 
 <template>
-  <div class="main">
-    <div class="mb-4 flex items-center gap-2">
-      <el-button text @click="goBack">← 返回</el-button>
-      <span class="text-lg font-medium">{{ baseName }} — 文档管理</span>
-    </div>
-
-    <div class="mb-4">
-      <el-button type="primary" @click="uploadDialogVisible = true"
-        >上传文档</el-button
+  <LrPage
+    :title="`文档 · ${baseName}`"
+    description="上传后系统会自动解析、切片并建立检索索引；失败原因会显示在列表里。"
+    accent="var(--lr-knowledge)"
+  >
+    <template #actions>
+      <el-button :icon="ArrowLeft" @click="router.push('/knowledge/list')">
+        返回知识库
+      </el-button>
+      <el-button :icon="Refresh" :loading="loading" @click="load"
+        >刷新</el-button
       >
-    </div>
+      <el-button
+        v-perms="'knowledge:doc:upload'"
+        type="primary"
+        :icon="Upload"
+        @click="openUpload"
+      >
+        上传文档
+      </el-button>
+    </template>
 
-    <el-card shadow="hover">
-      <el-table v-loading="loading" :data="documentList" stripe>
-        <el-table-column label="ID" prop="id" width="70" />
-        <el-table-column label="标题" prop="title" min-width="160" />
-        <el-table-column
-          label="文件名"
-          prop="fileName"
-          min-width="200"
-          show-overflow-tooltip
-        />
-        <el-table-column label="类型" prop="sourceType" width="100" />
-        <el-table-column label="状态" prop="status" width="120">
-          <template #default="{ row }">
-            <el-tag
-              :type="
-                row.status === 'VECTORIZED'
-                  ? 'success'
-                  : row.status === 'FAILED'
-                    ? 'danger'
-                    : 'warning'
-              "
-            >
-              {{ row.status }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="切片数" prop="chunkCount" width="80" />
-        <el-table-column label="上传时间" prop="createdAt" width="180" />
-        <el-table-column label="操作" width="120" fixed="right">
-          <template #default="{ row }">
-            <el-button type="primary" link @click="viewTasks(row.id)"
-              >任务</el-button
-            >
-          </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+    <section class="lr-surface">
+      <div class="lr-toolbar">
+        <span class="lr-strong" style="font-size: 13px">文档</span>
+        <span class="lr-muted lr-num" style="font-size: 12px"
+          >{{ documents.length }} 份</span
+        >
+        <span class="lr-toolbar-spacer" />
+        <span class="lr-muted lr-num" style="font-size: 12px">
+          切片任务 {{ tasks.length }} 个
+        </span>
+      </div>
 
-    <!-- 上传文档对话框 -->
-    <el-dialog v-model="uploadDialogVisible" title="上传文档" width="500px">
-      <el-form label-width="80px">
-        <el-form-item label="标题">
-          <el-input v-model="uploadTitle" placeholder="可选" />
-        </el-form-item>
-        <el-form-item label="文件" required>
-          <el-upload
-            :auto-upload="false"
-            :show-file-list="true"
-            :on-change="e => handleFileChange(e.raw)"
-            :limit="1"
+      <div class="lr-table-wrap">
+        <el-table v-loading="loading" :data="documents">
+          <template #empty>
+            <LrEmpty
+              title="还没有文档"
+              description="上传 PDF、Markdown 或 TXT，系统会自动切片。"
+            >
+              <template #action>
+                <el-button
+                  v-perms="'knowledge:doc:upload'"
+                  type="primary"
+                  @click="openUpload"
+                >
+                  上传文档
+                </el-button>
+              </template>
+            </LrEmpty>
+          </template>
+          <el-table-column label="标题" min-width="220">
+            <template #default="{ row }">
+              <span class="lr-strong">{{ row.title || row.fileName }}</span>
+              <div class="lr-muted" style="margin-top: 2px; font-size: 11.5px">
+                {{ row.fileName || row.sourceType }}
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }">
+              <span
+                class="lr-chip"
+                :style="{
+                  '--chip-color':
+                    row.status === 'READY'
+                      ? '#0e9f6e'
+                      : row.status === 'FAILED'
+                        ? '#e5484d'
+                        : '#d97706',
+                  '--chip-bg':
+                    row.status === 'READY'
+                      ? 'rgb(14 159 110 / 10%)'
+                      : row.status === 'FAILED'
+                        ? 'rgb(229 72 77 / 10%)'
+                        : '#fff3e0'
+                }"
+              >
+                {{ statusText(row.status) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column label="切片数" width="90" align="right">
+            <template #default="{ row }">
+              <span class="lr-num lr-strong">{{ row.chunkCount ?? 0 }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="失败原因"
+            min-width="200"
+            show-overflow-tooltip
           >
-            <el-button type="primary">选择文件</el-button>
-          </el-upload>
+            <template #default="{ row }">
+              <span class="lr-muted" style="font-size: 12px">{{
+                row.lastError || "—"
+              }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="上传时间" width="160">
+            <template #default="{ row }">
+              <span class="lr-muted lr-num" style="font-size: 12px">
+                {{ formatDateTime(row.createdAt) }}
+              </span>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </section>
+
+    <section v-if="tasks.length" class="lr-surface" style="margin-top: 14px">
+      <div class="lr-toolbar">
+        <span class="lr-strong" style="font-size: 13px">切片任务</span>
+        <span class="lr-muted" style="font-size: 11.5px">最近的任务状态</span>
+      </div>
+      <div class="lr-table-wrap">
+        <el-table :data="tasks">
+          <el-table-column label="任务" width="100">
+            <template #default="{ row }">
+              <span class="lr-muted">{{ row.taskType || "—" }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="文档 ID" width="140">
+            <template #default="{ row }">
+              <span class="lr-num lr-muted">{{ row.documentId }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }">
+              <span class="lr-muted">{{ statusText(row.status) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="重试" width="80" align="right">
+            <template #default="{ row }">
+              <span class="lr-num lr-muted">{{ row.retryCount ?? 0 }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="错误" min-width="220" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span class="lr-muted" style="font-size: 12px">{{
+                row.lastError || "—"
+              }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="开始时间" width="160">
+            <template #default="{ row }">
+              <span class="lr-muted lr-num" style="font-size: 12px">
+                {{ formatDateTime(row.startedAt) }}
+              </span>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </section>
+
+    <el-dialog v-model="dialogVisible" title="上传文档" width="440px">
+      <el-form label-position="top">
+        <el-form-item label="标题">
+          <el-input v-model="form.title" placeholder="默认使用文件名" />
+        </el-form-item>
+        <el-form-item label="文件">
+          <input type="file" @change="onFileChange" />
+          <div class="lr-muted" style="margin-top: 6px; font-size: 12px">
+            支持 PDF、Markdown、TXT 等文本类文件。
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="uploadDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="uploading" @click="handleUpload"
-          >上传</el-button
-        >
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="uploading" @click="submitUpload">
+          上传
+        </el-button>
       </template>
     </el-dialog>
-
-    <!-- 任务对话框 -->
-    <el-dialog v-model="taskDialogVisible" title="解析任务" width="600px">
-      <el-table v-loading="taskLoading" :data="taskList" stripe>
-        <el-table-column label="任务类型" prop="taskType" width="120" />
-        <el-table-column label="状态" prop="status" width="100">
-          <template #default="{ row }">
-            <el-tag
-              :type="
-                row.status === 'SUCCESS'
-                  ? 'success'
-                  : row.status === 'FAILED'
-                    ? 'danger'
-                    : 'warning'
-              "
-            >
-              {{ row.status }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="重试" prop="retryCount" width="60" />
-        <el-table-column
-          label="错误信息"
-          prop="lastError"
-          min-width="200"
-          show-overflow-tooltip
-        />
-        <el-table-column label="开始时间" prop="startedAt" width="170" />
-        <el-table-column label="结束时间" prop="finishedAt" width="170" />
-      </el-table>
-    </el-dialog>
-  </div>
+  </LrPage>
 </template>

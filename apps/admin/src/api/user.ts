@@ -10,13 +10,16 @@ type ApiResult<T> = {
 
 /** 登录响应 */
 export type UserResult = ApiResult<{
-  userId: number;
-  openid: string;
+  accountId: string;
+  nickname: string;
+  avatarPath?: string;
   accessToken: string;
   refreshToken: string;
-  sessionId: string;
   /** accessToken 过期时间（秒），用于前端主动续签判断 */
   expiresIn: number;
+  roles: string[];
+  permissions: string[];
+  hasPassword?: boolean;
   /** 是否需要强制修改密码（初始密码登录时返回 true） */
   requirePasswordChange?: boolean;
 }>;

@@ -15,10 +15,14 @@ import {
   refreshTokenApi
 } from "@/api/user";
 import { useMultiTagsStoreHook } from "./multiTags";
+import { useShellStoreHook } from "./shell";
 import { type DataInfo, setToken, removeToken, userKey } from "@/utils/auth";
 
 export const useUserStore = defineStore("pure-user", {
   state: (): userType => ({
+    // 账号 ID（管理台跨账号查看时作为默认范围）
+    accountId:
+      storageLocal().getItem<DataInfo<number>>(userKey)?.accountId ?? "",
     // 头像
     avatar: storageLocal().getItem<DataInfo<number>>(userKey)?.avatar ?? "",
     // 用户名
@@ -40,6 +44,10 @@ export const useUserStore = defineStore("pure-user", {
     loginDay: 7
   }),
   actions: {
+    /** 存储账号 ID */
+    SET_ACCOUNTID(accountId: string) {
+      this.accountId = accountId;
+    },
     /** 存储头像 */
     SET_AVATAR(avatar: string) {
       this.avatar = avatar;
@@ -118,13 +126,15 @@ export const useUserStore = defineStore("pure-user", {
     },
     /** 前端登出（不调用接口） */
     logOut() {
+      this.accountId = "";
       this.username = "";
       this.roles = [];
       this.permissions = [];
       removeToken();
+      useShellStoreHook().reset();
       useMultiTagsStoreHook().handleTags("equal", [...routerArrays]);
       resetRouter();
-      router.push("/login");
+      router.push("/explore");
     },
     /** 刷新`token` */
     async handRefreshToken(data) {

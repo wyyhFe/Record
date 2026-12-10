@@ -51,7 +51,8 @@ public class RoleController {
 
     @Operation(summary = "获取角色已分配的菜单 ID 列表")
     @GetMapping("/menu-ids")
-    public ApiResponse<List<Long>> getMenuIds(@RequestParam Long id) {
-        return ApiResponse.success(roleService.getMenuIdsByRoleId(id));
+    public ApiResponse<List<String>> getMenuIds(@RequestParam Long id) {
+        return ApiResponse.success(roleService.getMenuIdsByRoleId(id).stream()
+                .map(String::valueOf).toList());
     }
 }

@@ -16,6 +16,17 @@ public interface RoleService {
     List<String> getRoleNamesByAccountId(Long accountId);
 
     /**
+     * 获取账号角色 ID 列表。
+     */
+    List<Long> getRoleIdsByAccountId(Long accountId);
+
+    /**
+     * 获取账号按钮权限码列表（menu_type=BUTTON 的菜单 name）。
+     * admin 角色返回通配符 {@code *:*:*}。
+     */
+    List<String> getPermissionCodesByAccountId(Long accountId);
+
+    /**
      * 获取账号角色关联记录。
      */
     List<UserRole> getAccountRoles(Long accountId);

@@ -2,18 +2,32 @@ package com.record.modules.system.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.record.common.enums.CommonStatus;
+import com.record.common.enums.MenuType;
 import com.record.modules.system.mapper.MenuMapper;
+import com.record.modules.system.mapper.RoleMenuMapper;
 import com.record.modules.system.model.entity.Menu;
+import com.record.modules.system.model.entity.RoleMenu;
 import com.record.modules.system.model.vo.AsyncRouteVO;
 import com.record.modules.system.service.MenuService;
 import com.record.modules.system.service.RoleService;
 import org.springframework.stereotype.Service;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
  * 菜单服务实现。
+ *
+ * <p>路由可见性以 {@code sys_role_menu} 为准（admin 角色直通全部）；
+ * {@code meta.roles} 仅作为历史数据保留，不再参与过滤——否则新建角色永远看不到菜单。</p>
  */
 @Service
 public class MenuServiceImpl implements MenuService {
@@ -21,53 +35,62 @@ public class MenuServiceImpl implements MenuService {
     private static final String ADMIN_ROLE = "admin";
 
     private final MenuMapper menuMapper;
+    private final RoleMenuMapper roleMenuMapper;
     private final RoleService roleService;
 
-    public MenuServiceImpl(MenuMapper menuMapper, RoleService roleService) {
+    public MenuServiceImpl(MenuMapper menuMapper, RoleMenuMapper roleMenuMapper, RoleService roleService) {
         this.menuMapper = menuMapper;
+        this.roleMenuMapper = roleMenuMapper;
         this.roleService = roleService;
     }
 
     @Override
     public List<AsyncRouteVO> getAsyncRoutesByUserId(Long userId) {
-        // 获取用户的角色列表；未登录时默认视为 editor（C 端可浏览内容）
-        List<String> userRoles;
         if (userId == null) {
-            userRoles = List.of("editor");
-        } else {
-            userRoles = roleService.getRoleNamesByAccountId(userId);
+            return List.of();
+        }
+        List<String> roleNames = roleService.getRoleNamesByAccountId(userId);
+        if (roleNames.isEmpty()) {
+            return List.of();
         }
 
-        // 查询所有启用的非按钮类型菜单
-        LambdaQueryWrapper<Menu> query = new LambdaQueryWrapper<Menu>()
-                .eq(Menu::getStatus, CommonStatus.ENABLED)
-                .ne(Menu::getMenuType, "BUTTON");
-        List<Menu> menus = menuMapper.selectList(query);
+        List<Menu> allRouteMenus = menuMapper.selectList(
+                new LambdaQueryWrapper<Menu>()
+                        .eq(Menu::getStatus, CommonStatus.ENABLED)
+                        .ne(Menu::getMenuType, MenuType.BUTTON)
+                        .orderByAsc(Menu::getId));
 
-        // 根据 meta.roles 字段过滤菜单
-        List<Menu> filteredMenus = menus.stream()
-                .filter(menu -> {
-                    Map<String, Object> meta = menu.getMeta();
-                    if (meta == null) {
-                        return true;
+        List<Menu> visibleMenus;
+        if (roleNames.contains(ADMIN_ROLE)) {
+            // 管理员：管理台菜单 + C 端菜单都下发（前端按 meta.layout 分壳层展示），
+            // 这样管理员可在两种排版间切换。
+            visibleMenus = allRouteMenus;
+        } else {
+            List<Long> roleIds = roleService.getRoleIdsByAccountId(userId);
+            if (roleIds.isEmpty()) {
+                return List.of();
+            }
+            Set<Long> menuIds = roleMenuMapper.selectList(
+                            new LambdaQueryWrapper<RoleMenu>().in(RoleMenu::getRoleId, roleIds))
+                    .stream().map(RoleMenu::getMenuId).collect(Collectors.toSet());
+            visibleMenus = new ArrayList<>();
+            if (!menuIds.isEmpty()) {
+                Map<Long, Menu> byId = allRouteMenus.stream()
+                        .collect(Collectors.toMap(Menu::getId, m -> m, (a, b) -> a));
+                Set<Long> withAncestors = new HashSet<>();
+                for (Long menuId : menuIds) {
+                    Menu current = byId.get(menuId);
+                    int guard = 0;
+                    while (current != null && guard++ < 16 && withAncestors.add(current.getId())) {
+                        current = current.getParentId() == null ? null : byId.get(current.getParentId());
                     }
-                    Object rolesObj = meta.get("roles");
-                    // 如果没有设置 roles，则所有角色都可以访问
-                    if (rolesObj == null) {
-                        return true;
-                    }
-                    // 检查用户是否有任何一个角色
-                    List<String> menuRoles;
-                    if (rolesObj instanceof List) {
-                        menuRoles = (List<String>) rolesObj;
-                    } else {
-                        menuRoles = Arrays.asList(rolesObj.toString().split(","));
-                    }
-                    return menuRoles.stream().anyMatch(userRoles::contains);
-                })
-                .collect(Collectors.toList());
-
-        return buildRouteTree(filteredMenus, null);
+                }
+                visibleMenus = allRouteMenus.stream()
+                        .filter(m -> withAncestors.contains(m.getId()))
+                        .collect(Collectors.toList());
+            }
+        }
+        return buildRouteTree(visibleMenus, null);
     }
 
     @Override
@@ -90,6 +113,8 @@ public class MenuServiceImpl implements MenuService {
 
     @Override
     public void deleteMenu(Long menuId) {
+        // 先删角色关联，避免外键约束报错；子菜单需先由调用方处理
+        roleMenuMapper.delete(new LambdaQueryWrapper<RoleMenu>().eq(RoleMenu::getMenuId, menuId));
         menuMapper.deleteById(menuId);
     }
 
@@ -126,12 +151,10 @@ public class MenuServiceImpl implements MenuService {
 
     private List<String> getStringList(Map<String, Object> map, String key) {
         Object value = map.get(key);
-        if (value instanceof List) {
-            return (List<String>) value;
-        } else if (value instanceof String) {
-            String str = (String) value;
+        if (value instanceof List<?> list) {
+            return list.stream().filter(Objects::nonNull).map(Object::toString).collect(Collectors.toList());
+        } else if (value instanceof String str) {
             if (str.startsWith("[")) {
-                // JSON 数组格式
                 try {
                     return new com.fasterxml.jackson.databind.ObjectMapper()
                             .readValue(str, new com.fasterxml.jackson.core.type.TypeReference<List<String>>() {});
@@ -145,62 +168,62 @@ public class MenuServiceImpl implements MenuService {
     }
 
     /**
-     * 将扁平菜单列表构建成树形路由结构。
+     * 将扁平菜单列表构建成树形路由结构；目录下没有任何可见子项时整枝剪掉。
      */
     private List<AsyncRouteVO> buildRouteTree(List<Menu> menus, Long parentId) {
-        return menus.stream()
+        List<Menu> siblings = menus.stream()
                 .filter(m -> Objects.equals(m.getParentId(), parentId))
-                .sorted(Comparator.comparingInt(Menu::getRank))
-                .map(m -> {
-                    AsyncRouteVO.AsyncRouteVOBuilder builder = AsyncRouteVO.builder()
-                            .path(m.getPath())
-                            .name(m.getName());
-
-                    // 目录类型没有 component
-                    if (!"DIRECTORY".equals(m.getMenuType()) && m.getComponent() != null) {
-                        builder.component(m.getComponent());
-                    }
-
-                    if (m.getRedirect() != null) {
-                        builder.redirect(m.getRedirect());
-                    }
-
-                    // 构建 meta（从 JSON 字段中读取）
-                    Map<String, Object> metaMap = m.getMeta();
-                    AsyncRouteVO.MetaVO.MetaVOBuilder metaBuilder = AsyncRouteVO.MetaVO.builder();
-
-                    if (metaMap != null) {
-                        metaBuilder.title(getString(metaMap, "title"));
-                        metaBuilder.icon(getString(metaMap, "icon"));
-                        metaBuilder.rank(getInteger(metaMap, "rank"));
-                        metaBuilder.showLink(getBoolean(metaMap, "showLink"));
-                        metaBuilder.showParent(getBoolean(metaMap, "showParent"));
-                        metaBuilder.keepAlive(getBoolean(metaMap, "keepAlive"));
-                        metaBuilder.frameSrc(getString(metaMap, "frameSrc"));
-                        metaBuilder.frameLoading(getBoolean(metaMap, "frameLoading"));
-                        metaBuilder.hiddenTag(getBoolean(metaMap, "hiddenTag"));
-                        metaBuilder.activePath(getString(metaMap, "activePath"));
-                        metaBuilder.auths(getStringList(metaMap, "auths"));
-                        metaBuilder.roles(getStringList(metaMap, "roles"));
-                    }
-
-                    // 如果没有 title，使用数据库的 title 字段
-                    AsyncRouteVO.MetaVO meta = metaBuilder.build();
-                    if (meta.getTitle() == null && m.getTitle() != null) {
-                        metaBuilder.title(m.getTitle());
-                        meta = metaBuilder.build();
-                    }
-
-                    builder.meta(meta);
-
-                    // 递归构建子路由
-                    List<AsyncRouteVO> children = buildRouteTree(menus, m.getId());
-                    if (!children.isEmpty()) {
-                        builder.children(children);
-                    }
-
-                    return builder.build();
-                })
+                .sorted(Comparator.comparingInt(Menu::getRank).thenComparing(Menu::getId))
                 .collect(Collectors.toList());
+
+        List<AsyncRouteVO> routes = new ArrayList<>();
+        for (Menu menu : siblings) {
+            boolean directory = MenuType.DIRECTORY == menu.getMenuType();
+            AsyncRouteVO.AsyncRouteVOBuilder builder = AsyncRouteVO.builder()
+                    .path(menu.getPath())
+                    .name(menu.getName());
+
+            if (!directory && menu.getComponent() != null) {
+                builder.component(menu.getComponent());
+            }
+            if (menu.getRedirect() != null) {
+                builder.redirect(menu.getRedirect());
+            }
+
+            Map<String, Object> metaMap = menu.getMeta();
+            AsyncRouteVO.MetaVO.MetaVOBuilder metaBuilder = AsyncRouteVO.MetaVO.builder();
+            if (metaMap != null) {
+                metaBuilder.title(getString(metaMap, "title"));
+                metaBuilder.icon(getString(metaMap, "icon"));
+                metaBuilder.rank(getInteger(metaMap, "rank"));
+                metaBuilder.showLink(getBoolean(metaMap, "showLink"));
+                metaBuilder.showParent(getBoolean(metaMap, "showParent"));
+                metaBuilder.keepAlive(getBoolean(metaMap, "keepAlive"));
+                metaBuilder.frameSrc(getString(metaMap, "frameSrc"));
+                metaBuilder.frameLoading(getBoolean(metaMap, "frameLoading"));
+                metaBuilder.hiddenTag(getBoolean(metaMap, "hiddenTag"));
+                metaBuilder.activePath(getString(metaMap, "activePath"));
+                metaBuilder.auths(getStringList(metaMap, "auths"));
+                metaBuilder.layout(getString(metaMap, "layout"));
+            }
+            // 注意：不再下发 meta.roles。前端以服务端过滤结果为准，
+            // 否则新建角色（meta.roles 未列出）会被前端二次过滤掉。
+            AsyncRouteVO.MetaVO meta = metaBuilder.build();
+            if (meta.getTitle() == null && menu.getTitle() != null) {
+                metaBuilder.title(menu.getTitle());
+                meta = metaBuilder.build();
+            }
+            builder.meta(meta);
+
+            List<AsyncRouteVO> children = buildRouteTree(menus, menu.getId());
+            if (!children.isEmpty()) {
+                builder.children(children);
+            } else if (directory) {
+                // 空目录不返回
+                continue;
+            }
+            routes.add(builder.build());
+        }
+        return routes;
     }
 }

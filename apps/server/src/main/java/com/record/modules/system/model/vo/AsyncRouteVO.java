@@ -81,6 +81,9 @@ public class AsyncRouteVO {
         /** 角色列表（用于前端权限过滤）。 */
         private List<String> roles;
 
+        /** 形态：admin=管理台，user=C 端；为空时前端按角色推断。 */
+        private String layout;
+
         /** 当前菜单名称禁止添加到标签页。 */
         private Boolean hiddenTag;
 

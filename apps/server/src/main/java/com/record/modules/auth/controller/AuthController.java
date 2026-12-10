@@ -179,8 +179,10 @@ public class AuthController {
                     String query = "accessToken=" + encode(token.getAccessToken())
                             + "&refreshToken=" + encode(token.getRefreshToken())
                             + "&expiresIn=" + token.getExpiresIn()
+                            + "&accountId=" + encode(String.valueOf(token.getAccountId()))
                             + "&nickname=" + encode(token.getNickname())
-                            + "&roles=" + encode(String.join(",", token.getRoles()));
+                            + "&roles=" + encode(token.getRoles() == null ? "" : String.join(",", token.getRoles()))
+                            + "&permissions=" + encode(token.getPermissions() == null ? "" : String.join(",", token.getPermissions()));
                     // 发起端是管理后台时回跳 admin 的回调页，H5 默认走 frontend-callback-url
                     String loginCallbackUrl = context.getClient() == OAuthStateContext.Client.ADMIN
                             ? oauth.getFrontendAdminCallbackUrl()

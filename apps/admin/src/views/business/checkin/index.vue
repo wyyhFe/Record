@@ -1,287 +1,308 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { useCheckin } from "./utils/hook";
-import { PureTableBar } from "@/components/RePureTableBar";
-import { useRenderIcon } from "@/components/ReIcon/src/hooks";
-
-import Delete from "~icons/ep/delete";
-import Refresh from "~icons/ep/refresh";
-import Search from "~icons/ep/search";
+import { computed, reactive, ref } from "vue";
+import { Plus, Refresh, Search } from "@element-plus/icons-vue";
+import { message } from "@/utils/message";
+import { userFacingError } from "@/utils/errors";
+import { confirmAction } from "@/utils/confirm";
+import { formatDate } from "@/utils/format";
+import LrPage from "@/components/lr/LrPage.vue";
+import LrEmpty from "@/components/lr/LrEmpty.vue";
+import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
+import {
+  getAdminCheckinTasks,
+  getAdminCheckinRecords,
+  createAdminCheckinTask,
+  deleteAdminCheckinTask
+} from "@/api/admin";
+import type { CheckinRecordVO, CheckinTaskVO } from "@/api/checkin";
+import { useAdminList } from "@/composables/useAdminList";
 
 defineOptions({ name: "CheckinManage" });
 
-const taskFormRef = ref();
-const recordFormRef = ref();
-const taskTableRef = ref();
-const recordTableRef = ref();
+const tab = ref<"task" | "record">("task");
 
-const {
-  activeTab,
-  // 任务
-  taskForm,
-  taskList,
-  taskLoading,
-  taskColumns,
-  taskPagination,
-  selectedTaskIds,
-  onSearchTasks,
-  resetTaskForm,
-  handleDeleteTask,
-  handleBatchDeleteTasks,
-  handleTaskSizeChange,
-  handleTaskCurrentChange,
-  handleTaskSelectionChange,
-  // 记录
-  recordForm,
-  recordList,
-  recordLoading,
-  recordColumns,
-  recordPagination,
-  selectedRecordIds,
-  onSearchRecords,
-  resetRecordForm,
-  handleDeleteRecord,
-  handleBatchDeleteRecords,
-  handleRecordSizeChange,
-  handleRecordCurrentChange,
-  handleRecordSelectionChange
-} = useCheckin();
+const tasks = useAdminList<CheckinTaskVO>(getAdminCheckinTasks, { name: "" });
+const records = useAdminList<CheckinRecordVO>(getAdminCheckinRecords, {
+  taskName: "",
+  checkinDate: ""
+});
 
-function onTaskFullscreen() {
-  taskTableRef.value.setAdaptive();
+const accountId = computed({
+  get: () => tasks.accountId.value,
+  set: (value: string) => {
+    tasks.accountId.value = value;
+    records.accountId.value = value;
+  }
+});
+
+const dialogVisible = ref(false);
+const saving = ref(false);
+const form = reactive({
+  name: "",
+  description: "",
+  startDate: ""
+});
+
+function openCreate() {
+  form.name = "";
+  form.description = "";
+  form.startDate = new Date().toISOString().slice(0, 10);
+  dialogVisible.value = true;
 }
 
-function onRecordFullscreen() {
-  recordTableRef.value.setAdaptive();
+async function save() {
+  if (!form.name.trim()) {
+    message("请填写任务名称", { type: "warning" });
+    return;
+  }
+  saving.value = true;
+  try {
+    const { code, message: msg } = await createAdminCheckinTask(
+      accountId.value,
+      {
+        name: form.name.trim(),
+        description: form.description || undefined,
+        startDate: form.startDate || undefined
+      }
+    );
+    if (code === 0) {
+      message("任务已创建", { type: "success" });
+      dialogVisible.value = false;
+      tasks.search();
+    } else {
+      message(userFacingError(msg, "创建失败，请稍后重试"), { type: "error" });
+    }
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function removeTask(row: any) {
+  const ok = await confirmAction(
+    `删除任务《${row.name}》会同时删除其打卡记录。`,
+    "删除打卡任务",
+    "删除"
+  );
+  if (!ok) return;
+  const { code, message: msg } = await deleteAdminCheckinTask(
+    accountId.value,
+    row.id
+  );
+  if (code === 0) {
+    message("任务已删除", { type: "success" });
+    tasks.load();
+  } else {
+    message(userFacingError(msg, "删除失败，请稍后重试"), { type: "error" });
+  }
 }
 </script>
 
 <template>
-  <div class="main">
-    <el-tabs v-model="activeTab" type="border-card" class="demo-tabs">
-      <!-- 打卡任务管理 -->
-      <el-tab-pane label="打卡任务" name="task">
-        <el-form
-          ref="taskFormRef"
-          :inline="true"
-          :model="taskForm"
-          class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
-        >
-          <el-form-item label="任务名称：" prop="name">
-            <el-input
-              v-model="taskForm.name"
-              placeholder="搜索任务名称"
-              clearable
-              class="w-45!"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button
-              type="primary"
-              :icon="useRenderIcon(Search)"
-              :loading="taskLoading"
-              @click="onSearchTasks"
-            >
-              搜索
-            </el-button>
-            <el-button
-              :icon="useRenderIcon(Refresh)"
-              @click="resetTaskForm(taskFormRef)"
-            >
-              重置
-            </el-button>
-          </el-form-item>
-        </el-form>
+  <LrPage
+    title="打卡管理"
+    description="查看账号的打卡任务与历史记录，任务删除会连同记录一并移除。"
+    accent="var(--lr-checkin)"
+  >
+    <section class="lr-surface">
+      <div class="lr-toolbar">
+        <LrAccountSelect v-model="accountId" />
+        <el-radio-group v-model="tab">
+          <el-radio-button value="task">打卡任务</el-radio-button>
+          <el-radio-button value="record">打卡记录</el-radio-button>
+        </el-radio-group>
 
-        <PureTableBar
-          title="打卡任务列表"
-          :columns="taskColumns"
-          :tableRef="taskTableRef?.getTableRef()"
-          @refresh="onSearchTasks"
-          @fullscreen="onTaskFullscreen"
-        >
-          <template #buttons>
-            <el-button
-              type="danger"
-              :icon="useRenderIcon(Delete)"
-              :disabled="selectedTaskIds.length === 0"
-              @click="handleBatchDeleteTasks"
-            >
-              批量删除
-            </el-button>
-          </template>
-          <template v-slot="{ size, dynamicColumns }">
-            <pure-table
-              ref="taskTableRef"
-              adaptive
-              :adaptiveConfig="{ offsetBottom: 45 }"
-              align-whole="center"
-              row-key="id"
-              showOverflowTooltip
-              table-layout="auto"
-              :loading="taskLoading"
-              :size="size"
-              :data="taskList"
-              :columns="dynamicColumns"
-              :pagination="taskPagination"
-              :header-cell-style="{
-                background: 'var(--el-fill-color-light)',
-                color: 'var(--el-text-color-primary)'
-              }"
-              @selection-change="handleTaskSelectionChange"
-              @page-size-change="handleTaskSizeChange"
-              @page-current-change="handleTaskCurrentChange"
-            >
-              <template #operation="{ row }">
-                <el-popconfirm
-                  :title="`是否确认删除任务「${row.name}」？`"
-                  @confirm="handleDeleteTask(row)"
-                >
-                  <template #reference>
-                    <el-button
-                      class="reset-margin"
-                      link
-                      type="primary"
-                      :size="size"
-                      :icon="useRenderIcon(Delete)"
-                    >
-                      删除
-                    </el-button>
-                  </template>
-                </el-popconfirm>
-              </template>
-            </pure-table>
-          </template>
-        </PureTableBar>
-      </el-tab-pane>
+        <template v-if="tab === 'task'">
+          <el-input
+            v-model="tasks.filters.name"
+            placeholder="搜索任务名称"
+            clearable
+            style="width: 190px"
+            @keyup.enter="tasks.search"
+          />
+          <el-button type="primary" :icon="Search" @click="tasks.search">
+            查询
+          </el-button>
+          <el-button :icon="Refresh" @click="tasks.reset">重置</el-button>
+          <span class="lr-toolbar-spacer" />
+          <el-button
+            v-perms="'checkin:task:create'"
+            type="primary"
+            :icon="Plus"
+            @click="openCreate"
+          >
+            新建任务
+          </el-button>
+        </template>
 
-      <!-- 打卡记录管理 -->
-      <el-tab-pane label="打卡记录" name="record">
-        <el-form
-          ref="recordFormRef"
-          :inline="true"
-          :model="recordForm"
-          class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
-        >
-          <el-form-item label="任务名称：" prop="taskName">
-            <el-input
-              v-model="recordForm.taskName"
-              placeholder="搜索任务名称"
-              clearable
-              class="w-45!"
-            />
-          </el-form-item>
-          <el-form-item label="打卡日期：" prop="checkinDate">
-            <el-date-picker
-              v-model="recordForm.checkinDate"
-              type="date"
-              placeholder="选择日期"
-              format="YYYY-MM-DD"
-              value-format="YYYY-MM-DD"
-              class="w-45!"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button
-              type="primary"
-              :icon="useRenderIcon(Search)"
-              :loading="recordLoading"
-              @click="onSearchRecords"
-            >
-              搜索
-            </el-button>
-            <el-button
-              :icon="useRenderIcon(Refresh)"
-              @click="resetRecordForm(recordFormRef)"
-            >
-              重置
-            </el-button>
-          </el-form-item>
-        </el-form>
+        <template v-else>
+          <el-input
+            v-model="records.filters.taskName"
+            placeholder="搜索任务名称"
+            clearable
+            style="width: 170px"
+            @keyup.enter="records.search"
+          />
+          <el-date-picker
+            v-model="records.filters.checkinDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="打卡日期"
+            style="width: 150px"
+          />
+          <el-button type="primary" :icon="Search" @click="records.search">
+            查询
+          </el-button>
+          <el-button :icon="Refresh" @click="records.reset">重置</el-button>
+          <span class="lr-toolbar-spacer" />
+        </template>
+      </div>
 
-        <PureTableBar
-          title="打卡记录列表"
-          :columns="recordColumns"
-          :tableRef="recordTableRef?.getTableRef()"
-          @refresh="onSearchRecords"
-          @fullscreen="onRecordFullscreen"
-        >
-          <template #buttons>
-            <el-button
-              type="danger"
-              :icon="useRenderIcon(Delete)"
-              :disabled="selectedRecordIds.length === 0"
-              @click="handleBatchDeleteRecords"
-            >
-              批量删除
-            </el-button>
+      <div v-show="tab === 'task'" class="lr-table-wrap">
+        <el-table v-loading="tasks.loading.value" :data="tasks.rows.value">
+          <template #empty>
+            <LrEmpty
+              title="这个账号还没有打卡任务"
+              description="新建一个任务后，账号就可以开始每日打卡。"
+            />
           </template>
-          <template v-slot="{ size, dynamicColumns }">
-            <pure-table
-              ref="recordTableRef"
-              adaptive
-              :adaptiveConfig="{ offsetBottom: 45 }"
-              align-whole="center"
-              row-key="id"
-              showOverflowTooltip
-              table-layout="auto"
-              :loading="recordLoading"
-              :size="size"
-              :data="recordList"
-              :columns="dynamicColumns"
-              :pagination="recordPagination"
-              :header-cell-style="{
-                background: 'var(--el-fill-color-light)',
-                color: 'var(--el-text-color-primary)'
-              }"
-              @selection-change="handleRecordSelectionChange"
-              @page-size-change="handleRecordSizeChange"
-              @page-current-change="handleRecordCurrentChange"
-            >
-              <template #operation="{ row }">
-                <el-popconfirm
-                  :title="`是否确认删除这条打卡记录？`"
-                  @confirm="handleDeleteRecord(row)"
-                >
-                  <template #reference>
-                    <el-button
-                      class="reset-margin"
-                      link
-                      type="primary"
-                      :size="size"
-                      :icon="useRenderIcon(Delete)"
-                    >
-                      删除
-                    </el-button>
-                  </template>
-                </el-popconfirm>
-              </template>
-            </pure-table>
+          <el-table-column label="任务名称" min-width="170">
+            <template #default="{ row }">
+              <span class="lr-strong">{{ row.name }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="描述" min-width="220" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span class="lr-muted">{{ row.description || "—" }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="开始日期" width="120">
+            <template #default="{ row }">
+              <span class="lr-num">{{ formatDate(row.startDate) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="打卡次数" width="105" align="right">
+            <template #default="{ row }">
+              <span class="lr-num lr-strong">{{ row.totalCount ?? 0 }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="最近打卡" width="150">
+            <template #default="{ row }">
+              <span class="lr-muted lr-num">{{
+                formatDate(row.latestCheckedAt)
+              }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="96" fixed="right">
+            <template #default="{ row }">
+              <el-button
+                v-perms="'checkin:task:delete'"
+                link
+                type="danger"
+                @click="removeTask(row)"
+              >
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div style="display: flex; justify-content: flex-end; padding: 0 14px">
+          <el-pagination
+            :current-page="tasks.current.value"
+            :page-size="tasks.size.value"
+            :total="tasks.total.value"
+            layout="total, prev, pager, next"
+            background
+            @current-change="tasks.pageChange"
+          />
+        </div>
+      </div>
+
+      <div v-show="tab === 'record'" class="lr-table-wrap">
+        <el-table v-loading="records.loading.value" :data="records.rows.value">
+          <template #empty>
+            <LrEmpty
+              title="没有打卡记录"
+              description="换一个任务名或日期试试。"
+            />
           </template>
-        </PureTableBar>
-      </el-tab-pane>
-    </el-tabs>
-  </div>
+          <el-table-column label="任务" min-width="170">
+            <template #default="{ row }">
+              <span class="lr-strong">{{ row.taskName }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="打卡日期" width="120">
+            <template #default="{ row }">
+              <span class="lr-num">{{ formatDate(row.checkinDate) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="备注" min-width="200" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span class="lr-muted">{{ row.remark || "—" }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="心情" width="80">
+            <template #default="{ row }">{{ row.mood || "—" }}</template>
+          </el-table-column>
+          <el-table-column label="标签" min-width="150">
+            <template #default="{ row }">
+              <span class="lr-muted">{{
+                (row.tagNames ?? []).join("、") || "—"
+              }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="补卡" width="76">
+            <template #default="{ row }">
+              <span v-if="row.isMend" class="lr-chip">补卡</span>
+              <span v-else class="lr-muted">—</span>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div style="display: flex; justify-content: flex-end; padding: 0 14px">
+          <el-pagination
+            :current-page="records.current.value"
+            :page-size="records.size.value"
+            :total="records.total.value"
+            layout="total, prev, pager, next"
+            background
+            @current-change="records.pageChange"
+          />
+        </div>
+      </div>
+    </section>
+
+    <el-dialog v-model="dialogVisible" title="新建打卡任务" width="440px">
+      <el-form label-position="top">
+        <el-form-item label="任务名称" required>
+          <el-input
+            v-model="form.name"
+            placeholder="例如：早睡早起"
+            maxlength="40"
+          />
+        </el-form-item>
+        <el-form-item label="任务描述">
+          <el-input
+            v-model="form.description"
+            type="textarea"
+            :rows="3"
+            placeholder="为什么想坚持这件事"
+            maxlength="200"
+          />
+        </el-form-item>
+        <el-form-item label="开始日期">
+          <el-date-picker
+            v-model="form.startDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            style="width: 100%"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="save">
+          创建任务
+        </el-button>
+      </template>
+    </el-dialog>
+  </LrPage>
 </template>
-
-<style lang="scss" scoped>
-:deep(.el-table__inner-wrapper::before) {
-  height: 0;
-}
-
-.main-content {
-  margin: 24px 24px 0 !important;
-}
-
-.search-form {
-  :deep(.el-form-item) {
-    margin-bottom: 12px;
-  }
-}
-
-.demo-tabs {
-  :deep(.el-tabs__content) {
-    padding: 0;
-  }
-}
-</style>

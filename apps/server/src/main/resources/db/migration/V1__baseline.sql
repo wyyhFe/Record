@@ -870,4 +870,23 @@ INSERT INTO `biz_achievement_medal` (`id`, `code`, `name`, `description`, `icon`
 (11, 'multi_task_5', '多面手', '同时拥有 5 个以上任务', '⭐', 4, 2, 5, 11),
 (12, 'comeback', '回归者', '断签后重新连续 7 天', '⭐', 4, 3, 7, 12);
 
+-- 站点配置：后台可维护的站点/页脚/发现页/登录文案（AppConfigBootstrap 会对已初始化库幂等补建）
+CREATE TABLE IF NOT EXISTS `sys_app_config` (
+  `id`           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `config_key`   VARCHAR(64)  NOT NULL COMMENT '配置键，唯一',
+  `config_value` TEXT         NULL     COMMENT '配置值；i18n 类型存 JSON',
+  `value_type`   VARCHAR(16)  NOT NULL DEFAULT 'text' COMMENT 'text/textarea/i18n/switch',
+  `group_key`    VARCHAR(32)  NOT NULL COMMENT '分组：site/footer/explore/login',
+  `label`        VARCHAR(64)  NOT NULL COMMENT '后台字段名',
+  `hint`         VARCHAR(255) NULL     COMMENT '字段说明',
+  `is_public`    TINYINT      NOT NULL DEFAULT 1 COMMENT '是否允许匿名读取',
+  `sort_order`   INT          NOT NULL DEFAULT 0 COMMENT '同组排序',
+  `created_by`   BIGINT       NULL,
+  `created_at`   DATETIME     NULL,
+  `updated_by`   BIGINT       NULL,
+  `updated_at`   DATETIME     NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_config_key` (`config_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站点配置';
+
 SET FOREIGN_KEY_CHECKS = 1;

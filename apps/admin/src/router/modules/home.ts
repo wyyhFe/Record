@@ -1,26 +1,40 @@
-// 首页 + 仪表盘（所有登录用户共享，不走后端动态路由）
-// 这两条路由如果由后端 sys_menu 再返回一遍，会跟这里同名冲突，所以后端 V20260604_9 已把这两条删掉
+// 根路径落点按登录态 / 角色 / 排版偏好动态决定；/explore 为免登录的 C 端发现页。
+import { defaultEntryPath } from "@/utils/menu";
+
 const Layout = () => import("@/layout/index.vue");
 
 export default {
   path: "/",
   name: "Home",
   component: Layout,
-  redirect: "/dashboard",
+  redirect: () => defaultEntryPath(),
   meta: {
     icon: "ep/home-filled",
     title: "首页",
     rank: 0
-  },
+  } as any,
   children: [
+    {
+      path: "/explore",
+      name: "Explore",
+      component: () => import("@/views/explore/index.vue"),
+      meta: {
+        title: "发现",
+        showLink: false,
+        layout: "user",
+        public: true
+      } as any
+    },
     {
       path: "/dashboard",
       name: "Dashboard",
       component: () => import("@/views/dashboard/index.vue"),
       meta: {
         title: "仪表盘",
-        showLink: true
-      }
+        showLink: true,
+        layout: "admin",
+        roles: ["admin", "editor"]
+      } as any
     }
   ]
-} satisfies RouteConfigsTable;
+} as any;

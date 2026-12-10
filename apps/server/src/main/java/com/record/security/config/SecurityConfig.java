@@ -49,6 +49,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PERMIT_ALL).permitAll()
                         .requestMatchers("/system/**").hasRole("admin")
+                        // 管理台数据面：admin/editor 可跨账号查看与维护业务数据
+                        .requestMatchers("/admin/**", "/dashboard/**").hasAnyRole("admin", "editor")
                         .anyRequest().authenticated())
                 .exceptionHandling(handler -> handler.authenticationEntryPoint((request, response, e) -> {
                     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -75,6 +77,11 @@ public class SecurityConfig {
             // 公开主页：名片二维码/分享链接直达的他人公开资料与公开日记列表，无需登录
             "/users/public/**",
             "/diaries/public/**",
+            "/diaries/public-detail/**",
+            // 访客首页：公开日记大厅（只返回 visibility=PUBLIC 的内容）
+            "/diaries/hall",
+            // 站点配置：页脚/站点名等公开文案，访客与登录页都要读
+            "/config/public",
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",

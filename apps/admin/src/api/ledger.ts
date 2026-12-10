@@ -1,71 +1,123 @@
 import { http } from "@/utils/http";
+import type { ApiResult, PageResult, TagRef } from "./diary";
 
-type ApiResult<T> = {
-  code: number;
-  message: string;
-  data: T;
-  timestamp: string;
-};
+/** 1=收入 2=支出（后端枚举按 code 下发） */
+export type LedgerType = 1 | 2;
 
-type PageResult<T> = ApiResult<{
-  list: T[];
-  total: number;
-  pageNum: number;
-  pageSize: number;
-}>;
-
-type LedgerEntryVO = {
-  id: number;
-  bookId?: number;
-  type: "INCOME" | "EXPENSE";
+export type LedgerEntryVO = {
+  id: number | string;
+  bookId?: number | string;
+  type: LedgerType;
   amount: number;
   entryDate: string;
   remark?: string;
   imagePath?: string;
-  tagIds?: number[];
-  tags?: Array<{ id: number; name: string; color?: string }>;
-  createdAt: string;
-  updatedAt: string;
+  tagIds?: Array<number | string>;
+  tags?: TagRef[];
 };
 
-type LedgerBookVO = {
-  id: number;
+export type LedgerBookVO = {
+  id: number | string;
   name: string;
   description?: string;
-  createdAt: string;
+  entryCount?: number;
+  monthExpense?: number;
 };
 
-/** 获取记账账本列表 */
-export const getLedgerBookList = (params?: object) => {
+export type LedgerEntrySaveRequest = {
+  bookId: number | string;
+  type: LedgerType;
+  amount: number;
+  entryDate: string;
+  remark?: string;
+  tagIds?: Array<number | string>;
+};
+
+export type PeriodStatisticsVO = {
+  startDate: string;
+  endDate: string;
+  type: string;
+  totalAmount: number;
+  dailyAverage: number;
+  previousTotal: number;
+  balance: number;
+  dailyTrend?: Array<{ date: string; amount: number }>;
+  categories?: Array<{
+    tagId: number | string;
+    tagName: string;
+    amount: number;
+    ratio: number;
+  }>;
+};
+
+export const getLedgerBookList = (params?: {
+  current?: number;
+  size?: number;
+}) => {
   return http.request<PageResult<LedgerBookVO>>("get", "/books/list", {
     params
   });
 };
 
-/**
- * 删除记账账本。
- * 注意：后端 BookController 目前只有 /create、/list，暂无删除接口；
- * 该方法保留以维持前端编译，调用会 404，待后端补充 /books/delete/{id}。
- */
-export const deleteLedgerBook = (id: number) => {
-  return http.request<ApiResult<void>>("delete", `/books/delete/${id}`);
+export const createLedgerBook = (data: {
+  name: string;
+  description?: string;
+}) => {
+  return http.request<ApiResult<LedgerBookVO>>("post", "/books/create", {
+    data
+  });
 };
 
-/** 获取记账流水列表 */
-export const getLedgerEntryList = (params?: object) => {
+/** 某年/某月流水；month 为空表示整年 */
+export const getLedgerEntryList = (params?: {
+  current?: number;
+  size?: number;
+  year?: number;
+  month?: number;
+  bookId?: number | string;
+}) => {
   return http.request<PageResult<LedgerEntryVO>>(
     "get",
     "/ledger/entries/month",
-    {
-      params
-    }
+    { params }
   );
 };
 
-/** 删除记账流水 */
-export const deleteLedgerEntry = (id: number) => {
+export const createLedgerEntry = (data: LedgerEntrySaveRequest) => {
+  return http.request<ApiResult<LedgerEntryVO>>(
+    "post",
+    "/ledger/entries/create",
+    { data }
+  );
+};
+
+export const updateLedgerEntry = (
+  id: number | string,
+  data: LedgerEntrySaveRequest
+) => {
+  return http.request<ApiResult<LedgerEntryVO>>(
+    "put",
+    `/ledger/entries/update/${id}`,
+    { data }
+  );
+};
+
+export const deleteLedgerEntry = (id: number | string) => {
   return http.request<ApiResult<void>>(
     "delete",
     `/ledger/entries/delete/${id}`
+  );
+};
+
+export const getPeriodStatistics = (params: {
+  startDate: string;
+  endDate: string;
+  type?: LedgerType;
+  bookId?: number | string;
+}) => {
+  return http.request<ApiResult<PeriodStatisticsVO>>(
+    "get",
+    "/ledger/statistics/period",
+    { params }
   );
 };

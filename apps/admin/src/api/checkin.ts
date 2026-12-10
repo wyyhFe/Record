@@ -1,58 +1,78 @@
 import { http } from "@/utils/http";
+import type { ApiResult, PageResult } from "./diary";
 
-type ApiResult<T> = {
-  code: number;
-  message: string;
-  data: T;
-  timestamp: string;
-};
-
-type PageResult<T> = ApiResult<{
-  list: T[];
-  total: number;
-  pageNum: number;
-  pageSize: number;
-}>;
-
-type CheckinTaskVO = {
-  id: number;
+export type CheckinTaskVO = {
+  id: number | string;
   name: string;
   description?: string;
   startDate?: string;
   totalCount: number;
   latestCheckedAt?: string;
-  createdAt: string;
-  updatedAt: string;
+  remark?: string;
+  mood?: string;
+  mediaPaths?: string[];
+  tagNames?: string[];
 };
 
-type CheckinRecordVO = {
-  id: number;
-  taskId: number;
+export type CheckinRecordVO = {
+  id: number | string;
+  taskId: number | string;
   taskName: string;
   checkinDate: string;
   remark?: string;
   mood?: string;
   mediaPaths?: string[];
   tagNames?: string[];
-  createdAt: string;
+  isMend?: boolean;
+  createdAt?: string;
 };
 
-type CheckinTagVO = {
-  id: number;
-  name: string;
-  icon?: string;
-  isSystem: boolean;
+export type HeatmapVO = {
+  year: number;
+  month: number;
+  currentStreak: number;
+  bestStreak: number;
+  monthCheckinDays: number;
+  monthTotalDays: number;
+  days: Array<{ date: string; totalTasks: number; completedTasks: number }>;
 };
 
-/** 获取打卡任务列表 */
-export const getCheckinTaskList = (params?: object) => {
+/** 当前账号打卡任务 */
+export const getCheckinTaskList = (params?: {
+  current?: number;
+  size?: number;
+  name?: string;
+}) => {
   return http.request<PageResult<CheckinTaskVO>>("get", "/checkin/tasks/list", {
     params
   });
 };
 
-/** 获取打卡记录列表 */
-export const getCheckinRecordList = (params?: object) => {
+export const createCheckinTask = (data: {
+  name: string;
+  description?: string;
+  startDate?: string;
+}) => {
+  return http.request<ApiResult<CheckinTaskVO>>(
+    "post",
+    "/checkin/tasks/create",
+    {
+      data
+    }
+  );
+};
+
+export const deleteCheckinTask = (id: number | string) => {
+  return http.request<ApiResult<void>>("delete", `/checkin/tasks/delete/${id}`);
+};
+
+/** 当前账号打卡记录 */
+export const getCheckinRecordList = (params?: {
+  current?: number;
+  size?: number;
+  taskName?: string;
+  checkinDate?: string;
+}) => {
   return http.request<PageResult<CheckinRecordVO>>(
     "get",
     "/checkin/records/list",
@@ -60,29 +80,30 @@ export const getCheckinRecordList = (params?: object) => {
   );
 };
 
-/** 删除打卡任务 */
-export const deleteCheckinTask = (id: number) => {
-  return http.request<ApiResult<void>>("delete", `/checkin/tasks/delete/${id}`);
+export const checkinTask = (
+  taskId: number | string,
+  data: {
+    checkinDate?: string;
+    remark?: string;
+    mood?: string;
+    tagIds?: Array<number | string>;
+  }
+) => {
+  return http.request<ApiResult<void>>(
+    "post",
+    `/checkin/records/check/${taskId}`,
+    { data }
+  );
 };
 
-/** 删除打卡记录 */
-export const deleteCheckinRecord = (id: number) => {
-  return http.request<ApiResult<void>>("delete", `/checkin/records/${id}`);
-};
-
-/** 获取打卡标签列表 */
-export const getCheckinTagList = () => {
-  return http.request<ApiResult<CheckinTagVO[]>>("get", "/checkin/tags");
-};
-
-/** 创建打卡标签 */
-export const createCheckinTag = (data: { name: string; icon?: string }) => {
-  return http.request<ApiResult<CheckinTagVO>>("post", "/checkin/tags", {
-    data
+export const getCheckinHeatmap = (year: number, month: number) => {
+  return http.request<ApiResult<HeatmapVO>>("get", "/checkin/heatmap", {
+    params: { year, month }
   });
 };
 
-/** 删除打卡标签 */
-export const deleteCheckinTag = (id: number) => {
-  return http.request<ApiResult<void>>("delete", `/checkin/tags/${id}`);
+export const getCheckinDayTimeline = (date: string) => {
+  return http.request<ApiResult<any>>("get", "/checkin/day/timeline", {
+    params: { date }
+  });
 };

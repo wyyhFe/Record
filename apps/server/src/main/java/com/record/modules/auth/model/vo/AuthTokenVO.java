@@ -39,6 +39,9 @@ public class AuthTokenVO {
     @Schema(description = "角色名列表", example = "[\"user\"]")
     private List<String> roles;
 
+    @Schema(description = "按钮级权限码列表；admin 角色为 [\"*:*:*\"]", example = "[\"diary:delete\"]")
+    private List<String> permissions;
+
     @Schema(description = "是否已设置密码（OAuth-only 账号 false）", example = "true")
     private Boolean hasPassword;
 

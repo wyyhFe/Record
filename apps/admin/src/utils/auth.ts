@@ -1,6 +1,10 @@
 import Cookies from "js-cookie";
+import { ref } from "vue";
 import { useUserStoreHook } from "@/store/modules/user";
 import { storageLocal, isString, isIncludeAllChildren } from "@pureadmin/utils";
+
+/** 登录态版本号：setToken / removeToken 时自增，供 useLoggedIn 触发重算。 */
+export const authRevision = ref(0);
 
 export interface DataInfo<T> {
   /** token */
@@ -72,13 +76,22 @@ export function setToken(data: DataInfo<Date>) {
       : {}
   );
 
-  function setUserKey({ avatar, username, nickname, roles, permissions }) {
+  function setUserKey({
+    accountId,
+    avatar,
+    username,
+    nickname,
+    roles,
+    permissions
+  }) {
+    useUserStoreHook().SET_ACCOUNTID(accountId ?? "");
     useUserStoreHook().SET_AVATAR(avatar);
     useUserStoreHook().SET_USERNAME(username);
     useUserStoreHook().SET_NICKNAME(nickname);
     useUserStoreHook().SET_ROLES(roles);
     useUserStoreHook().SET_PERMS(permissions);
     storageLocal().setItem(userKey, {
+      accountId,
       refreshToken,
       expires,
       avatar,
@@ -98,6 +111,7 @@ export function setToken(data: DataInfo<Date>) {
     const resolvedUsername =
       data.username ?? data.nickname ?? String(data.accountId ?? "");
     setUserKey({
+      accountId: data?.accountId,
       avatar: data?.avatarPath ?? data?.avatar ?? "",
       username: resolvedUsername,
       nickname: data?.nickname ?? "",
@@ -115,7 +129,10 @@ export function setToken(data: DataInfo<Date>) {
       storageLocal().getItem<DataInfo<number>>(userKey)?.roles ?? [];
     const permissions =
       storageLocal().getItem<DataInfo<number>>(userKey)?.permissions ?? [];
+    const accountId =
+      storageLocal().getItem<DataInfo<number>>(userKey)?.accountId ?? "";
     setUserKey({
+      accountId,
       avatar,
       username,
       nickname,
@@ -123,6 +140,7 @@ export function setToken(data: DataInfo<Date>) {
       permissions
     });
   }
+  authRevision.value += 1;
 }
 
 /** 删除`token`以及key值为`user-info`的localStorage信息 */
@@ -130,6 +148,7 @@ export function removeToken() {
   Cookies.remove(TokenKey);
   Cookies.remove(multipleTabsKey);
   storageLocal().removeItem(userKey);
+  authRevision.value += 1;
 }
 
 /** 格式化token（jwt格式） */

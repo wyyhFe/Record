@@ -25,41 +25,11 @@ export const usePermissionStore = defineStore("pure-permission", {
   actions: {
     /** 组装整体路由生成的菜单 */
     handleWholeMenus(routes: any[]) {
-      const merged = this.constantMenus.concat(routes);
-      console.log(
-        "[handleWholeMenus] constantMenus:",
-        this.constantMenus.length,
-        "条 + routes:",
-        routes.length,
-        "条 =",
-        merged.length,
-        "条"
-      );
-      const sorted = ascending(merged);
-      const filtered = filterTree(sorted);
-      console.log(
-        "[handleWholeMenus] filterTree后:",
-        filtered.length,
-        "条, 明细:",
-        filtered.map(
-          (r: any) =>
-            r.path +
-            " (showLink=" +
-            r.meta?.showLink +
-            ", roles=" +
-            JSON.stringify(r.meta?.roles) +
-            ", children=" +
-            (r.children?.length ?? 0) +
-            ")"
-        )
-      );
-      this.wholeMenus = filterNoPermissionTree(filtered);
-      console.log(
-        "[handleWholeMenus] filterNoPermissionTree后:",
-        this.wholeMenus.length,
-        "条, 明细:",
-        this.wholeMenus.map((r: any) => r.path)
-      );
+      // 静态路由（首页/仪表盘等）按角色过滤；动态路由以服务端 sys_role_menu 结果为准，
+      // 前端不再二次过滤，否则自定义角色会被 meta.roles 误杀。
+      const allowedConstantMenus = filterNoPermissionTree(this.constantMenus);
+      const merged = allowedConstantMenus.concat(routes);
+      this.wholeMenus = filterTree(ascending(merged));
       this.flatteningRoutes = formatFlatteningRoutes(
         this.constantMenus.concat(routes) as any
       );

@@ -3,7 +3,10 @@ package com.record.modules.system.model.entity;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.record.common.enums.CommonStatus;
+import com.record.common.enums.MenuType;
 import com.record.common.model.BaseEntity;
 import com.record.common.model.JsonTypeHandler;
 import lombok.Data;
@@ -19,10 +22,13 @@ import java.util.Map;
 @TableName(value = "sys_menu", autoResultMap = true)
 public class Menu extends BaseEntity {
 
+    /** 雪花 ID 以字符串下发，避免前端 Number 精度丢失。 */
     @TableId
+    @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
 
     /** 父菜单 ID（NULL 为顶级）。 */
+    @JsonSerialize(using = ToStringSerializer.class)
     private Long parentId;
 
     /** 路由 name（唯一标识）。 */
@@ -41,8 +47,8 @@ public class Menu extends BaseEntity {
     @TableField(typeHandler = JsonTypeHandler.class)
     private Map<String, Object> meta;
 
-    /** 类型：DIRECTORY / PAGE / BUTTON。 */
-    private String menuType;
+    /** 类型：1=DIRECTORY 2=PAGE 3=BUTTON（DB TINYINT，JSON 同码）。 */
+    private MenuType menuType;
 
     /** 状态。 */
     private CommonStatus status;

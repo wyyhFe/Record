@@ -1,216 +1,312 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { ArrowLeft, Search } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
+import { userFacingError } from "@/utils/errors";
+import LrPage from "@/components/lr/LrPage.vue";
+import LrEmpty from "@/components/lr/LrEmpty.vue";
+import LrIcon from "@/components/lr/LrIcon.vue";
 import {
   getKnowledgeBaseList,
   searchKnowledgeChunks,
   askRag,
-  type KnowledgeBaseVO,
   type ChunkHitVO
 } from "@/api/knowledge";
 
 defineOptions({ name: "KnowledgeRag" });
 
-const activeTab = ref("ask");
-const loading = ref(false);
+const route = useRoute();
+const router = useRouter();
 
-// 知识库选择
-const baseList = ref<KnowledgeBaseVO[]>([]);
-const selectedBaseId = ref<number | null>(null);
-
-// 搜索 / 问答
-const queryText = ref("");
+const bases = ref<any[]>([]);
+const baseId = ref<number | string>(
+  route.query.id ? Number(route.query.id) : ""
+);
+const baseName = computed(
+  () =>
+    String(route.query.name || "") ||
+    bases.value.find(item => String(item.id) === String(baseId.value))?.name ||
+    "知识库"
+);
+const query = ref("");
 const topK = ref(5);
+const asking = ref(false);
+const searching = ref(false);
+const answer = ref("");
+const sources = ref<ChunkHitVO[]>([]);
+const hits = ref<ChunkHitVO[]>([]);
+const mode = ref<"answer" | "search">("answer");
 
-// 搜索结果
-const searchResult = ref<ChunkHitVO[]>([]);
-const searchTotal = ref(0);
-
-// RAG 问答结果
-const ragAnswer = ref("");
-const ragSources = ref<ChunkHitVO[]>([]);
-
-onMounted(async () => {
-  try {
-    const { data } = await getKnowledgeBaseList();
-    baseList.value = data || [];
-    if (baseList.value.length > 0) {
-      selectedBaseId.value = baseList.value[0].id;
-    }
-  } catch {
-    // ignore
-  }
-});
-
-async function handleSearch() {
-  if (!selectedBaseId.value) {
-    message("请选择知识库", { type: "warning" });
-    return;
-  }
-  if (!queryText.value.trim()) {
-    message("请输入查询内容", { type: "warning" });
-    return;
-  }
-  loading.value = true;
-  try {
-    const { data } = await searchKnowledgeChunks(
-      selectedBaseId.value,
-      queryText.value.trim(),
-      topK.value
-    );
-    searchResult.value = data?.hits || [];
-    searchTotal.value = data?.totalHits || 0;
-  } catch (e: any) {
-    message(e?.message || "检索失败", { type: "error" });
-  } finally {
-    loading.value = false;
+async function loadBases() {
+  const { code, data } = await getKnowledgeBaseList();
+  if (code === 0) {
+    bases.value = data ?? [];
+    if (!baseId.value && bases.value.length) baseId.value = bases.value[0].id;
   }
 }
 
-async function handleAsk() {
-  if (!selectedBaseId.value) {
-    message("请选择知识库", { type: "warning" });
+async function ask() {
+  if (!baseId.value || !query.value.trim()) {
+    message("选择知识库并输入问题", { type: "warning" });
     return;
   }
-  if (!queryText.value.trim()) {
-    message("请输入问题", { type: "warning" });
-    return;
-  }
-  loading.value = true;
-  ragAnswer.value = "";
-  ragSources.value = [];
+  mode.value = "answer";
+  asking.value = true;
+  answer.value = "";
+  sources.value = [];
   try {
-    const { data } = await askRag({
-      knowledgeBaseId: selectedBaseId.value,
-      query: queryText.value.trim(),
+    const {
+      code,
+      data,
+      message: msg
+    } = await askRag({
+      knowledgeBaseId: Number(baseId.value),
+      query: query.value.trim(),
       topK: topK.value
     });
-    ragAnswer.value = data?.answer || "";
-    ragSources.value = data?.references || [];
-  } catch (e: any) {
-    message(e?.message || "问答请求失败", { type: "error" });
+    if (code === 0) {
+      answer.value = data?.answer ?? "";
+      sources.value = data?.sources ?? [];
+    } else {
+      message(userFacingError(msg, "问答失败，请稍后重试"), { type: "error" });
+    }
   } finally {
-    loading.value = false;
+    asking.value = false;
   }
 }
 
-function onQuery() {
-  if (activeTab.value === "search") {
-    handleSearch();
-  } else {
-    handleAsk();
+async function search() {
+  if (!baseId.value || !query.value.trim()) {
+    message("选择知识库并输入关键词", { type: "warning" });
+    return;
+  }
+  mode.value = "search";
+  searching.value = true;
+  hits.value = [];
+  try {
+    const {
+      code,
+      data,
+      message: msg
+    } = await searchKnowledgeChunks(
+      Number(baseId.value),
+      query.value.trim(),
+      topK.value
+    );
+    if (code === 0) hits.value = data?.hits ?? [];
+    else
+      message(userFacingError(msg, "检索失败，请稍后重试"), { type: "error" });
+  } finally {
+    searching.value = false;
   }
 }
+
+onMounted(loadBases);
 </script>
 
 <template>
-  <div class="main">
-    <el-card shadow="hover">
-      <template #header>
-        <span class="text-lg font-medium">RAG 分析</span>
-      </template>
+  <LrPage
+    title="知识问答"
+    description="先检索知识库切片，再基于命中内容生成回答；回答里的引用可以逐条核对。"
+    accent="var(--lr-knowledge)"
+  >
+    <template #actions>
+      <el-button :icon="ArrowLeft" @click="router.push('/knowledge/list')">
+        返回知识库
+      </el-button>
+    </template>
 
-      <el-row :gutter="16" class="mb-4">
-        <el-col :span="8">
-          <el-form-item label="知识库">
-            <el-select
-              v-model="selectedBaseId"
-              placeholder="选择知识库"
-              class="w-full"
-            >
-              <el-option
-                v-for="b in baseList"
-                :key="b.id"
-                :label="b.name"
-                :value="b.id"
-              />
-            </el-select>
-          </el-form-item>
-        </el-col>
-        <el-col :span="4">
-          <el-form-item label="TopK">
-            <el-input-number v-model="topK" :min="1" :max="20" />
-          </el-form-item>
-        </el-col>
-      </el-row>
-
-      <div class="flex gap-2 mb-4">
-        <el-input
-          v-model="queryText"
-          placeholder="输入查询内容或问题..."
-          clearable
-          @keyup.enter="onQuery"
+    <section class="lr-surface rag-panel">
+      <div class="rag-toolbar">
+        <el-select
+          v-model="baseId"
+          placeholder="选择知识库"
+          style="width: 220px"
+        >
+          <el-option
+            v-for="base in bases"
+            :key="base.id"
+            :label="base.name"
+            :value="base.id"
+          />
+        </el-select>
+        <span class="lr-muted" style="font-size: 12px">Top K</span>
+        <el-input-number
+          v-model="topK"
+          :min="1"
+          :max="20"
+          controls-position="right"
+          style="width: 100px"
         />
-        <el-button type="primary" :loading="loading" @click="onQuery">
-          {{ activeTab === "search" ? "检索" : "问答" }}
-        </el-button>
+        <span class="lr-toolbar-spacer" />
+        <span class="lr-muted" style="font-size: 12px">
+          当前知识库：{{ baseName }}
+        </span>
       </div>
 
-      <el-tabs v-model="activeTab" class="mt-2">
-        <!-- RAG 问答 -->
-        <el-tab-pane label="RAG 问答" name="ask">
-          <div v-if="ragAnswer" class="mb-4">
-            <el-alert
-              title="回答"
-              type="success"
-              :description="ragAnswer"
-              :closable="false"
-              show-icon
-            />
-          </div>
+      <div class="rag-query">
+        <el-input
+          v-model="query"
+          type="textarea"
+          :rows="3"
+          placeholder="例如：这份资料里对睡眠的建议有哪些？"
+          @keydown.ctrl.enter="ask"
+        />
+        <div class="rag-actions">
+          <span class="lr-muted" style="font-size: 11.5px"
+            >Ctrl + Enter 生成回答</span
+          >
+          <span style="flex: 1" />
+          <el-button :icon="Search" :loading="searching" @click="search">
+            只看检索
+          </el-button>
+          <el-button
+            v-perms="'knowledge:rag:ask'"
+            type="primary"
+            :loading="asking"
+            @click="ask"
+          >
+            生成回答
+          </el-button>
+        </div>
+      </div>
 
-          <div v-if="ragSources.length > 0">
-            <h4 class="text-sm text-gray-500 mb-2">
-              参考来源（{{ ragSources.length }} 条）
-            </h4>
-            <div v-for="(src, i) in ragSources" :key="i" class="mb-2">
-              <el-card shadow="never" class="border-gray-200!">
-                <div class="text-xs text-gray-400 mb-1">
-                  #{{ src.chunkId }} · {{ src.documentTitle }} · 切片
-                  {{ src.chunkIndex }}
-                  <span class="ml-2"
-                    >得分: {{ src.relevanceScore?.toFixed(2) }}</span
-                  >
+      <div class="rag-result">
+        <template v-if="mode === 'answer'">
+          <div v-if="!answer && !asking" class="lr-empty">
+            <div class="lr-empty-icon">
+              <LrIcon name="ep:chat-search" :size="20" />
+            </div>
+            <div class="lr-empty-title">等待提问</div>
+            <p class="lr-empty-desc">
+              选择知识库，输入问题，系统会先检索再回答。
+            </p>
+          </div>
+          <div v-else v-loading="asking" class="rag-answer">
+            <div class="rag-answer-body">{{ answer }}</div>
+            <div v-if="sources.length" class="rag-sources">
+              <div
+                class="lr-strong"
+                style="font-size: 12.5px; margin-bottom: 8px"
+              >
+                引用片段（{{ sources.length }}）
+              </div>
+              <div
+                v-for="source in sources"
+                :key="source.chunkId"
+                class="rag-source"
+              >
+                <div class="rag-source-head">
+                  <span class="lr-strong" style="font-size: 12px">
+                    {{ source.documentTitle || `文档 ${source.documentId}` }} ·
+                    片段 {{ source.chunkIndex }}
+                  </span>
+                  <span class="lr-muted lr-num" style="font-size: 11px">
+                    相关度 {{ Number(source.relevanceScore ?? 0).toFixed(3) }}
+                  </span>
                 </div>
-                <p class="text-sm whitespace-pre-wrap">{{ src.content }}</p>
-              </el-card>
+                <p class="rag-source-text">{{ source.content }}</p>
+              </div>
             </div>
           </div>
+        </template>
 
-          <el-empty
-            v-if="!loading && !ragAnswer && !ragSources.length"
-            description="输入问题后点击「问答」开始"
+        <template v-else>
+          <LrEmpty
+            v-if="hits.length === 0"
+            title="没有命中切片"
+            description="换一个关键词，或降低 Top K 后再试。"
           />
-        </el-tab-pane>
-
-        <!-- 语义检索 -->
-        <el-tab-pane label="语义检索" name="search">
-          <div
-            v-if="searchResult.length > 0"
-            class="mb-2 text-sm text-gray-500"
-          >
-            共命中 {{ searchTotal }} 条结果
-          </div>
-
-          <div v-for="(hit, i) in searchResult" :key="i" class="mb-2">
-            <el-card shadow="never" class="border-gray-200!">
-              <div class="text-xs text-gray-400 mb-1">
-                #{{ hit.chunkId }} · {{ hit.documentTitle }} · 切片
-                {{ hit.chunkIndex }}
-                <span class="ml-2"
-                  >得分: {{ hit.relevanceScore?.toFixed(2) }}</span
-                >
+          <div v-else class="rag-sources">
+            <div
+              class="lr-strong"
+              style="font-size: 12.5px; margin-bottom: 8px"
+            >
+              命中 {{ hits.length }} 个片段
+            </div>
+            <div v-for="hit in hits" :key="hit.chunkId" class="rag-source">
+              <div class="rag-source-head">
+                <span class="lr-strong" style="font-size: 12px">
+                  {{ hit.documentTitle || `文档 ${hit.documentId}` }} · 片段
+                  {{ hit.chunkIndex }}
+                </span>
+                <span class="lr-muted lr-num" style="font-size: 11px">
+                  相关度 {{ Number(hit.relevanceScore ?? 0).toFixed(3) }}
+                </span>
               </div>
-              <p class="text-sm whitespace-pre-wrap">{{ hit.content }}</p>
-            </el-card>
+              <p class="rag-source-text">{{ hit.content }}</p>
+            </div>
           </div>
-
-          <el-empty
-            v-if="!loading && !searchResult.length"
-            description="输入查询后点击「检索」开始"
-          />
-        </el-tab-pane>
-      </el-tabs>
-    </el-card>
-  </div>
+        </template>
+      </div>
+    </section>
+  </LrPage>
 </template>
+
+<style scoped lang="scss">
+.rag-panel {
+  overflow: hidden;
+}
+
+.rag-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--lr-line);
+}
+
+.rag-query {
+  padding: 18px;
+  border-bottom: 1px solid var(--lr-line);
+}
+
+.rag-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.rag-result {
+  min-height: 280px;
+  padding: 18px;
+}
+
+.rag-answer-body {
+  min-height: 80px;
+  font-size: 14px;
+  line-height: 1.95;
+  color: var(--lr-ink);
+  white-space: pre-wrap;
+}
+
+.rag-sources {
+  margin-top: 18px;
+}
+
+.rag-source {
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  background: var(--lr-surface-2);
+  border: 1px solid var(--lr-line);
+  border-radius: 10px;
+}
+
+.rag-source-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rag-source-text {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--lr-ink-2);
+  white-space: pre-wrap;
+}
+</style>

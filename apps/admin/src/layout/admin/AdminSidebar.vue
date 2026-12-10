@@ -3,7 +3,6 @@ import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { usePermissionStoreHook } from "@/store/modules/permission";
 import { useAppStoreHook } from "@/store/modules/app";
-import { useSiteConfigStore } from "@/store/modules/siteConfig";
 import AdminNavItem from "./AdminNavItem.vue";
 
 defineOptions({ name: "AdminSidebar" });
@@ -16,11 +15,10 @@ const props = withDefaults(
 const route = useRoute();
 const permissionStore = usePermissionStoreHook();
 const appStore = useAppStoreHook();
-const siteConfig = useSiteConfigStore();
 
-const siteName = computed(() => siteConfig.pick("site.name", "记录馆"));
-const tagline = computed(() => siteConfig.pick("site.tagline", ""));
-const brandMark = computed(() => siteConfig.pick("site.brandMark", "记"));
+const siteName = "记录馆";
+const tagline = "Life Record · 个人生活记录系统";
+const brandMark = "记";
 
 const adminMenus = computed<any[]>(() =>
   (permissionStore.wholeMenus ?? []).filter(

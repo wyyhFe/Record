@@ -12,6 +12,6 @@ public class ConfigItemRequest {
     @NotBlank(message = "配置键不能为空")
     private String key;
 
-    /** 标量字符串；i18n 类型为 JSON 字符串。 */
+    /** 配置值（标量字符串）。 */
     private String value;
 }

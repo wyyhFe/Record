@@ -25,3 +25,28 @@ export function userFacingError(raw: unknown, fallback: string): string {
   if (TECH_PATTERNS.some(pattern => pattern.test(text))) return fallback;
   return text;
 }
+
+/**
+ * 统一的失败提示出口，带去重。
+ *
+ * 拦截器兜底和页面 catch 都会调它：同一句文案 1s 内只弹一次，
+ * 避免「拦截器弹了、页面又弹一遍」的重复噪音。
+ */
+export function notifyUserError(
+  raw: unknown,
+  fallback: string,
+  show: (text: string) => void
+): void {
+  const key = `${userFacingError(raw, fallback)}`;
+  const now = Date.now();
+  if (notifyUserError.lastText === key && now - notifyUserError.lastAt < 1000) {
+    return;
+  }
+  notifyUserError.lastText = key;
+  notifyUserError.lastAt = now;
+  show(key);
+}
+
+/** 模块级去重状态（不暴露给外部） */
+notifyUserError.lastText = "";
+notifyUserError.lastAt = 0;

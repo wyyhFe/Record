@@ -9,10 +9,7 @@ import lombok.EqualsAndHashCode;
 
 /**
  * 站点配置项（key-value + 后台展示元信息）。
- *
- * <p>由 {@code AppConfigBootstrap} 在启动期建表并按 key 幂等补种，
- * {@code configValue} 为标量字符串；类型为 {@code i18n} 时存
- * {@code {"zh-CN":"…","en":"…"}}，由前端按当前语言取值。</p>
+ * 只承载非翻译类的动态配置（备案号、开关等）。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -22,16 +19,16 @@ public class AppConfig extends BaseEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 唯一键，如 footer.copyright。 */
+    /** 唯一键，如 footer.icp。 */
     private String configKey;
 
-    /** 配置值（标量或 i18n JSON）。 */
+    /** 配置值（标量字符串）。 */
     private String configValue;
 
-    /** text / textarea / i18n / switch。 */
+    /** text / switch。 */
     private String valueType;
 
-    /** site / footer / explore / login。 */
+    /** footer / login。 */
     private String groupKey;
 
     /** 后台表单里的字段名。 */

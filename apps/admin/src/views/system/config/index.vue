@@ -13,41 +13,21 @@ defineOptions({ name: "SiteConfig" });
 const siteConfig = useSiteConfigStore();
 
 const GROUP_LABELS: Record<string, string> = {
-  site: "站点信息",
   footer: "页脚",
-  explore: "发现页",
-  login: "登录弹窗"
+  login: "登录"
 };
 
 const loading = ref(false);
 const saving = ref(false);
 const items = ref<ConfigItem[]>([]);
-const activeGroup = ref("site");
+const activeGroup = ref("footer");
 
-type I18nDraft = { zh: string; en: string };
 const draft = reactive<Record<string, any>>({});
-
-function parseI18n(raw?: string | null): I18nDraft {
-  if (!raw) return { zh: "", en: "" };
-  try {
-    const parsed = JSON.parse(raw);
-    return { zh: parsed?.["zh-CN"] ?? "", en: parsed?.en ?? "" };
-  } catch {
-    // 历史数据可能是纯文本，直接当默认语言
-    return { zh: raw, en: "" };
-  }
-}
-
-function stringifyI18n(value: I18nDraft): string {
-  return JSON.stringify({ "zh-CN": value?.zh ?? "", en: value?.en ?? "" });
-}
 
 function seedDraft() {
   Object.keys(draft).forEach(key => delete draft[key]);
   items.value.forEach(item => {
-    if (item.valueType === "i18n") {
-      draft[item.configKey] = parseI18n(item.configValue);
-    } else if (item.valueType === "switch") {
+    if (item.valueType === "switch") {
       draft[item.configKey] =
         String(item.configValue ?? "true")
           .trim()
@@ -101,14 +81,12 @@ async function save() {
   try {
     const payload = items.value.map(item => {
       const value = draft[item.configKey];
-      let text: string;
-      if (item.valueType === "i18n") {
-        text = stringifyI18n(value);
-      } else if (item.valueType === "switch") {
-        text = value ? "true" : "false";
-      } else {
-        text = String(value ?? "");
-      }
+      const text =
+        item.valueType === "switch"
+          ? value
+            ? "true"
+            : "false"
+          : String(value ?? "");
       return { key: item.configKey, value: text };
     });
 
@@ -173,31 +151,8 @@ onMounted(load);
                 <code>{{ item.configKey }}</code>
               </div>
               <div class="config-row-field">
-                <template v-if="item.valueType === 'i18n'">
-                  <el-input
-                    v-model="draft[item.configKey].zh"
-                    placeholder="中文"
-                    class="config-input"
-                  >
-                    <template #prepend>中</template>
-                  </el-input>
-                  <el-input
-                    v-model="draft[item.configKey].en"
-                    placeholder="English"
-                    class="config-input"
-                  >
-                    <template #prepend>EN</template>
-                  </el-input>
-                </template>
-                <el-input
-                  v-else-if="item.valueType === 'textarea'"
-                  v-model="draft[item.configKey]"
-                  type="textarea"
-                  :rows="5"
-                  class="config-input"
-                />
                 <el-switch
-                  v-else-if="item.valueType === 'switch'"
+                  v-if="item.valueType === 'switch'"
                   v-model="draft[item.configKey]"
                 />
                 <el-input

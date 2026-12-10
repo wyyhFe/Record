@@ -2,11 +2,9 @@ import "@/utils/sso";
 import Cookies from "js-cookie";
 import { getConfig } from "@/config";
 import NProgress from "@/utils/progress";
-import { transformI18n } from "@/plugins/i18n";
 import { buildHierarchyTree } from "@/utils/tree";
 import remainingRouter from "./modules/remaining";
 import { usePermissionStoreHook } from "@/store/modules/permission";
-import { useSiteConfigStore } from "@/store/modules/siteConfig";
 import { isUrl, openLink, cloneDeep, storageLocal } from "@pureadmin/utils";
 import {
   ascending,
@@ -132,11 +130,9 @@ router.beforeEach((to: ToRouteType, _from) => {
   if (!externalLink) {
     to.matched.some(item => {
       if (!item.meta.title) return "";
-      const fallbackTitle = getConfig().Title;
-      const siteName = useSiteConfigStore().pick("site.name", fallbackTitle);
-      if (siteName)
-        document.title = `${transformI18n(item.meta.title)} | ${siteName}`;
-      else document.title = transformI18n(item.meta.title);
+      const siteName = getConfig().Title;
+      if (siteName) document.title = `${item.meta.title} | ${siteName}`;
+      else document.title = item.meta.title;
     });
   }
   /** 登录后不再强制拦截 /explore：发现页对登录用户同样可看 */

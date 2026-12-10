@@ -5,7 +5,6 @@ import { useRoute, useRouter } from "vue-router";
 import { ArrowRight, Refresh } from "@element-plus/icons-vue";
 import { useLoggedIn } from "@/composables/useLoggedIn";
 import { useUserStoreHook } from "@/store/modules/user";
-import { useSiteConfigStore } from "@/store/modules/siteConfig";
 import { formatDate, formatMonthDay } from "@/utils/format";
 import { resolveImage } from "@/utils/image";
 import LrIcon from "@/components/lr/LrIcon.vue";
@@ -17,17 +16,13 @@ defineOptions({ name: "Explore" });
 const route = useRoute();
 const router = useRouter();
 const userStore = useUserStoreHook();
-const siteConfig = useSiteConfigStore();
 
-const welcome = computed(() =>
-  siteConfig.pick("explore.welcome", "Hello 👋 我是")
-);
-const exploreTitle = computed(() => siteConfig.pick("explore.title", ""));
-const exploreSubtitle = computed(() => siteConfig.pick("explore.subtitle", ""));
-const exploreQuote = computed(() => siteConfig.pick("explore.quote", ""));
-const exploreFooterMeta = computed(() =>
-  siteConfig.pick("explore.footerMeta", "")
-);
+const welcome = "Hello 👋 我是";
+const exploreTitle = "把日子过成可以回看的样子。";
+const exploreSubtitle =
+  "日记、记账、打卡、纪念日与知识库，一处归档，长期可查。记录不是为了证明什么，只是让时间有迹可循。";
+const exploreQuote = "岁月漫长，然而值得等待。";
+const exploreFooterMeta = "Life Record · 个人生活记录系统";
 
 const loggedIn = useLoggedIn();
 const isAdmin = computed(

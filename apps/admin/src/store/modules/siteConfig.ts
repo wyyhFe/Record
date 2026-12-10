@@ -1,88 +1,28 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
-import { i18n } from "@/plugins/i18n";
 import { getPublicConfig } from "@/api/config";
-
-/** 与后端 AppConfigBootstrap 的种子保持一致，接口不可用时兜底，避免首屏空白 */
-const DEFAULTS: Record<string, string> = {
-  "site.name": '{"zh-CN":"记录馆","en":"Life Record"}',
-  "site.tagline":
-    '{"zh-CN":"Life Record · 个人生活记录系统","en":"Life Record · Personal journal"}',
-  "site.brandMark": "记",
-  "footer.copyright":
-    '{"zh-CN":"© {year} {site} · Life Record","en":"© {year} {site} · Life Record"}',
-  "footer.icp": "",
-  "footer.icpLink": "https://beian.miit.gov.cn/",
-  "footer.police": "",
-  "explore.welcome": '{"zh-CN":"Hello 👋 我是","en":"Hello 👋 I am"}',
-  "explore.title":
-    '{"zh-CN":"把日子过成可以回看的样子。","en":"Make every day worth looking back on."}',
-  "explore.subtitle":
-    '{"zh-CN":"日记、记账、打卡、纪念日与知识库，一处归档，长期可查。记录不是为了证明什么，只是让时间有迹可循。","en":"Diary, ledger, check-in, anniversaries and knowledge base — archived in one place. Not to prove anything, just to leave a trace."}',
-  "explore.quote":
-    '{"zh-CN":"岁月漫长，然而值得等待。","en":"The years are long, but worth the wait."}',
-  "explore.footerMeta":
-    '{"zh-CN":"Life Record · 个人生活记录系统","en":"Life Record · Personal journal"}',
-  "login.title": '{"zh-CN":"登录记录馆","en":"Sign in to Life Record"}',
-  "login.subtitle":
-    '{"zh-CN":"登录后继续记录，管理员默认进入管理台。","en":"Continue recording after signing in. Admins land on the console."}',
-  "login.hint":
-    '{"zh-CN":"没有账号？请先在 H5 注册；管理员账号在系统初始化时创建。","en":"No account yet? Register in the H5 app first."}',
-  "login.githubEnabled": "true",
-  "login.googleEnabled": "true"
-};
-
-const FALLBACK_LOCALE = "zh-CN";
-
-/** vue-i18n 用 zh/en，配置里用 zh-CN/en，这里做一次归一 */
-function currentLocale(): string {
-  const locale: any = i18n.global.locale;
-  const value = typeof locale === "string" ? locale : locale?.value;
-  return value === "en" ? "en" : FALLBACK_LOCALE;
-}
-
-/** 值为 JSON（i18n 类型）时按语言取值，否则原样返回 */
-function resolveValue(raw: string | undefined, fallback: string): string {
-  const text = raw ?? fallback;
-  if (!text || !text.trimStart().startsWith("{")) return text;
-  try {
-    const parsed = JSON.parse(text);
-    return parsed?.[currentLocale()] ?? parsed?.[FALLBACK_LOCALE] ?? fallback;
-  } catch {
-    return text;
-  }
-}
 
 export const useSiteConfigStore = defineStore("site-config", () => {
   const version = ref(0);
-  const values = ref<Record<string, string>>({ ...DEFAULTS });
+  const values = ref<Record<string, string>>({});
   const loaded = ref(false);
 
-  /** 原始值（后台编辑用，不解析语言） */
+  /** 原始值（后台编辑用） */
   function raw(key: string): string {
-    return values.value[key] ?? DEFAULTS[key] ?? "";
+    return values.value[key] ?? "";
   }
 
-  /** 按当前语言取文案，读不到时回退默认值 */
+  /** 取纯文本配置值（备案号等），没配置返回空串 */
   function pick(key: string, fallback = ""): string {
-    return resolveValue(values.value[key], DEFAULTS[key] ?? fallback);
+    const text = values.value[key];
+    return text === undefined || text === null ? fallback : text;
   }
 
   /** 开关类配置 */
   function bool(key: string, fallback = true): boolean {
-    const text = (values.value[key] ?? DEFAULTS[key] ?? "")
-      .toString()
-      .trim()
-      .toLowerCase();
+    const text = (values.value[key] ?? "").toString().trim().toLowerCase();
     if (!text) return fallback;
     return !(text === "false" || text === "0" || text === "off");
-  }
-
-  /** 支持 {year} / {site} 占位符的文案 */
-  function format(key: string, fallback = ""): string {
-    return pick(key, fallback)
-      .replace(/\{year\}/g, String(new Date().getFullYear()))
-      .replace(/\{site\}/g, pick("site.name", "记录馆"));
   }
 
   let inFlight: Promise<boolean> | null = null;
@@ -106,7 +46,7 @@ export const useSiteConfigStore = defineStore("site-config", () => {
         const sameVersion = loaded.value && data.version === version.value;
         if (sameVersion) return false;
         version.value = data.version ?? 0;
-        values.value = { ...DEFAULTS, ...(data.values ?? {}) };
+        values.value = { ...(data.values ?? {}) };
         loaded.value = true;
         return true;
       } catch {
@@ -153,7 +93,6 @@ export const useSiteConfigStore = defineStore("site-config", () => {
     raw,
     pick,
     bool,
-    format,
     load: fetchConfig,
     refreshIfChanged: fetchConfig,
     reload: fetchConfig,

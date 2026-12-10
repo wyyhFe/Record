@@ -5,9 +5,7 @@ import { Setting, User } from "@element-plus/icons-vue";
 import { useUserStoreHook } from "@/store/modules/user";
 import { usePermissionStoreHook } from "@/store/modules/permission";
 import { useShellStoreHook } from "@/store/modules/shell";
-import { useSiteConfigStore } from "@/store/modules/siteConfig";
 import { useLoggedIn } from "@/composables/useLoggedIn";
-import { transformI18n } from "@/plugins/i18n";
 import LrIcon from "@/components/lr/LrIcon.vue";
 import NotificationBell from "@/layout/shared/NotificationBell.vue";
 import UserMenu from "@/layout/shared/UserMenu.vue";
@@ -23,9 +21,8 @@ const router = useRouter();
 const userStore = useUserStoreHook();
 const permissionStore = usePermissionStoreHook();
 const shellStore = useShellStoreHook();
-const siteConfig = useSiteConfigStore();
-const siteName = computed(() => siteConfig.pick("site.name", "记录馆"));
-const brandMark = computed(() => siteConfig.pick("site.brandMark", "记"));
+const siteName = "记录馆";
+const brandMark = "记";
 
 const loggedIn = useLoggedIn();
 const canSwitchAdmin = computed(
@@ -103,7 +100,7 @@ watch(loginVisible, value => {
             <LrIcon :name="item.meta?.icon || item.icon" :size="18" />
           </span>
           <span class="uc-rail-label">
-            {{ transformI18n(item.meta?.title || item.title) }}
+            {{ item.meta?.title || item.title }}
           </span>
         </router-link>
       </nav>

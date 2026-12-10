@@ -4,7 +4,6 @@ import { useRoute, useRouter } from "vue-router";
 import { Close } from "@element-plus/icons-vue";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { useUiSettings } from "@/composables/useUiSettings";
-import { transformI18n } from "@/plugins/i18n";
 import { firstMenuPath } from "@/utils/menu";
 
 defineOptions({ name: "AdminTags" });
@@ -34,7 +33,7 @@ function closeTag(tag: any) {
 }
 
 function titleOf(tag: any): string {
-  return transformI18n(tag.meta?.title ?? "");
+  return tag.meta?.title ?? "";
 }
 </script>
 

@@ -5,7 +5,6 @@ import { match } from "pinyin-pro";
 import { useEventListener } from "@vueuse/core";
 import { Search } from "@element-plus/icons-vue";
 import { usePermissionStoreHook } from "@/store/modules/permission";
-import { transformI18n } from "@/plugins/i18n";
 import LrIcon from "@/components/lr/LrIcon.vue";
 
 defineOptions({ name: "MenuSearch" });
@@ -67,7 +66,7 @@ const flatMenus = computed<Entry[]>(() => {
       if (!node.path) return;
       out.push({
         path: node.path,
-        title: transformI18n(node.meta?.title ?? node.name ?? node.path),
+        title: node.meta?.title ?? node.name ?? node.path,
         icon
       });
     });

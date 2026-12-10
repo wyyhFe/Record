@@ -1,4 +1,3 @@
-import { $t } from "@/plugins/i18n";
 const Layout = () => import("@/layout/index.vue");
 
 export default [
@@ -8,7 +7,7 @@ export default [
     name: "Login",
     redirect: "/explore?login=1",
     meta: {
-      title: $t("menus.pureLogin"),
+      title: "登录",
       showLink: false
     }
   } as any,
@@ -18,7 +17,7 @@ export default [
     name: "AccessDenied",
     component: () => import("@/views/error/403.vue"),
     meta: {
-      title: $t("menus.pureAccessDenied"),
+      title: "403",
       showLink: false
     }
   },
@@ -28,7 +27,7 @@ export default [
     name: "ServerError",
     component: () => import("@/views/error/500.vue"),
     meta: {
-      title: $t("menus.pureServerError"),
+      title: "500",
       showLink: false
     }
   },
@@ -36,7 +35,7 @@ export default [
     path: "/redirect",
     component: Layout,
     meta: {
-      title: $t("status.pureLoad"),
+      title: "加载中",
       showLink: false
     },
     children: [
@@ -52,7 +51,7 @@ export default [
     name: "AccountSettings",
     component: () => import("@/views/account-settings/index.vue"),
     meta: {
-      title: $t("buttons.pureAccountSettings"),
+      title: "账户设置",
       showLink: false
     }
   },
@@ -72,7 +71,7 @@ export default [
     name: "Empty",
     component: () => import("@/views/empty/index.vue"),
     meta: {
-      title: $t("menus.pureEmpty"),
+      title: "空白页",
       showLink: false
     }
   }

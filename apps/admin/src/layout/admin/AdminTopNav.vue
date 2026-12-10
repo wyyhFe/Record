@@ -2,8 +2,6 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { usePermissionStoreHook } from "@/store/modules/permission";
-import { transformI18n } from "@/plugins/i18n";
-
 defineOptions({ name: "AdminTopNav" });
 
 const route = useRoute();
@@ -23,7 +21,7 @@ function leavesOf(item: any): Leaf[] {
     if (node.path) {
       out.push({
         path: node.path,
-        title: transformI18n(node.meta?.title ?? node.name ?? node.path)
+        title: node.meta?.title ?? node.name ?? node.path
       });
     }
   };
@@ -39,7 +37,7 @@ const navItems = computed(() =>
     )
     .map((item: any) => ({
       path: item.path,
-      title: transformI18n(item.meta?.title ?? item.name ?? item.path),
+      title: item.meta?.title ?? item.name ?? item.path,
       leaves: leavesOf(item)
     }))
 );

@@ -6,14 +6,10 @@ defineOptions({ name: "AppFooter" });
 
 const siteConfig = useSiteConfigStore();
 
-const copyright = computed(() =>
-  siteConfig.format("footer.copyright", "© {year} {site}")
-);
-const icp = computed(() => siteConfig.pick("footer.icp", ""));
-const icpLink = computed(() =>
-  siteConfig.pick("footer.icpLink", "https://beian.miit.gov.cn/")
-);
-const police = computed(() => siteConfig.pick("footer.police", ""));
+const copyright = computed(() => `© ${new Date().getFullYear()} Life Record`);
+const icp = computed(() => siteConfig.pick("footer.icp"));
+const icpLink = computed(() => siteConfig.pick("footer.icpLink"));
+const police = computed(() => siteConfig.pick("footer.police"));
 </script>
 
 <template>

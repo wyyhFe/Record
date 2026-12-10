@@ -1,16 +1,14 @@
 import App from "./App.vue";
 import router from "./router";
 import { setupStore } from "@/store";
-import { useI18n, transformI18n } from "@/plugins/i18n";
 import { getPlatformConfig } from "./config";
 import { MotionPlugin } from "@vueuse/motion";
 import { useEcharts } from "@/plugins/echarts";
-import { createApp, watch, type Directive } from "vue";
+import { createApp, type Directive } from "vue";
 import { useVxeTable } from "@/plugins/vxeTable";
 import { useElementPlus } from "@/plugins/elementPlus";
 import { injectResponsiveStorage } from "@/utils/responsive";
 import { setupTheme } from "@/composables/useTheme";
-import { useSiteConfigStore } from "@/store/modules/siteConfig";
 
 import Table from "@pureadmin/table";
 import PureDescriptions from "@pureadmin/descriptions";
@@ -63,26 +61,11 @@ app.use(VueTippy);
 
 getPlatformConfig(app).then(async config => {
   setupStore(app);
-  // 站点文案（页脚/站点名/发现页/登录提示）在挂载前拉一次，接口失败走内置默认值
-  const siteConfig = useSiteConfigStore();
-  await siteConfig.load();
   app.use(router);
   await router.isReady();
-  router.afterEach(() => siteConfig.refreshIfChanged());
-  siteConfig.startPolling();
-  // 站点名被后台改掉时（含轮询无感更新），浏览器标题同步变化
-  watch(
-    () => siteConfig.pick("site.name"),
-    () => {
-      const pageTitle = transformI18n(router.currentRoute.value.meta?.title);
-      const siteName = siteConfig.pick("site.name");
-      if (pageTitle && siteName) document.title = `${pageTitle} | ${siteName}`;
-    }
-  );
   injectResponsiveStorage(app, config);
   app
     .use(MotionPlugin)
-    .use(useI18n)
     .use(useElementPlus)
     .use(Table)
     .use(useVxeTable)

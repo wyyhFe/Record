@@ -11,7 +11,7 @@ import type {
 } from "./types.d";
 import { stringify } from "qs";
 import { message } from "@/utils/message";
-import { $t, transformI18n } from "@/plugins/i18n";
+import { notifyUserError } from "@/utils/errors";
 import { getToken, formatToken } from "@/utils/auth";
 import { useUserStoreHook } from "@/store/modules/user";
 
@@ -105,7 +105,7 @@ class PureHttp {
                         });
                         PureHttp.requests = [];
                         useUserStoreHook().logOut();
-                        message(transformI18n($t("login.pureLoginExpired")), {
+                        message("登录已过期，请重新登录", {
                           type: "warning"
                         });
                       })
@@ -152,21 +152,30 @@ class PureHttp {
         const $error = error;
         $error.isCancelRequest = Axios.isCancel($error);
 
-        // 401：后端 SecurityConfig.authenticationEntryPoint 或 GlobalExceptionHandler 返回
-        // 触发场景：token 过期、Redis session 失效、token 被服务端清掉、未带 Authorization 头
-        // 处理：清本地 token + 跳登录页，避免页面停在受保护路由空转
         if (!$error.isCancelRequest) {
           const status = $error.response?.status;
           const bizCode = ($error.response?.data as { code?: number })?.code;
+          const url = $error.config?.url ?? "";
+
+          // 401：后端 SecurityConfig.authenticationEntryPoint 或 GlobalExceptionHandler 返回
+          // 触发场景：token 过期、Redis session 失效、token 被服务端清掉、未带 Authorization 头
+          // 处理：清本地 token + 跳登录页，避免页面停在受保护路由空转
           if (status === 401 || bizCode === 401) {
             // 防抖：refresh-token 接口本身的 401 由请求拦截器的 refresh 链路处理，不重复跳
-            const url = $error.config?.url ?? "";
             if (!url.endsWith("/refresh-token") && !url.endsWith("/login")) {
-              message(transformI18n($t("login.pureLoginExpired")), {
+              message("登录已过期，请重新登录", {
                 type: "warning"
               });
               useUserStoreHook().logOut();
             }
+          } else {
+            // 非 401 的失败：这里统一兜底提示，保证「有报错一定有提示」。
+            // 页面自己 catch 后用 userFacingError 处理的，由 notifyUserError 去重避免重复弹。
+            notifyUserError(
+              ($error.response?.data as { message?: string })?.message,
+              "操作失败，请稍后重试",
+              text => message(text, { type: "error" })
+            );
           }
         }
         return Promise.reject($error);

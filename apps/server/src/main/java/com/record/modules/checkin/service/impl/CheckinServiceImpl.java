@@ -82,6 +82,16 @@ public class CheckinServiceImpl implements CheckinService {
     }
 
     @Override
+    public CheckinTaskVO updateTask(Long userId, Long taskId, CreateCheckinTaskRequest request) {
+        CheckinTask task = requireOwnedTask(userId, taskId);
+        task.setName(request.getName());
+        task.setDescription(request.getDescription());
+        task.setStartDate(request.getStartDate());
+        checkinTaskMapper.updateById(task);
+        return toVO(task);
+    }
+
+    @Override
     public Page<CheckinTaskVO> listTasks(Long userId, PageQuery pageQuery, String name) {
         LambdaQueryWrapper<CheckinTask> wrapper = new LambdaQueryWrapper<CheckinTask>()
                 .eq(CheckinTask::getStatus, CommonStatus.ENABLED);

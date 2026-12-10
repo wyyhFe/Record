@@ -107,6 +107,53 @@ export default [
       }
     ]
   },
+  // 打卡 / 记账 / 纪念日的编写页：同样整页、同样 C 端与管理台共用
+  {
+    path: "/entry-page",
+    component: Layout,
+    meta: {
+      title: "编辑",
+      showLink: false
+    },
+    children: [
+      {
+        path: "/me/checkin/edit",
+        name: "MeCheckinEdit",
+        component: () => import("@/views/checkin-editor/index.vue"),
+        meta: { title: "打卡任务", showLink: false, layout: "user" }
+      },
+      {
+        path: "/checkin/edit",
+        name: "AdminCheckinEdit",
+        component: () => import("@/views/checkin-editor/index.vue"),
+        meta: { title: "打卡任务", showLink: false, layout: "admin" }
+      },
+      {
+        path: "/me/ledger/edit",
+        name: "MeLedgerEdit",
+        component: () => import("@/views/ledger-editor/index.vue"),
+        meta: { title: "记一笔", showLink: false, layout: "user" }
+      },
+      {
+        path: "/ledger/edit",
+        name: "AdminLedgerEdit",
+        component: () => import("@/views/ledger-editor/index.vue"),
+        meta: { title: "记一笔", showLink: false, layout: "admin" }
+      },
+      {
+        path: "/me/memorial/edit",
+        name: "MeMemorialEdit",
+        component: () => import("@/views/memorial-editor/index.vue"),
+        meta: { title: "纪念日", showLink: false, layout: "user" }
+      },
+      {
+        path: "/memorial/edit",
+        name: "AdminMemorialEdit",
+        component: () => import("@/views/memorial-editor/index.vue"),
+        meta: { title: "纪念日", showLink: false, layout: "admin" }
+      }
+    ]
+  },
   // 下面是一个无layout菜单的例子（一个全屏空白页面），因为这种情况极少发生，所以只需要在前端配置即可（配置路径：src/router/modules/remaining.ts）
   {
     path: "/empty",

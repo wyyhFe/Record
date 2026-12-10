@@ -22,6 +22,11 @@ public interface CheckinService {
     CheckinTaskVO createTask(Long userId, CreateCheckinTaskRequest request);
 
     /**
+     * 修改打卡任务（名称 / 说明 / 开始日期）。权限口径与删除一致：管理员可改任意，普通用户只能改自己的。
+     */
+    CheckinTaskVO updateTask(Long userId, Long taskId, CreateCheckinTaskRequest request);
+
+    /**
      * 分页查询打卡任务。
      * <p>管理员（ROLE_admin）可查看所有用户的任务，普通用户只查看自己的。</p>
      */

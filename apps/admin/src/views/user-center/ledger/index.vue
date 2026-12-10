@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import { Plus } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 import { message } from "@/utils/message";
@@ -21,6 +22,8 @@ import {
 import { getTagList, type TagVO } from "@/api/tags";
 
 defineOptions({ name: "MeLedger" });
+
+const router = useRouter();
 
 const month = ref(dayjs().format("YYYY-MM"));
 const loading = ref(false);
@@ -136,82 +139,24 @@ async function saveBook() {
 
 // ==================== 流水 ====================
 
-const editorVisible = ref(false);
-const saving = ref(false);
-const isEdit = ref(false);
-const form = reactive({
-  id: "" as string | number,
-  bookId: "" as string | number,
-  type: 2 as 1 | 2,
-  amount: 0,
-  entryDate: dayjs().format("YYYY-MM-DD"),
-  remark: "",
-  tagIds: [] as Array<number | string>
-});
-
+// 记一笔 / 编辑都走独立页面（/me/ledger/edit），列表只负责跳转
 function openCreate() {
   if (!books.value.length) {
     message("先建一个账本，再记第一笔", { type: "warning" });
     openBookCreate();
     return;
   }
-  isEdit.value = false;
-  form.id = "";
-  form.bookId = bookFilter.value || books.value[0]?.id || "";
-  form.type = 2;
-  form.amount = 0;
-  form.entryDate = dayjs().format("YYYY-MM-DD");
-  form.remark = "";
-  form.tagIds = [];
-  editorVisible.value = true;
+  router.push({
+    path: "/me/ledger/edit",
+    query: bookFilter.value ? { bookId: String(bookFilter.value) } : undefined
+  });
 }
 
 function openEdit(row: LedgerEntryVO) {
-  isEdit.value = true;
-  form.id = row.id;
-  form.bookId = row.bookId ?? books.value[0]?.id ?? "";
-  form.type = Number(row.type) === 1 ? 1 : 2;
-  form.amount = Number(row.amount);
-  form.entryDate = row.entryDate;
-  form.remark = row.remark ?? "";
-  form.tagIds = (row.tagIds ?? []).map(id => id);
-  editorVisible.value = true;
-}
-
-async function saveEntry() {
-  if (!form.bookId) {
-    message("请选择账本", { type: "warning" });
-    return;
-  }
-  if (!form.amount || Number(form.amount) <= 0) {
-    message("金额要大于 0", { type: "warning" });
-    return;
-  }
-  saving.value = true;
-  const payload = {
-    bookId: form.bookId,
-    type: form.type,
-    amount: Number(form.amount),
-    entryDate: form.entryDate,
-    remark: form.remark || undefined,
-    tagIds: form.tagIds
-  };
-  try {
-    const res = isEdit.value
-      ? await updateLedgerEntry(form.id, payload)
-      : await createLedgerEntry(payload);
-    if (res.code === 0) {
-      message(isEdit.value ? "这笔已更新" : "已记一笔", { type: "success" });
-      editorVisible.value = false;
-      loadEntries();
-    } else {
-      message(userFacingError(res.message, "保存失败，请检查填写内容后重试"), {
-        type: "error"
-      });
-    }
-  } finally {
-    saving.value = false;
-  }
+  router.push({
+    path: "/me/ledger/edit",
+    query: { id: String(row.id) }
+  });
 }
 
 async function removeEntry(row: LedgerEntryVO) {
@@ -400,82 +345,6 @@ onMounted(async () => {
         </section>
       </div>
     </div>
-
-    <el-drawer
-      v-model="editorVisible"
-      size="480px"
-      :title="isEdit ? '编辑流水' : '记一笔'"
-    >
-      <el-form label-position="top">
-        <el-form-item label="类型">
-          <el-radio-group v-model="form.type">
-            <el-radio-button :value="2">支出</el-radio-button>
-            <el-radio-button :value="1">收入</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
-          <el-form-item label="金额" required>
-            <el-input-number
-              v-model="form.amount"
-              :min="0.01"
-              :precision="2"
-              :step="10"
-              controls-position="right"
-              style="width: 100%"
-            />
-          </el-form-item>
-          <el-form-item label="日期">
-            <el-date-picker
-              v-model="form.entryDate"
-              type="date"
-              value-format="YYYY-MM-DD"
-              style="width: 100%"
-            />
-          </el-form-item>
-        </div>
-        <el-form-item label="账本">
-          <el-select v-model="form.bookId" style="width: 100%">
-            <el-option
-              v-for="book in books"
-              :key="book.id"
-              :label="book.name"
-              :value="book.id"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="标签">
-          <el-select
-            v-model="form.tagIds"
-            multiple
-            collapse-tags
-            placeholder="选择标签"
-            style="width: 100%"
-          >
-            <el-option
-              v-for="tag in tags.filter(item => item.ledgerType === form.type)"
-              :key="tag.id"
-              :label="tag.name"
-              :value="tag.id"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input
-            v-model="form.remark"
-            type="textarea"
-            :rows="3"
-            maxlength="200"
-            placeholder="这笔钱花在哪里"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="editorVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="saveEntry">
-          {{ isEdit ? "保存修改" : "保存" }}
-        </el-button>
-      </template>
-    </el-drawer>
 
     <el-dialog v-model="bookDialog" title="新建账本" width="400px">
       <el-form label-position="top">

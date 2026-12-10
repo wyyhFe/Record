@@ -62,6 +62,17 @@ export const createCheckinTask = (data: {
   );
 };
 
+export const updateCheckinTask = (
+  id: number | string,
+  data: { name: string; description?: string; startDate?: string }
+) => {
+  return http.request<ApiResult<CheckinTaskVO>>(
+    "put",
+    `/checkin/tasks/update/${id}`,
+    { data }
+  );
+};
+
 export const deleteCheckinTask = (id: number | string) => {
   return http.request<ApiResult<void>>("delete", `/checkin/tasks/delete/${id}`);
 };

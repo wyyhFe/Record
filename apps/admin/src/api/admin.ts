@@ -130,6 +130,18 @@ export const createAdminCheckinTask = (
   );
 };
 
+export const updateAdminCheckinTask = (
+  accountId: string | number,
+  taskId: string | number,
+  data: { name: string; description?: string; startDate?: string }
+) => {
+  return http.request<ApiResult<CheckinTaskVO>>(
+    "put",
+    `/admin/checkin/tasks/${taskId}`,
+    { params: { accountId }, data }
+  );
+};
+
 export const deleteAdminCheckinTask = (
   accountId: string | number,
   taskId: string | number

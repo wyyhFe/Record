@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import { Plus } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 import { message } from "@/utils/message";
@@ -16,6 +17,8 @@ import {
 } from "@/api/memorial";
 
 defineOptions({ name: "MeMemorial" });
+
+const router = useRouter();
 
 const loading = ref(false);
 const rows = ref<MemorialVO[]>([]);
@@ -57,69 +60,16 @@ async function load() {
   }
 }
 
-const dialogVisible = ref(false);
-const saving = ref(false);
-const isEdit = ref(false);
-const form = reactive({
-  id: "" as string | number,
-  title: "",
-  type: "ANNIVERSARY",
-  memorialDate: dayjs().format("YYYY-MM-DD"),
-  annualRepeat: true,
-  remark: ""
-});
-
+// 添加 / 编辑都走独立页面（/me/memorial/edit），列表只负责跳转
 function openCreate() {
-  isEdit.value = false;
-  form.id = "";
-  form.title = "";
-  form.type = "ANNIVERSARY";
-  form.memorialDate = dayjs().format("YYYY-MM-DD");
-  form.annualRepeat = true;
-  form.remark = "";
-  dialogVisible.value = true;
+  router.push("/me/memorial/edit");
 }
 
 function openEdit(row: MemorialVO) {
-  isEdit.value = true;
-  form.id = row.id;
-  form.title = row.title;
-  form.type = row.type || "ANNIVERSARY";
-  form.memorialDate = row.memorialDate;
-  form.annualRepeat = row.annualRepeat !== false;
-  form.remark = row.remark ?? "";
-  dialogVisible.value = true;
-}
-
-async function save() {
-  if (!form.title.trim() || !form.memorialDate) {
-    message("请填写标题与日期", { type: "warning" });
-    return;
-  }
-  saving.value = true;
-  const payload = {
-    title: form.title.trim(),
-    type: form.type,
-    memorialDate: form.memorialDate,
-    annualRepeat: form.annualRepeat,
-    remark: form.remark || undefined
-  };
-  try {
-    const res = isEdit.value
-      ? await updateMemorial(form.id, payload)
-      : await createMemorial(payload);
-    if (res.code === 0) {
-      message(isEdit.value ? "已更新" : "已添加", { type: "success" });
-      dialogVisible.value = false;
-      load();
-    } else {
-      message(userFacingError(res.message, "保存失败，请检查填写内容后重试"), {
-        type: "error"
-      });
-    }
-  } finally {
-    saving.value = false;
-  }
+  router.push({
+    path: "/me/memorial/edit",
+    query: { id: String(row.id) }
+  });
 }
 
 async function remove(row: MemorialVO) {
@@ -213,57 +163,6 @@ onMounted(load);
         </article>
       </div>
     </div>
-
-    <el-dialog
-      v-model="dialogVisible"
-      :title="isEdit ? '编辑纪念日' : '添加纪念日'"
-      width="440px"
-    >
-      <el-form label-position="top">
-        <el-form-item label="标题" required>
-          <el-input
-            v-model="form.title"
-            maxlength="60"
-            placeholder="例如：我们的相识日"
-          />
-        </el-form-item>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
-          <el-form-item label="类型">
-            <el-select v-model="form.type" style="width: 100%">
-              <el-option label="生日" value="BIRTHDAY" />
-              <el-option label="纪念日" value="ANNIVERSARY" />
-              <el-option label="节日" value="HOLIDAY" />
-              <el-option label="其他" value="OTHER" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="日期" required>
-            <el-date-picker
-              v-model="form.memorialDate"
-              type="date"
-              value-format="YYYY-MM-DD"
-              style="width: 100%"
-            />
-          </el-form-item>
-        </div>
-        <el-form-item label="每年重复">
-          <el-switch v-model="form.annualRepeat" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input
-            v-model="form.remark"
-            type="textarea"
-            :rows="2"
-            maxlength="200"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save">
-          {{ isEdit ? "保存修改" : "添加纪念日" }}
-        </el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 

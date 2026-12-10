@@ -59,6 +59,13 @@ public class CheckinTaskController {
         return ApiResponse.success(PageResult.from(checkinService.listTasks(UserContext.getUserId(), pageQuery, name)));
     }
 
+    @Operation(summary = "修改打卡任务")
+    @PutMapping("/tasks/update/{taskId}")
+    public ApiResponse<CheckinTaskVO> update(@PathVariable Long taskId,
+                                             @Valid @RequestBody CreateCheckinTaskRequest request) {
+        return ApiResponse.success(checkinService.updateTask(UserContext.getUserId(), taskId, request));
+    }
+
     @Operation(summary = "删除打卡任务（管理员可删任意）")
     @DeleteMapping("/tasks/delete/{taskId}")
     public ApiResponse<Void> delete(@PathVariable Long taskId) {

@@ -195,6 +195,15 @@ public class AdminDataController {
         return ApiResponse.success(checkinService.createTask(accountId, request));
     }
 
+    @Operation(summary = "修改账号的打卡任务")
+    @PutMapping("/checkin/tasks/{taskId}")
+    public ApiResponse<CheckinTaskVO> updateCheckinTask(
+            @RequestParam Long accountId,
+            @PathVariable Long taskId,
+            @Valid @RequestBody CreateCheckinTaskRequest request) {
+        return ApiResponse.success(checkinService.updateTask(accountId, taskId, request));
+    }
+
     @Operation(summary = "删除打卡任务")
     @DeleteMapping("/checkin/tasks/{taskId}")
     public ApiResponse<Void> deleteCheckinTask(@RequestParam Long accountId, @PathVariable Long taskId) {

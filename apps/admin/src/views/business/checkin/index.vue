@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
 import { Plus, Refresh, Search } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
@@ -12,13 +13,14 @@ import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
 import {
   getAdminCheckinTasks,
   getAdminCheckinRecords,
-  createAdminCheckinTask,
   deleteAdminCheckinTask
 } from "@/api/admin";
 import type { CheckinRecordVO, CheckinTaskVO } from "@/api/checkin";
 import { useAdminList } from "@/composables/useAdminList";
 
 defineOptions({ name: "CheckinManage" });
+
+const router = useRouter();
 
 const tab = ref<"task" | "record">("task");
 
@@ -36,46 +38,21 @@ const accountId = computed({
   }
 });
 
-const dialogVisible = ref(false);
-const saving = ref(false);
-const form = reactive({
-  name: "",
-  description: "",
-  startDate: ""
-});
-
+// 新建 / 编辑都走独立页面（/checkin/edit），管理台列表只负责跳转
 function openCreate() {
-  form.name = "";
-  form.description = "";
-  form.startDate = new Date().toISOString().slice(0, 10);
-  dialogVisible.value = true;
-}
-
-async function save() {
-  if (!form.name.trim()) {
-    message("请填写任务名称", { type: "warning" });
+  if (!accountId.value) {
+    message("请先选择账号", { type: "warning" });
     return;
   }
-  saving.value = true;
-  try {
-    const { code, message: msg } = await createAdminCheckinTask(
-      accountId.value,
-      {
-        name: form.name.trim(),
-        description: form.description || undefined,
-        startDate: form.startDate || undefined
-      }
-    );
-    if (code === 0) {
-      message("任务已创建", { type: "success" });
-      dialogVisible.value = false;
-      tasks.search();
-    } else {
-      message(userFacingError(msg, "创建失败，请稍后重试"), { type: "error" });
-    }
-  } finally {
-    saving.value = false;
-  }
+  router.push({ path: "/checkin/edit", query: { accountId: accountId.value } });
+}
+
+function openEdit(row: any) {
+  if (!accountId.value) return;
+  router.push({
+    path: "/checkin/edit",
+    query: { accountId: accountId.value, id: String(row.id) }
+  });
 }
 
 async function removeTask(row: any) {
@@ -192,8 +169,11 @@ async function removeTask(row: any) {
             }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="96" fixed="right">
+        <el-table-column label="操作" width="128" fixed="right">
           <template #default="{ row }">
+            <el-button link type="primary" @click="openEdit(row)">
+              编辑
+            </el-button>
             <el-button
               v-perms="'checkin:task:delete'"
               link
@@ -272,40 +252,5 @@ async function removeTask(row: any) {
         </template>
       </LrTable>
     </section>
-
-    <el-dialog v-model="dialogVisible" title="新建打卡任务" width="440px">
-      <el-form label-position="top">
-        <el-form-item label="任务名称" required>
-          <el-input
-            v-model="form.name"
-            placeholder="例如：早睡早起"
-            maxlength="40"
-          />
-        </el-form-item>
-        <el-form-item label="任务描述">
-          <el-input
-            v-model="form.description"
-            type="textarea"
-            :rows="3"
-            placeholder="为什么想坚持这件事"
-            maxlength="200"
-          />
-        </el-form-item>
-        <el-form-item label="开始日期">
-          <el-date-picker
-            v-model="form.startDate"
-            type="date"
-            value-format="YYYY-MM-DD"
-            style="width: 100%"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save">
-          创建任务
-        </el-button>
-      </template>
-    </el-dialog>
   </LrPage>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import { Plus } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 import { message } from "@/utils/message";
@@ -10,7 +11,6 @@ import {
   getCheckinTaskList,
   getCheckinRecordList,
   getCheckinHeatmap,
-  createCheckinTask,
   checkinTask,
   type CheckinTaskVO,
   type CheckinRecordVO,
@@ -18,6 +18,8 @@ import {
 } from "@/api/checkin";
 
 defineOptions({ name: "MeCheckin" });
+
+const router = useRouter();
 
 const loading = ref(false);
 const tasks = ref<CheckinTaskVO[]>([]);
@@ -77,43 +79,16 @@ async function doCheckin(task: CheckinTaskVO) {
   }
 }
 
-const dialogVisible = ref(false);
-const saving = ref(false);
-const form = reactive({
-  name: "",
-  description: "",
-  startDate: today
-});
-
+// 新建任务走独立页面（/me/checkin/edit），列表只负责跳转
 function openCreate() {
-  form.name = "";
-  form.description = "";
-  form.startDate = today;
-  dialogVisible.value = true;
+  router.push("/me/checkin/edit");
 }
 
-async function save() {
-  if (!form.name.trim()) {
-    message("请填写任务名称", { type: "warning" });
-    return;
-  }
-  saving.value = true;
-  try {
-    const { code, message: msg } = await createCheckinTask({
-      name: form.name.trim(),
-      description: form.description || undefined,
-      startDate: form.startDate || undefined
-    });
-    if (code === 0) {
-      message("任务已创建", { type: "success" });
-      dialogVisible.value = false;
-      load();
-    } else {
-      message(userFacingError(msg, "创建失败，请稍后重试"), { type: "error" });
-    }
-  } finally {
-    saving.value = false;
-  }
+function openEdit(task: CheckinTaskVO) {
+  router.push({
+    path: "/me/checkin/edit",
+    query: { id: String(task.id) }
+  });
 }
 
 onMounted(load);
@@ -212,6 +187,9 @@ onMounted(load);
                   >
                 </div>
               </div>
+              <el-button link type="primary" @click="openEdit(task)">
+                编辑
+              </el-button>
               <el-button
                 v-if="checkedTaskIds.has(String(task.id))"
                 round
@@ -272,40 +250,6 @@ onMounted(load);
         </div>
       </section>
     </div>
-
-    <el-dialog v-model="dialogVisible" title="新建打卡任务" width="420px">
-      <el-form label-position="top">
-        <el-form-item label="任务名称" required>
-          <el-input
-            v-model="form.name"
-            maxlength="40"
-            placeholder="例如：每天读 20 分钟书"
-          />
-        </el-form-item>
-        <el-form-item label="说明">
-          <el-input
-            v-model="form.description"
-            type="textarea"
-            :rows="2"
-            maxlength="120"
-          />
-        </el-form-item>
-        <el-form-item label="开始日期">
-          <el-date-picker
-            v-model="form.startDate"
-            type="date"
-            value-format="YYYY-MM-DD"
-            style="width: 100%"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save"
-          >创建任务</el-button
-        >
-      </template>
-    </el-dialog>
   </div>
 </template>
 

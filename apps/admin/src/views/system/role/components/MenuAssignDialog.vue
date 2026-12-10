@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import draggable from "vuedraggable";
-import { Plus, Close, Search } from "@element-plus/icons-vue";
+import { Close, Plus, Rank, Search } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
@@ -50,6 +50,8 @@ const assignedIds = ref<Set<string>>(new Set());
 const assigned = ref<MenuRow[]>([]);
 const available = ref<MenuRow[]>([]);
 const search = ref("");
+/** 拖拽中：给两栏加落点高亮，松手后还原 */
+const dragging = ref(false);
 
 const menuById = computed(() => {
   const map = new Map<string, MenuRow>();
@@ -174,6 +176,19 @@ function onAssignedChange(event: any) {
     addMenu(added);
     return;
   }
+  // 已在「已分配」内部拖动排序：保留新顺序，不要按树序重建，否则排序会立刻被弹回
+  if (event?.moved) return;
+  syncLists();
+}
+
+/** 从右栏拖回左栏 = 移除：左栏是派生列表，按 assignedIds 重算一遍即可 */
+function onAvailableChange(event: any) {
+  const added: MenuRow | undefined = event?.added?.element;
+  if (added) {
+    removeMenu(added);
+    return;
+  }
+  if (event?.moved) return;
   syncLists();
 }
 
@@ -242,12 +257,11 @@ watch(search, syncLists);
       class="lr-muted"
       style="margin: 0 0 14px; font-size: 12.5px; line-height: 1.7"
     >
-      左侧是没有分配的菜单与按钮，拖到右侧即可添加，也可以点「+」；添加子项会自动带上父级。
-      右侧点「×」移除，移除父级会一并移除其下所有子项。
+      左侧拖到右侧即可分配；拖回左侧或点「×」移除。父级会随子项自动带出/移除。
     </p>
 
     <div v-loading="loading" class="assign-grid">
-      <section class="assign-pane">
+      <section class="assign-pane" :class="{ 'is-drop-target': dragging }">
         <header class="assign-head">
           <span class="lr-strong">可分配</span>
           <span class="lr-muted" style="font-size: 11.5px">
@@ -265,43 +279,40 @@ watch(search, syncLists);
         <draggable
           v-model="available"
           class="assign-list"
-          :group="{ name: 'menus', pull: 'clone', put: false }"
-          :sort="false"
+          :group="{ name: 'menus', pull: 'clone', put: true }"
           :clone="item => item"
+          :sort="false"
           item-key="id"
-          :animation="140"
+          :animation="160"
           :force-fallback="true"
           fallback-class="assign-ghost"
+          ghost-class="assign-card-ghost"
+          chosen-class="assign-card-chosen"
+          @change="onAvailableChange"
+          @start="dragging = true"
+          @end="dragging = false"
         >
           <template #item="{ element }">
-            <div
-              class="assign-item"
-              :style="{ paddingLeft: `${10 + element.depth * 14}px` }"
-            >
-              <span class="assign-name">
+            <div class="assign-card">
+              <span class="assign-drag" aria-hidden="true">
+                <el-icon :size="13"><Rank /></el-icon>
+              </span>
+              <div class="assign-main">
                 <span
-                  class="lr-chip"
-                  :style="{
-                    '--chip-color':
-                      element.menuType === 3
-                        ? '#8b5cf6'
-                        : element.menuType === 1
-                          ? '#64748b'
-                          : '#4f46e5',
-                    '--chip-bg':
-                      element.menuType === 3
-                        ? 'rgb(139 92 246 / 10%)'
-                        : element.menuType === 1
-                          ? 'rgb(100 116 139 / 10%)'
-                          : 'rgb(79 70 229 / 10%)'
-                  }"
+                  class="lr-chip assign-badge"
+                  :class="`is-type-${element.menuType}`"
                 >
                   {{ TYPE_LABELS[element.menuType] || element.menuType }}
                 </span>
-                {{ element.meta?.title || element.name }}
-              </span>
+                <span
+                  class="assign-name"
+                  :title="element.meta?.title || element.name"
+                >
+                  {{ element.meta?.title || element.name }}
+                </span>
+              </div>
               <button
-                class="assign-add"
+                class="assign-action"
                 type="button"
                 title="添加"
                 @click="addMenu(element)"
@@ -318,7 +329,10 @@ watch(search, syncLists);
         />
       </section>
 
-      <section class="assign-pane assign-pane-target">
+      <section
+        class="assign-pane assign-pane-target"
+        :class="{ 'is-drop-target': dragging }"
+      >
         <header class="assign-head">
           <span class="lr-strong">已分配</span>
           <span class="lr-muted" style="font-size: 11.5px">
@@ -327,33 +341,44 @@ watch(search, syncLists);
         </header>
         <div class="assign-search">
           <span class="lr-muted" style="font-size: 11.5px">
-            按树形顺序展示，父级会随子项自动添加
+            父级会随子项自动带出
           </span>
         </div>
         <draggable
           v-model="assigned"
           class="assign-list"
           :group="{ name: 'menus', pull: true, put: true }"
-          :sort="false"
           item-key="id"
-          :animation="140"
+          :animation="160"
           :force-fallback="true"
           fallback-class="assign-ghost"
+          ghost-class="assign-card-ghost"
+          chosen-class="assign-card-chosen"
           @change="onAssignedChange"
+          @start="dragging = true"
+          @end="dragging = false"
         >
           <template #item="{ element }">
-            <div
-              class="assign-item is-assigned"
-              :style="{ paddingLeft: `${10 + element.depth * 14}px` }"
-            >
-              <span class="assign-name">
-                <span class="assign-type">{{
-                  TYPE_LABELS[element.menuType] || element.menuType
-                }}</span>
-                {{ element.meta?.title || element.name }}
+            <div class="assign-card is-assigned">
+              <span class="assign-drag" aria-hidden="true">
+                <el-icon :size="13"><Rank /></el-icon>
               </span>
+              <div class="assign-main">
+                <span
+                  class="lr-chip assign-badge"
+                  :class="`is-type-${element.menuType}`"
+                >
+                  {{ TYPE_LABELS[element.menuType] || element.menuType }}
+                </span>
+                <span
+                  class="assign-name"
+                  :title="element.meta?.title || element.name"
+                >
+                  {{ element.meta?.title || element.name }}
+                </span>
+              </div>
               <button
-                class="assign-add is-remove"
+                class="assign-action is-remove"
                 type="button"
                 title="移除"
                 @click="removeMenu(element)"
@@ -391,7 +416,7 @@ watch(search, syncLists);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
-  min-height: 380px;
+  min-height: 420px;
 }
 
 .assign-pane {
@@ -402,10 +427,19 @@ watch(search, syncLists);
   background: var(--lr-surface-2);
   border: 1px solid var(--lr-line);
   border-radius: 12px;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 
 .assign-pane-target {
   background: var(--lr-surface);
+}
+
+/* 拖拽中：两栏都描边提示可落点 */
+.assign-pane.is-drop-target {
+  border-color: var(--lr-primary);
+  box-shadow: 0 0 0 3px var(--lr-primary-soft);
 }
 
 .assign-head {
@@ -425,77 +459,126 @@ watch(search, syncLists);
   overflow: auto;
 }
 
-.assign-item {
+.assign-card {
   display: flex;
   gap: 8px;
   align-items: center;
-  justify-content: space-between;
-  min-height: 34px;
-  padding: 4px 8px;
-  margin-bottom: 2px;
+  min-height: 40px;
+  padding: 6px 8px 6px 6px;
+  margin-bottom: 6px;
   font-size: 12.5px;
   color: var(--lr-ink);
   cursor: grab;
   background: var(--lr-surface);
-  border: 1px solid transparent;
-  border-radius: 8px;
+  border: 1px solid var(--lr-line);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgb(20 23 42 / 4%);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
 }
 
-.assign-item:hover {
+.assign-card:hover {
   border-color: var(--lr-line-strong);
+  box-shadow: var(--lr-shadow);
 }
 
-.assign-item.is-assigned {
+.assign-card:active {
+  cursor: grabbing;
+}
+
+.assign-card.is-assigned {
   background: var(--lr-surface-2);
 }
 
-.assign-name {
+/* 拖拽手柄：只是视觉提示，实际整卡可拖 */
+.assign-drag {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 18px;
+  height: 22px;
+  color: var(--lr-ink-4);
+}
+
+.assign-main {
   display: flex;
-  gap: 6px;
+  flex: 1;
+  gap: 7px;
   align-items: center;
   min-width: 0;
+}
+
+.assign-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.assign-type {
-  flex: 0 0 auto;
-  padding: 0 6px;
-  font-size: 10px;
-  line-height: 16px;
-  color: var(--lr-ink-3);
-  background: var(--lr-surface-soft);
-  border-radius: 4px;
+/* 类型徽标：目录灰 / 页面靛 / 按钮紫，和树形语义保持一致 */
+.assign-badge.is-type-1 {
+  --chip-color: #64748b;
+  --chip-bg: rgb(100 116 139 / 10%);
 }
 
-.assign-add {
+.assign-badge.is-type-2 {
+  --chip-color: var(--lr-primary);
+  --chip-bg: var(--lr-primary-soft);
+}
+
+.assign-badge.is-type-3 {
+  --chip-color: #8b5cf6;
+  --chip-bg: rgb(139 92 246 / 10%);
+}
+
+.assign-action {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   color: var(--lr-primary);
   cursor: pointer;
   background: var(--lr-primary-soft);
   border: 0;
   border-radius: 7px;
+  opacity: 0;
+  transition: opacity 120ms ease;
 }
 
-.assign-add.is-remove {
+.assign-card:hover .assign-action,
+.assign-card:focus-within .assign-action {
+  opacity: 1;
+}
+
+.assign-action.is-remove {
   color: var(--lr-danger);
   background: rgb(229 72 77 / 10%);
 }
 
+/* 跟随鼠标的克隆体 */
 :global(.assign-ghost) {
-  padding: 6px 10px;
+  padding: 8px 12px;
   font-size: 12.5px;
   color: var(--lr-primary);
   background: var(--lr-surface);
   border: 1px solid rgb(79 70 229 / 35%);
-  border-radius: 8px;
-  box-shadow: 0 14px 30px -18px rgb(20 23 42 / 45%);
-  opacity: 1 !important;
+  border-radius: 10px;
+  box-shadow: 0 18px 34px -20px rgb(20 23 42 / 45%);
+  opacity: 0.95 !important;
+}
+
+/* 拖动时原位置留下的占位 */
+.assign-card-ghost {
+  background: var(--lr-primary-soft);
+  border: 1px dashed var(--lr-primary);
+  box-shadow: none;
+  opacity: 0.5;
+}
+
+.assign-card-chosen {
+  box-shadow: 0 12px 26px -16px rgb(20 23 42 / 40%);
 }
 
 .assign-foot {

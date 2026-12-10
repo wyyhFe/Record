@@ -32,13 +32,16 @@ export interface TMapMarkerLayerOptions {
   }>;
 }
 
+/**
+ * InfoWindow 构造参数：**扁平**结构（map / position / content 同级）。
+ * 写成 `{ map, options: {...} }` 会让 SDK 内部读到 null，抛
+ * `Cannot read properties of null (reading 'x')`。
+ */
 export interface TMapWindowInfoOptions {
   map: TMapInstance;
-  options: {
-    position: TMapLatLng;
-    content: string;
-    offset?: { x: number; y: number };
-  };
+  position: TMapLatLng;
+  content: string;
+  offset?: { x: number; y: number };
 }
 
 export interface TMapInfoWindow {

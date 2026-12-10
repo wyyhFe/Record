@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { getDiaryMapPoints, type DiaryMapPoint } from "@/api/diary";
 import {
   loadTencentMap,
   type TMapInfoWindow,
-  type TMapInstance
+  type TMapInstance,
+  type TMapSdk
 } from "@/utils/tencent-map";
 
 defineOptions({ name: "MeFootprint" });
@@ -44,9 +45,13 @@ function popupHtml(point: DiaryMapPoint) {
   </div>`;
 }
 
-async function buildMap() {
-  if (!containerRef.value || !window.TMap) return;
-  const TMap = window.TMap;
+/**
+ * 建图。
+ * 必须等容器真正可见后再构造：腾讯 GL 地图会读 clientWidth，容器还是 display:none
+ * 时内部拿到 null，直接抛 `Cannot read properties of null (reading 'x')`。
+ */
+function buildMap(TMap: TMapSdk) {
+  if (!containerRef.value) return;
   const data = located.value;
   if (!data.length) return;
 
@@ -67,10 +72,8 @@ async function buildMap() {
 
   infoWindow = new TMap.InfoWindow({
     map,
-    options: {
-      position: new TMap.LatLng(data[0].latitude, data[0].longitude),
-      content: popupHtml(data[0])
-    }
+    position: new TMap.LatLng(data[0].latitude, data[0].longitude),
+    content: popupHtml(data[0])
   });
   infoWindow.close();
 
@@ -98,9 +101,10 @@ async function load() {
   try {
     const { code, data } = await getDiaryMapPoints();
     if (code === 0) points.value = data ?? [];
-    // 没有 key 时降级为空态，不抛错也不白屏
-    await loadTencentMap();
-    await buildMap();
+    const TMap = await loadTencentMap();
+    // 等 v-show 把画布从 display:none 切回来，否则 SDK 量不到尺寸
+    await nextTick();
+    buildMap(TMap);
   } catch (error: any) {
     const raw = String(error?.message ?? "");
     // Key 没配是部署配置问题，不是用户能修的，换成不吓人的说明

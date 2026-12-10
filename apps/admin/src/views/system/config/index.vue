@@ -6,11 +6,8 @@ import { formatDateTime } from "@/utils/format";
 import LrPage from "@/components/lr/LrPage.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import { getConfigList, saveConfigBatch, type ConfigItem } from "@/api/config";
-import { useSiteConfigStore } from "@/store/modules/siteConfig";
 
 defineOptions({ name: "SiteConfig" });
-
-const siteConfig = useSiteConfigStore();
 
 const GROUP_LABELS: Record<string, string> = {
   footer: "页脚",
@@ -46,7 +43,7 @@ async function load() {
       items.value = data ?? [];
       seedDraft();
       if (!groups.value.includes(activeGroup.value)) {
-        activeGroup.value = groups.value[0] ?? "site";
+        activeGroup.value = groups.value[0] ?? "footer";
       }
     }
   } finally {
@@ -98,8 +95,6 @@ async function save() {
       return;
     }
     message("已保存，前台会自动更新", { type: "success" });
-    // 本页立即生效，其他在线用户由轮询无感更新
-    await siteConfig.reload();
     await load();
   } catch (error: any) {
     message(userFacingError(error?.message, "保存失败，请稍后重试"), {
@@ -116,7 +111,7 @@ onMounted(load);
 <template>
   <LrPage
     title="站点配置"
-    description="保存后立即生效：本页立刻刷新，其他在线用户稍后也会自动更新。"
+    description="这里维护备案号与登录开关，保存后立即生效。"
   >
     <template #actions>
       <el-button

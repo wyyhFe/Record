@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { usePermissionStoreHook } from "@/store/modules/permission";
 import { useAppStoreHook } from "@/store/modules/app";
-import AdminNavItem from "./AdminNavItem.vue";
+import LayNavItem from "./LayNavItem.vue";
 
 defineOptions({ name: "AdminSidebar" });
 
@@ -53,7 +53,7 @@ const menus = computed<any[]>(() => {
     </div>
 
     <nav class="lr-nav">
-      <AdminNavItem
+      <LayNavItem
         v-for="item in menus"
         :key="item.path"
         :item="item"

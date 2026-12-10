@@ -1,6 +1,7 @@
 import type { Plugin } from "vite";
+import { existsSync } from "node:fs";
 import gradient from "gradient-string";
-import { getPackageSize } from "./utils.ts";
+import { getPackageSize, pathResolve } from "./utils.ts";
 import dayjs, { type Dayjs } from "dayjs";
 import duration from "dayjs/plugin/duration";
 import boxen, { type Options as BoxenOptions } from "boxen";
@@ -25,7 +26,8 @@ export function viteBuildInfo(): Plugin {
     name: "vite:buildInfo",
     configResolved(resolvedConfig) {
       config = resolvedConfig;
-      outDir = resolvedConfig.build?.outDir ?? "dist";
+      // outDir 必须转绝对路径：closeBundle 阶段 cwd 可能已不是项目根，相对路径会扫不到目录
+      outDir = pathResolve(resolvedConfig.build?.outDir ?? "dist");
     },
     buildStart() {
       console.log(boxen(welcomeMessage, boxenOptions));
@@ -36,6 +38,8 @@ export function viteBuildInfo(): Plugin {
     closeBundle() {
       if (config.command === "build") {
         endTime = dayjs(new Date());
+        // dist 可能被并发构建清空或尚未落盘，缺目录时跳过体积统计而不是抛错中断构建
+        if (!existsSync(outDir)) return;
         getPackageSize({
           folder: outDir,
           callback: (size: string) => {

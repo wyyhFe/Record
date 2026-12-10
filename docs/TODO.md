@@ -1,8 +1,11 @@
 # 待办 TODO — life-upgrade 后台迭代
 
 > 面向新会话/子代理。开工前先读根 `AGENTS.md` + `apps/admin/AGENTS.md`。
-> 分支：`feat/life-upgrade`，基线提交 `a13898f`（站点配置后台填写 + 注册入口 + 通知 SSE 推送）。
-> **未提交的本地改动**：`apps/server/src/main/resources/application-dev.yaml`（本地凭据，永不提交）。
+> 分支：`feat/life-upgrade`，基线提交 `9f24089`（彻底移除 i18n + layout 组件语义化）。
+> **未提交的本地改动**：
+> - `apps/server/src/main/resources/application-dev.yaml`（本地凭据，永不提交）
+> - SSE 推送相关（`NotificationStreamService.java` / `NotificationController.java` / `ReminderServiceImpl.java` / `JwtAuthenticationFilter.java` / `CachingRequestResponseFilter.java`）— 用户在另一个会话开发，本次不提交
+> - `apps/admin/public/logo.png`（1.3MB 图片，来源不明，永不提交）
 
 ## 当前环境状态
 
@@ -13,13 +16,28 @@
 | `GET /api/config/public` | 200，配置项由后台填写（代码不预置文案）                               |
 | 验证工具                 | Playwright MCP（浏览器已连 18848）；`ui-verify` skill 可用            |
 | 登录                     | admin 凭据由 `BOOTSTRAP_ADMIN_USERNAME/PASSWORD` 注入，当前未登录态   |
+| **已知问题**             | `pnpm build` 失败：构建后 `vite.config.ts.timestamp-*.mjs` 扫描 `dist/` 报 ENOENT |
+
+## 已知问题：pnpm build 失败
+
+**现象**：构建完成后报 `ENOENT: no such file or directory, scandir 'D:\1\Me\lifeRecord-multi\apps\admin\dist'`。
+
+**分析**：`vite.config.ts` 被编译成 `node_modules/.vite-temp/vite.config.ts.timestamp-*.mjs`，其中有代码在构建后扫描 `dist/` 目录，但该目录此时已被 `rimraf dist` 删除或尚未生成。可能是 `version-rocket` 插件或 CDN 回退逻辑。
+
+**定位**：
+- 查 `vite.config.ts` / `build/plugins.ts` 里是否有 `closeBundle` / `writeBundle` 钩子扫 `dist/`
+- 或 `version-rocket` 的 `checkVersion` 逻辑
+
+**建议修复**：
+- 临时绕过：`mkdir -p dist && pnpm build`（先创建空 dist 目录）
+- 根本修复：在扫描 `dist/` 前加 `fs.existsSync` 判断，或改用 `buildEnd` / `closeBundle` 钩子确保目录已生成
 
 ## 并行开发规约
 
-每个 workstream = 一个独立 git worktree + 独立分支（从 `a13898f` 切）：
+每个 workstream = 一个独立 git worktree + 独立分支（从 `9f24089` 切）：
 
 ```bash
-git worktree add .claude/worktrees/<branch-name> -b <branch-name> a13898f
+git worktree add .claude/worktrees/<branch-name> -b <branch-name> 9f24089
 ```
 
 - 每个 workstream **只改自己范围内**的文件（下方已标互斥范围）。

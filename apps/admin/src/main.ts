@@ -9,6 +9,7 @@ import { useVxeTable } from "@/plugins/vxeTable";
 import { useElementPlus } from "@/plugins/elementPlus";
 import { injectResponsiveStorage } from "@/utils/responsive";
 import { setupTheme } from "@/composables/useTheme";
+import { useSiteConfigStore } from "@/store/modules/siteConfig";
 
 import Table from "@pureadmin/table";
 import PureDescriptions from "@pureadmin/descriptions";
@@ -61,6 +62,9 @@ app.use(VueTippy);
 
 getPlatformConfig(app).then(async config => {
   setupStore(app);
+  // 备案号 / 登录开关等配置在挂载前拉一次；接口失败不影响启动
+  const siteConfig = useSiteConfigStore();
+  await siteConfig.load();
   app.use(router);
   await router.isReady();
   injectResponsiveStorage(app, config);
@@ -72,4 +76,6 @@ getPlatformConfig(app).then(async config => {
     .use(PureDescriptions)
     .use(useEcharts);
   app.mount("#app");
+  // 备案号 / 开关改动频率低，60s 轮询即可；切回标签页立即拉一次
+  siteConfig.startPolling(60_000);
 });

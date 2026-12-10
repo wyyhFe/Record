@@ -13,9 +13,9 @@ import { useShellStoreHook } from "@/store/modules/shell";
 import { firstMenuPath } from "@/utils/menu";
 import { message } from "@/utils/message";
 import { resolveImage } from "@/utils/image";
-import NotificationBell from "@/layout/shared/NotificationBell.vue";
-import ThemeDrawer from "@/components/lr/ThemeDrawer.vue";
-import MenuSearch from "@/components/lr/MenuSearch.vue";
+import NotificationBell from "@/layout/components/lay-notice/index.vue";
+import ThemeDrawer from "@/layout/components/lay-setting/index.vue";
+import MenuSearch from "@/layout/components/lay-search/index.vue";
 
 defineOptions({ name: "AdminTopbar" });
 

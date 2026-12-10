@@ -2,11 +2,11 @@
 import { computed } from "vue";
 import { useAppStoreHook } from "@/store/modules/app";
 import { useUiSettings } from "@/composables/useUiSettings";
-import AdminSidebar from "./AdminSidebar.vue";
-import AdminTopbar from "./AdminTopbar.vue";
-import AdminTopNav from "./AdminTopNav.vue";
-import AdminTags from "./AdminTags.vue";
-import AppFooter from "@/layout/shared/AppFooter.vue";
+import AdminSidebar from "../components/lay-sidebar/index.vue";
+import AdminTopbar from "../components/lay-navbar/index.vue";
+import AdminTopNav from "../components/lay-navbar/LayNavTop.vue";
+import AdminTags from "../components/lay-tag/index.vue";
+import AppFooter from "../components/lay-footer/index.vue";
 
 defineOptions({ name: "AdminShell" });
 

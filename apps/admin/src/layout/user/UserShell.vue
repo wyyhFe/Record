@@ -7,12 +7,12 @@ import { usePermissionStoreHook } from "@/store/modules/permission";
 import { useShellStoreHook } from "@/store/modules/shell";
 import { useLoggedIn } from "@/composables/useLoggedIn";
 import LrIcon from "@/components/lr/LrIcon.vue";
-import NotificationBell from "@/layout/shared/NotificationBell.vue";
-import UserMenu from "@/layout/shared/UserMenu.vue";
+import NotificationBell from "@/layout/components/lay-notice/index.vue";
+import UserMenu from "@/layout/components/lay-notice/UserMenu.vue";
 import LoginDialog from "@/components/lr/LoginDialog.vue";
-import ThemeDrawer from "@/components/lr/ThemeDrawer.vue";
-import MenuSearch from "@/components/lr/MenuSearch.vue";
-import AppFooter from "@/layout/shared/AppFooter.vue";
+import ThemeDrawer from "@/layout/components/lay-setting/index.vue";
+import MenuSearch from "@/layout/components/lay-search/index.vue";
+import AppFooter from "@/layout/components/lay-footer/index.vue";
 
 defineOptions({ name: "UserShell" });
 

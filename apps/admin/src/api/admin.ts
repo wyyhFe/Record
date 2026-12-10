@@ -1,5 +1,11 @@
 import { http } from "@/utils/http";
-import type { ApiResult, PageResult, DiaryVO, TagRef } from "./diary";
+import type {
+  ApiResult,
+  PageResult,
+  DiaryVO,
+  DiarySaveRequest,
+  TagRef
+} from "./diary";
 import type { CheckinRecordVO, CheckinTaskVO } from "./checkin";
 import type { LedgerBookVO, LedgerEntryVO } from "./ledger";
 import type { MemorialVO } from "./memorial";
@@ -70,6 +76,29 @@ export const deleteAdminDiary = (
 ) => {
   return http.request<ApiResult<void>>("delete", `/admin/diaries/${id}`, {
     params: { accountId }
+  });
+};
+
+/** 跨账号新建日记（管理员/编辑者代账号写） */
+export const createAdminDiary = (
+  accountId: string | number,
+  data: DiarySaveRequest
+) => {
+  return http.request<ApiResult<DiaryVO>>("post", "/admin/diaries", {
+    params: { accountId },
+    data
+  });
+};
+
+/** 跨账号更新日记 */
+export const updateAdminDiary = (
+  accountId: string | number,
+  id: string | number,
+  data: DiarySaveRequest
+) => {
+  return http.request<ApiResult<DiaryVO>>("put", `/admin/diaries/${id}`, {
+    params: { accountId },
+    data
   });
 };
 

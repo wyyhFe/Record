@@ -40,6 +40,31 @@ export type DiaryVO = {
   ageLabel?: string;
 };
 
+/** 定位信息，对齐后端 DiaryLocationDTO */
+export type DiaryLocationInput = {
+  locationName?: string;
+  address?: string;
+  province?: string;
+  city?: string;
+  district?: string;
+  latitude?: number;
+  longitude?: number;
+  sourceType?: number;
+};
+
+/** 附件，对齐后端 DiaryMediaDTO */
+export type DiaryMediaInput = {
+  mediaType: string;
+  filePath: string;
+  sortOrder?: number;
+};
+
+/**
+ * 创建/更新日记请求体。
+ *
+ * 后端 update 是「先删后插」：mediaList / tagIds 传 null 会把已有的清空，
+ * 因此编辑时必须把原有附件与标签一起回传。
+ */
 export type DiarySaveRequest = {
   title: string;
   content: string;
@@ -47,7 +72,8 @@ export type DiarySaveRequest = {
   weather?: string;
   mood?: string;
   visibility?: number;
-  locationName?: string;
+  location?: DiaryLocationInput;
+  mediaList?: DiaryMediaInput[];
   tagIds?: Array<number | string>;
 };
 

@@ -14,6 +14,8 @@ import com.record.modules.checkin.model.dto.CreateCheckinTaskRequest;
 import com.record.modules.checkin.model.vo.CheckinRecordVO;
 import com.record.modules.checkin.model.vo.CheckinTaskVO;
 import com.record.modules.checkin.service.CheckinService;
+import com.record.modules.diary.model.dto.CreateDiaryRequest;
+import com.record.modules.diary.model.dto.UpdateDiaryRequest;
 import com.record.modules.diary.model.vo.DiaryVO;
 import com.record.modules.diary.service.DiaryService;
 import com.record.modules.ledger.model.dto.CreateBookRequest;
@@ -146,6 +148,25 @@ public class AdminDataController {
     @GetMapping("/diaries/{id}")
     public ApiResponse<DiaryVO> diaryDetail(@RequestParam Long accountId, @PathVariable Long id) {
         return ApiResponse.success(diaryService.detail(accountId, id));
+    }
+
+    /**
+     * 代账号新建日记。管理台写日记的入口（/diary/edit?accountId=）走这里，
+     * 与 C 端 /diaries/create 的区别只是账号来自查询参数而不是登录态。
+     */
+    @Operation(summary = "代账号新建日记")
+    @PostMapping("/diaries")
+    public ApiResponse<DiaryVO> createDiary(@RequestParam Long accountId,
+                                            @Valid @RequestBody CreateDiaryRequest request) {
+        return ApiResponse.success(diaryService.create(accountId, request));
+    }
+
+    @Operation(summary = "代账号更新日记")
+    @PutMapping("/diaries/{id}")
+    public ApiResponse<DiaryVO> updateDiary(@RequestParam Long accountId,
+                                            @PathVariable Long id,
+                                            @Valid @RequestBody UpdateDiaryRequest request) {
+        return ApiResponse.success(diaryService.update(accountId, id, request));
     }
 
     @Operation(summary = "删除日记（进回收站）")

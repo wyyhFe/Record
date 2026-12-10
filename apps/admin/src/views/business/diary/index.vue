@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { Search, Refresh } from "@element-plus/icons-vue";
+import { useRouter } from "vue-router";
+import { Plus, Refresh, Search } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
 import { confirmAction } from "@/utils/confirm";
@@ -9,6 +10,7 @@ import { markdownExcerpt } from "@/utils/markdown";
 import { resolveImage } from "@/utils/image";
 import { useTheme } from "@/composables/useTheme";
 import LrPage from "@/components/lr/LrPage.vue";
+import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
 import MarkdownPreview from "@/components/markdown-editor/MarkdownPreview.vue";
@@ -24,6 +26,7 @@ import { useAdminList } from "@/composables/useAdminList";
 
 defineOptions({ name: "DiaryManage" });
 
+const router = useRouter();
 const { isDark } = useTheme();
 
 const {
@@ -89,6 +92,23 @@ async function openDetail(row: any) {
   }
 }
 
+/** 编写走独立页面，跨账号模式由 accountId 查询参数带入 */
+function openCreate() {
+  if (!accountId.value) {
+    message("请先选择账号", { type: "warning" });
+    return;
+  }
+  router.push({ path: "/diary/edit", query: { accountId: accountId.value } });
+}
+
+function openEdit(row: any) {
+  if (!accountId.value) return;
+  router.push({
+    path: "/diary/edit",
+    query: { accountId: accountId.value, id: String(row.id) }
+  });
+}
+
 async function remove(row: any) {
   const ok = await confirmAction(
     `删除《${row.title}》后将进入该账号的回收站。`,
@@ -112,145 +132,159 @@ async function remove(row: any) {
 <template>
   <LrPage title="日记管理" accent="var(--lr-diary)">
     <section class="lr-surface">
-      <div class="lr-toolbar">
-        <LrAccountSelect v-model="accountId" />
-        <el-input
-          v-model="filters.keyword"
-          placeholder="搜索标题或正文"
-          clearable
-          style="width: 220px"
-          @keyup.enter="search"
-        />
-        <el-select
-          v-model="filters.visibility"
-          placeholder="可见范围"
-          clearable
-          style="width: 140px"
-        >
-          <el-option label="仅自己" :value="1" />
-          <el-option label="共享" :value="2" />
-          <el-option label="公开" :value="3" />
-        </el-select>
-        <el-button type="primary" :icon="Search" @click="search"
-          >查询</el-button
-        >
-        <el-button :icon="Refresh" @click="reset">重置</el-button>
-        <span class="lr-toolbar-spacer" />
-        <span class="lr-muted lr-num" style="font-size: 12px"
-          >共 {{ total }} 条</span
-        >
-      </div>
+      <LrTable :data="rows" :loading="loading" style="width: 100%">
+        <template #toolbar>
+          <LrAccountSelect v-model="accountId" />
+          <el-input
+            v-model="filters.keyword"
+            placeholder="搜索标题或正文"
+            clearable
+            style="width: 220px"
+            @keyup.enter="search"
+          />
+          <el-select
+            v-model="filters.visibility"
+            placeholder="可见范围"
+            clearable
+            style="width: 140px"
+          >
+            <el-option label="仅自己" :value="1" />
+            <el-option label="共享" :value="2" />
+            <el-option label="公开" :value="3" />
+          </el-select>
+          <el-button type="primary" :icon="Search" @click="search"
+            >查询</el-button
+          >
+          <el-button :icon="Refresh" @click="reset">重置</el-button>
+          <span class="lr-toolbar-spacer" />
+          <span class="lr-muted lr-num" style="font-size: 12px"
+            >共 {{ total }} 条</span
+          >
+          <el-button
+            v-perms="'diary:create'"
+            type="primary"
+            :icon="Plus"
+            @click="openCreate"
+          >
+            写日记
+          </el-button>
+        </template>
 
-      <div class="lr-table-wrap">
-        <el-table v-loading="loading" :data="rows" style="width: 100%">
-          <template #empty>
-            <LrEmpty
-              title="没有匹配的日记"
-              description="换一个关键词或可见范围试试；也可以先确认账号是否正确。"
-            />
+        <template #empty>
+          <LrEmpty
+            title="没有匹配的日记"
+            description="换一个关键词或可见范围试试；也可以先确认账号是否正确。"
+          />
+        </template>
+
+        <el-table-column label="记录日期" width="118">
+          <template #default="{ row }">
+            <span class="lr-num">{{ formatDate(row.recordDate) }}</span>
           </template>
+        </el-table-column>
 
-          <el-table-column label="记录日期" width="118">
-            <template #default="{ row }">
-              <span class="lr-num">{{ formatDate(row.recordDate) }}</span>
-            </template>
-          </el-table-column>
+        <el-table-column label="日记" min-width="300">
+          <template #default="{ row }">
+            <div class="diary-cell" @click="openDetail(row)">
+              <span class="diary-title">{{ row.title }}</span>
+              <span class="diary-excerpt">{{
+                markdownExcerpt(row.content, 120)
+              }}</span>
+            </div>
+          </template>
+        </el-table-column>
 
-          <el-table-column label="日记" min-width="300">
-            <template #default="{ row }">
-              <div class="diary-cell" @click="openDetail(row)">
-                <span class="diary-title">{{ row.title }}</span>
-                <span class="diary-excerpt">{{
-                  markdownExcerpt(row.content, 120)
-                }}</span>
-              </div>
-            </template>
-          </el-table-column>
+        <el-table-column label="心情" width="86">
+          <template #default="{ row }">
+            <span class="lr-muted">{{ moodLabel(row.mood) }}</span>
+          </template>
+        </el-table-column>
 
-          <el-table-column label="心情" width="86">
-            <template #default="{ row }">
-              <span class="lr-muted">{{ moodLabel(row.mood) }}</span>
-            </template>
-          </el-table-column>
+        <el-table-column label="可见" width="94">
+          <template #default="{ row }">
+            <span
+              class="lr-chip"
+              :style="{
+                '--chip-color':
+                  row.visibility === 3 ? '#0e9f6e' : 'var(--lr-ink-2)',
+                '--chip-bg':
+                  row.visibility === 3
+                    ? 'rgb(14 159 110 / 10%)'
+                    : 'var(--lr-surface-soft)'
+              }"
+            >
+              {{ visibilityLabel(row.visibility) }}
+            </span>
+          </template>
+        </el-table-column>
 
-          <el-table-column label="可见" width="94">
-            <template #default="{ row }">
+        <el-table-column label="标签" min-width="150">
+          <template #default="{ row }">
+            <div
+              v-if="tagsOf(row).length"
+              style="display: flex; flex-wrap: wrap; gap: 4px"
+            >
               <span
+                v-for="tag in tagsOf(row)"
+                :key="tag.id"
                 class="lr-chip"
                 :style="{
-                  '--chip-color':
-                    row.visibility === 3 ? '#0e9f6e' : 'var(--lr-ink-2)',
-                  '--chip-bg':
-                    row.visibility === 3
-                      ? 'rgb(14 159 110 / 10%)'
-                      : 'var(--lr-surface-soft)'
+                  '--chip-color': tag.color || 'var(--lr-ink-2)',
+                  '--chip-bg': `${tag.color || '#64748b'}14`
                 }"
               >
-                {{ visibilityLabel(row.visibility) }}
+                {{ tag.name }}
               </span>
-            </template>
-          </el-table-column>
+            </div>
+            <span v-else class="lr-muted">—</span>
+          </template>
+        </el-table-column>
 
-          <el-table-column label="标签" min-width="150">
-            <template #default="{ row }">
-              <div
-                v-if="tagsOf(row).length"
-                style="display: flex; flex-wrap: wrap; gap: 4px"
-              >
-                <span
-                  v-for="tag in tagsOf(row)"
-                  :key="tag.id"
-                  class="lr-chip"
-                  :style="{
-                    '--chip-color': tag.color || 'var(--lr-ink-2)',
-                    '--chip-bg': `${tag.color || '#64748b'}14`
-                  }"
-                >
-                  {{ tag.name }}
-                </span>
-              </div>
-              <span v-else class="lr-muted">—</span>
-            </template>
-          </el-table-column>
+        <el-table-column label="互动" width="110">
+          <template #default="{ row }">
+            <span class="lr-muted lr-num" style="font-size: 12px">
+              {{ row.likeCount ?? 0 }} 赞 · {{ row.commentCount ?? 0 }} 评
+            </span>
+          </template>
+        </el-table-column>
 
-          <el-table-column label="互动" width="110">
-            <template #default="{ row }">
-              <span class="lr-muted lr-num" style="font-size: 12px">
-                {{ row.likeCount ?? 0 }} 赞 · {{ row.commentCount ?? 0 }} 评
-              </span>
-            </template>
-          </el-table-column>
+        <el-table-column label="操作" width="176" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openDetail(row)">
+              详情
+            </el-button>
+            <el-button
+              v-perms="'diary:create'"
+              link
+              type="primary"
+              @click="openEdit(row)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-perms="'diary:delete'"
+              link
+              type="danger"
+              @click="remove(row)"
+            >
+              删除
+            </el-button>
+          </template>
+        </el-table-column>
 
-          <el-table-column label="操作" width="132" fixed="right">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="openDetail(row)">
-                详情
-              </el-button>
-              <el-button
-                v-perms="'diary:delete'"
-                link
-                type="danger"
-                @click="remove(row)"
-              >
-                删除
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
-
-      <div style="display: flex; justify-content: flex-end; padding: 0 14px">
-        <el-pagination
-          :current-page="current"
-          :page-size="size"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next"
-          background
-          @current-change="pageChange"
-          @size-change="sizeChange"
-        />
-      </div>
+        <template #pagination>
+          <el-pagination
+            :current-page="current"
+            :page-size="size"
+            :total="total"
+            :page-sizes="[10, 20, 50]"
+            layout="total, sizes, prev, pager, next"
+            background
+            @current-change="pageChange"
+            @size-change="sizeChange"
+          />
+        </template>
+      </LrTable>
 
       <p
         v-if="error"

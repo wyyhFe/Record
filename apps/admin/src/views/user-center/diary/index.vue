@@ -1,30 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import { Plus, Search } from "@element-plus/icons-vue";
-import dayjs from "dayjs";
 import { message } from "@/utils/message";
-import { userFacingError } from "@/utils/errors";
 import { confirmAction } from "@/utils/confirm";
 import { formatDate, visibilityLabel } from "@/utils/format";
 import { markdownExcerpt } from "@/utils/markdown";
-import { resolveImage } from "@/utils/image";
-import { useTheme } from "@/composables/useTheme";
-import LrIcon from "@/components/lr/LrIcon.vue";
-import MarkdownEditor from "@/components/markdown-editor/MarkdownEditor.vue";
-import MarkdownPreview from "@/components/markdown-editor/MarkdownPreview.vue";
-import {
-  getDiaryList,
-  getDiaryDetail,
-  createDiary,
-  updateDiary,
-  deleteDiary,
-  type DiaryVO
-} from "@/api/diary";
+import { getDiaryList, deleteDiary, type DiaryVO } from "@/api/diary";
 import { getTagList, type TagVO } from "@/api/tags";
 
 defineOptions({ name: "MeDiary" });
 
-const { isDark } = useTheme();
+const router = useRouter();
 
 const loading = ref(false);
 const rows = ref<DiaryVO[]>([]);
@@ -78,103 +65,17 @@ function tagsOf(row: DiaryVO) {
     .filter(Boolean) as TagVO[];
 }
 
-// ==================== 详情 ====================
-
-const detailVisible = ref(false);
-const detailLoading = ref(false);
-const detail = ref<DiaryVO | null>(null);
-
-async function openDetail(row: DiaryVO) {
-  detailVisible.value = true;
-  detailLoading.value = true;
-  detail.value = null;
-  try {
-    const { code, data } = await getDiaryDetail(row.id);
-    if (code === 0) detail.value = data;
-  } finally {
-    detailLoading.value = false;
-  }
+// 编写与详情都是独立页面，列表只负责跳转
+function openCreate() {
+  router.push("/me/diary/edit");
 }
 
-// ==================== 编辑 ====================
-
-const editorVisible = ref(false);
-const saving = ref(false);
-const isEdit = ref(false);
-const form = reactive({
-  id: "" as string | number,
-  title: "",
-  content: "",
-  recordDate: dayjs().format("YYYY-MM-DD"),
-  mood: "",
-  visibility: 1,
-  tagIds: [] as Array<number | string>
-});
-
-const MOODS = [
-  { value: "😀", label: "开心" },
-  { value: "😌", label: "平静" },
-  { value: "😴", label: "疲惫" },
-  { value: "😢", label: "低落" },
-  { value: "🤩", label: "兴奋" },
-  { value: "😰", label: "焦虑" }
-];
-
-function openCreate() {
-  isEdit.value = false;
-  form.id = "";
-  form.title = "";
-  form.content = "";
-  form.recordDate = dayjs().format("YYYY-MM-DD");
-  form.mood = "";
-  form.visibility = 1;
-  form.tagIds = [];
-  editorVisible.value = true;
+function openDetail(row: DiaryVO) {
+  router.push(`/me/diary/detail/${row.id}`);
 }
 
 function openEdit(row: DiaryVO) {
-  isEdit.value = true;
-  form.id = row.id;
-  form.title = row.title;
-  form.content = row.content;
-  form.recordDate = row.recordDate;
-  form.mood = row.mood ?? "";
-  form.visibility = Number(row.visibility ?? 1);
-  form.tagIds = (row.tagIds ?? []).map(id => id);
-  editorVisible.value = true;
-  detailVisible.value = false;
-}
-
-async function save() {
-  if (!form.title.trim() || !form.content.trim()) {
-    message("标题和正文都要写一点", { type: "warning" });
-    return;
-  }
-  saving.value = true;
-  const payload = {
-    title: form.title.trim(),
-    content: form.content,
-    recordDate: form.recordDate,
-    mood: form.mood || undefined,
-    visibility: form.visibility,
-    tagIds: form.tagIds
-  };
-  try {
-    const res = isEdit.value
-      ? await updateDiary(form.id, payload)
-      : await createDiary(payload);
-    if (res.code === 0) {
-      message(isEdit.value ? "日记已更新" : "日记已保存", { type: "success" });
-      editorVisible.value = false;
-      load();
-    } else {
-      message(userFacingError(res.message, "保存失败，请检查填写内容后重试"), {
-        type: "error"
-      });
-    }
-  } finally {
-    saving.value = false;
-  }
+  router.push({ path: "/me/diary/edit", query: { id: String(row.id) } });
 }
 
 async function remove(row: DiaryVO) {
@@ -187,7 +88,6 @@ async function remove(row: DiaryVO) {
   const { code } = await deleteDiary(row.id);
   if (code === 0) {
     message("已移入回收站", { type: "success" });
-    detailVisible.value = false;
     load();
   }
 }
@@ -287,158 +187,6 @@ onMounted(async () => {
         />
       </div>
     </div>
-
-    <el-drawer v-model="detailVisible" size="540px" title="日记详情">
-      <div v-loading="detailLoading" style="min-height: 180px">
-        <template v-if="detail">
-          <div
-            class="lc-muted lr-num"
-            style="font-size: 12.5px; color: var(--lr-ink-3)"
-          >
-            {{ formatDate(detail.recordDate) }} ·
-            {{ visibilityLabel(detail.visibility) }}
-            <template v-if="detail.locationName">
-              · {{ detail.locationName }}</template
-            >
-          </div>
-          <h2
-            style="
-              margin: 8px 0 0;
-              font-size: 22px;
-              font-weight: 650;
-              letter-spacing: -0.01em;
-            "
-          >
-            {{ detail.title }}
-          </h2>
-          <div
-            style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px"
-          >
-            <span v-if="detail.mood" class="diary-mood">{{ detail.mood }}</span>
-            <span
-              v-for="tag in (detail.tagIds ?? [])
-                .map(id => tagMap.get(String(id)))
-                .filter(Boolean) as TagVO[]"
-              :key="tag.id"
-              class="uc-pill"
-              :style="{
-                '--pill-color': tag.color || 'var(--lr-ink-2)',
-                '--pill-bg': `${tag.color || '#64748b'}14`
-              }"
-            >
-              {{ tag.name }}
-            </span>
-          </div>
-          <div class="diary-detail-content">
-            <MarkdownPreview :content="detail.content" :dark="isDark" />
-          </div>
-          <div
-            v-if="detail.mediaPaths?.length"
-            style="
-              display: grid;
-              grid-template-columns: repeat(2, 1fr);
-              gap: 10px;
-              margin-top: 16px;
-            "
-          >
-            <el-image
-              v-for="path in detail.mediaPaths"
-              :key="path"
-              :src="resolveImage(path)"
-              :preview-src-list="detail.mediaPaths.map(resolveImage)"
-              preview-teleported
-              fit="cover"
-              style="width: 100%; aspect-ratio: 1; border-radius: 12px"
-            />
-          </div>
-          <div style="display: flex; gap: 10px; margin-top: 22px">
-            <el-button type="primary" round @click="openEdit(detail)"
-              >编辑</el-button
-            >
-            <el-button round @click="detailVisible = false">关闭</el-button>
-          </div>
-        </template>
-      </div>
-    </el-drawer>
-
-    <el-drawer
-      v-model="editorVisible"
-      size="760px"
-      :title="isEdit ? '编辑日记' : '写日记'"
-    >
-      <el-form label-position="top">
-        <el-form-item label="标题">
-          <el-input
-            v-model="form.title"
-            maxlength="80"
-            placeholder="今天想记下什么"
-          />
-        </el-form-item>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
-          <el-form-item label="日期">
-            <el-date-picker
-              v-model="form.recordDate"
-              type="date"
-              value-format="YYYY-MM-DD"
-              style="width: 100%"
-            />
-          </el-form-item>
-          <el-form-item label="可见范围">
-            <el-select v-model="form.visibility" style="width: 100%">
-              <el-option label="仅自己" :value="1" />
-              <el-option label="共享" :value="2" />
-              <el-option label="公开" :value="3" />
-            </el-select>
-          </el-form-item>
-        </div>
-        <el-form-item label="心情">
-          <div style="display: flex; flex-wrap: wrap; gap: 8px">
-            <button
-              v-for="mood in MOODS"
-              :key="mood.value"
-              type="button"
-              class="mood-chip"
-              :class="{ 'is-active': form.mood === mood.value }"
-              @click="form.mood = form.mood === mood.value ? '' : mood.value"
-            >
-              <span>{{ mood.value }}</span
-              >{{ mood.label }}
-            </button>
-          </div>
-        </el-form-item>
-        <el-form-item label="标签">
-          <el-select
-            v-model="form.tagIds"
-            multiple
-            collapse-tags
-            placeholder="选择标签"
-            style="width: 100%"
-          >
-            <el-option
-              v-for="tag in tags"
-              :key="tag.id"
-              :label="tag.name"
-              :value="tag.id"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="正文">
-          <div class="diary-editor">
-            <MarkdownEditor
-              v-model="form.content"
-              :dark="isDark"
-              placeholder="慢慢写，不用着急。支持 Markdown 语法。"
-            />
-          </div>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="editorVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save">
-          {{ isEdit ? "保存修改" : "保存日记" }}
-        </el-button>
-      </template>
-    </el-drawer>
   </div>
 </template>
 
@@ -507,65 +255,6 @@ onMounted(async () => {
 
 .diary-mood {
   font-size: 15px;
-}
-
-.diary-detail-content {
-  padding-top: 18px;
-  margin-top: 18px;
-  color: var(--lr-ink);
-  border-top: 1px solid var(--lr-line);
-}
-
-/* MarkdownPreview 自带 24/32 的阅读器留白，抽屉里收掉，交给外层控制 */
-.diary-detail-content :deep(.markdown-preview) {
-  padding: 0;
-}
-
-.diary-editor {
-  width: 100%;
-  height: 300px;
-}
-
-/* 编辑器组件自身的边框/工具栏色是写死的浅色，这里跟随设计 token，深色下才不会突兀 */
-.diary-editor :deep(.markdown-editor) {
-  border-color: var(--lr-line-strong);
-  border-radius: var(--lr-radius-sm);
-}
-
-.diary-editor :deep(.editor-toolbar) {
-  background: var(--lr-surface-2);
-  border-bottom-color: var(--lr-line);
-}
-
-.diary-editor :deep(.editor-toolbar button),
-.diary-editor :deep(.toolbar-btn) {
-  color: var(--lr-ink-2);
-}
-
-.diary-editor :deep(.editor-toolbar button:hover),
-.diary-editor :deep(.toolbar-btn:hover) {
-  color: var(--lr-primary);
-  background: var(--lr-primary-soft);
-}
-
-.mood-chip {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  height: 32px;
-  padding: 0 12px;
-  font-size: 12.5px;
-  color: var(--lr-ink-2);
-  cursor: pointer;
-  background: var(--lr-surface-soft);
-  border: 1px solid transparent;
-  border-radius: 999px;
-}
-
-.mood-chip.is-active {
-  color: var(--lr-primary);
-  background: var(--lr-primary-soft);
-  border-color: rgb(79 70 229 / 25%);
 }
 
 @media (width <= 900px) {

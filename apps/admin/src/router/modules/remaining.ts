@@ -65,6 +65,48 @@ export default [
       showLink: false
     }
   },
+  // 日记编写：独立整页（C 端与管理台共用同一个组件），靠 accountId 查询参数切模式。
+  // 挂在 Layout 下才能保留壳层；showLink:false 让它不进菜单与标签条。
+  {
+    path: "/diary-page",
+    component: Layout,
+    meta: {
+      title: "日记",
+      showLink: false
+    },
+    children: [
+      {
+        path: "/me/diary/edit",
+        name: "MeDiaryEdit",
+        component: () => import("@/views/diary-editor/index.vue"),
+        meta: {
+          title: "写日记",
+          showLink: false,
+          layout: "user"
+        }
+      },
+      {
+        path: "/me/diary/detail/:id",
+        name: "MeDiaryDetail",
+        component: () => import("@/views/diary-detail/index.vue"),
+        meta: {
+          title: "日记详情",
+          showLink: false,
+          layout: "user"
+        }
+      },
+      {
+        path: "/diary/edit",
+        name: "AdminDiaryEdit",
+        component: () => import("@/views/diary-editor/index.vue"),
+        meta: {
+          title: "写日记",
+          showLink: false,
+          layout: "admin"
+        }
+      }
+    ]
+  },
   // 下面是一个无layout菜单的例子（一个全屏空白页面），因为这种情况极少发生，所以只需要在前端配置即可（配置路径：src/router/modules/remaining.ts）
   {
     path: "/empty",

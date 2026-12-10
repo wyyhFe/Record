@@ -140,12 +140,23 @@ git worktree add .claude/worktrees/<branch-name> -b <branch-name> <baseline>
 
 ---
 
-## 待办：用户新提出的三项需求（尚未开工，需先出方案）
+## 待办：用户新提出的三项需求 ✅ 已完成（2026-12-10）
 
-1. **菜单分配改用拖拽组件**（参考 https://vue-draggable-plus.pages.dev/en/demo/tow-list/）：
-   管理后台「角色 → 分配菜单」当前是左右两个表格 + 穿梭，要改成双列拖拽列表，不要用表格。
-2. **日记编写改成独立页面**，不要抽屉/侧边栏；管理台与 C 端都要。
-3. **前后台功能对齐**：前台（C 端 / H5）有的功能，管理后台必须都有。
+1. **分配菜单改成 demo 风格拖拽** ✅ —— 仍是 `vuedraggable`（未新增依赖），改成卡片式双栏：
+   拖拽手柄、类型徽标、悬浮操作按钮、拖动时两栏描边、右栏可内部排序、从右栏拖回左栏即取消分配。
+2. **日记编写改独立页面** ✅ —— 新增 `views/diary-editor` + `views/diary-detail`，C 端与管理台共用，
+   带 `?accountId=` 即跨账号模式；打卡/记账/纪念日同样改成 `views/*-editor`，
+   外壳抽成 `components/lr/LrEditorPage.vue`。后端补 `POST/PUT /admin/diaries` 与
+   `PUT /admin/checkin/tasks/{id}`、`PUT /checkin/tasks/update/{id}`。
+3. **前后台功能对齐** ✅ —— C 端补 AI 对话（SSE 流式）、足迹地图（腾讯地图）、消息中心整页；
+   `SystemMenuBootstrap` 补三个 `layout=user` 菜单。
+
+**待用户操作**
+
+- **重启后端**：新的 admin 接口、菜单种子、C 端新页面路由都要后端重启后才生效。
+- **腾讯地图 Key**：填 `apps/admin/.env.development` 的 `VITE_TMAP_KEY`；留空时足迹页只显示列表。
+
+**技术债**：编辑页回填靠列表接口按 id 找（后端缺单条查询）；`MarkdownPreview` chunk 约 1.6MB。
 
 ## 永不触碰
 

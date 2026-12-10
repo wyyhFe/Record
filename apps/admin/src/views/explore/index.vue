@@ -325,10 +325,6 @@ onMounted(loadHall);
 </template>
 
 <style scoped lang="scss">
-.explore {
-  max-width: 1120px;
-}
-
 .explore-hero {
   position: relative;
   display: grid;

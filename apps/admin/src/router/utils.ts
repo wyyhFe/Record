@@ -164,7 +164,7 @@ function addPathMatch() {
       name: "PageNotFound",
       component: () => import("@/views/error/404.vue"),
       meta: {
-        title: "menus.purePageNotFound",
+        title: "页面不存在",
         showLink: false
       }
     });

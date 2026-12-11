@@ -62,7 +62,6 @@ onMounted(load);
   <div class="uc-page">
     <div class="uc-page-head">
       <div>
-        <h1 class="uc-title">消息中心</h1>
         <p class="uc-subtitle">提醒、月报与纪念日通知都会汇总在这里。</p>
       </div>
       <el-button v-if="hasUnread" round @click="readAll">全部已读</el-button>

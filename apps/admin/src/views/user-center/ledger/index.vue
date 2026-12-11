@@ -192,7 +192,6 @@ onMounted(async () => {
   <div class="uc-page">
     <div class="uc-page-head">
       <div>
-        <h1 class="uc-title">记账</h1>
         <p class="uc-subtitle">看清楚钱去了哪里，也记得留一点给未来。</p>
       </div>
       <div class="lr-row lr-gap-10" style="flex-wrap: wrap">

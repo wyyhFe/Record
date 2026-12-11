@@ -27,7 +27,6 @@ const adminMode = computed(() => Boolean(route.query.accountId));
 const accountId = ref(String(route.query.accountId ?? ""));
 const memorialId = computed(() => String(route.query.id ?? ""));
 const isEdit = computed(() => Boolean(memorialId.value));
-const isUserLayout = computed(() => (route.meta as any)?.layout === "user");
 
 const loading = ref(false);
 const saving = ref(false);
@@ -124,7 +123,6 @@ onMounted(loadDetail);
 <template>
   <LrEditorPage
     :title="isEdit ? '编辑纪念日' : '添加纪念日'"
-    :user-layout="isUserLayout"
     :loading="loading"
   >
     <template #actions>

@@ -80,18 +80,60 @@ export interface DiaryItem {
   tags?: Array<{ id: Id; name: string }>;
 }
 
-/** 足迹地图点位（GET /diaries/map-points） */
-export interface DiaryMapPoint {
+/** 足迹地图点位（GET /diaries/footprint） */
+export interface FootprintPoint {
   id: Id;
-  title: string;
-  recordDate: string;
+  title?: string;
+  recordDate?: string;
   latitude: number;
   longitude: number;
+  /** 1=当前定位（WGS-84） 2=手动填写；地图展示前按它决定是否转 GCJ-02 */
+  locationSourceType?: number;
   locationName?: string;
+  address?: string;
+  province?: string;
   city?: string;
+  district?: string;
+  /** 后端归一化后的地点键，相同即视为同一地点 */
+  placeKey?: string;
   /** 封面图（OSS 相对路径，展示时用 ossUrl 拼接） */
   coverImage?: string | null;
+  images?: string[];
+  imageCount?: number;
+  videoCount?: number;
 }
+
+/** 足迹统计：前三项是全量口径，filteredCount 是当前筛选下的日记数 */
+export interface FootprintStats {
+  locatedCount: number;
+  cityCount: number;
+  placeCount: number;
+  filteredCount: number;
+}
+
+export interface FootprintCity {
+  name: string;
+  province?: string;
+  count: number;
+}
+
+/** GET /diaries/footprint 的完整返回 */
+export interface DiaryFootprint {
+  stats: FootprintStats;
+  provinces: string[];
+  cities: FootprintCity[];
+  truncated: boolean;
+  points: FootprintPoint[];
+}
+
+/** 相册弹窗按需数据（GET /diaries/footprint/details） */
+export interface FootprintDetail {
+  id: Id;
+  excerpt?: string;
+  images?: string[];
+}
+
+export type FootprintContentType = 'ALL' | 'IMAGE' | 'VIDEO'
 
 /** 日记附件（IMAGE=1 / VIDEO=2 / AUDIO=3） */
 export interface DiaryMediaInput {

@@ -13,6 +13,7 @@ import LoginDialog from "@/components/lr/LoginDialog.vue";
 import ThemeDrawer from "@/layout/components/lay-setting/index.vue";
 import MenuSearch from "@/layout/components/lay-search/index.vue";
 import AppFooter from "@/layout/components/lay-footer/index.vue";
+import LayAiAssistant from "@/layout/components/lay-ai/index.vue";
 
 defineOptions({ name: "UserShell" });
 
@@ -30,14 +31,34 @@ const canSwitchAdmin = computed(
 );
 const loginVisible = ref(false);
 const themeVisible = ref(false);
-/** 发现页自己带页脚，壳层不再重复渲染 */
-const showFooter = computed(() => !route.path.startsWith("/explore"));
+/** 发现页自己带页脚，壳层不再重复渲染；足迹页要占满一屏，也不挂页脚 */
+const showFooter = computed(
+  () => !route.path.startsWith("/explore") && route.path !== "/me/footprint"
+);
+
+/**
+ * 右上角账号胶囊只在一级页面（列表、首页等）显示；
+ * 进入详情 / 编辑这类二级页面时隐藏，把页面顶部空间让给内容。
+ */
+const showAccountCapsule = computed(
+  () => !/\/(detail|edit)(\/|$)/.test(route.path)
+);
+
+/** AI 整页本身已经是聊天界面，不再叠一个悬浮球 */
+const showAiAssistant = computed(
+  () => loggedIn.value && route.path !== "/me/ai"
+);
 
 const navItems = computed<any[]>(() => {
   const discover = { path: "/explore", title: "发现", icon: "ep:compass" };
   if (!loggedIn.value) return [discover];
+  // AI 助手是右下角常驻悬浮窗、消息中心走账号胶囊里的通知铃，都不占侧栏位置
+  const railHidden = new Set(["/me/ai", "/me/notifications"]);
   const userMenus = (permissionStore.wholeMenus ?? []).filter(
-    (item: any) => item.meta?.layout === "user" && item.meta?.showLink !== false
+    (item: any) =>
+      item.meta?.layout === "user" &&
+      item.meta?.showLink !== false &&
+      !railHidden.has(item.path)
   );
   return [discover, ...userMenus];
 });
@@ -109,7 +130,8 @@ watch(loginVisible, value => {
     </aside>
 
     <div class="uc-main">
-      <div class="uc-account">
+      <!-- 详情/编辑这类二级页面不挂右上角胶囊，只在列表等主页面展示 -->
+      <div v-if="showAccountCapsule" class="uc-account">
         <MenuSearch mode="user" trigger-class="uc-icon-btn" />
         <button
           class="uc-icon-btn"
@@ -146,6 +168,7 @@ watch(loginVisible, value => {
       </main>
     </div>
 
+    <LayAiAssistant v-if="showAiAssistant" />
     <LoginDialog v-model="loginVisible" />
     <ThemeDrawer v-model="themeVisible" />
   </div>

@@ -101,7 +101,6 @@ onMounted(async () => {
   <div class="uc-page">
     <div class="uc-page-head">
       <div>
-        <h1 class="uc-title">我的日记</h1>
         <p class="uc-subtitle">把日子写下来，回头看时就有迹可循。</p>
       </div>
       <div class="lr-row lr-gap-10">

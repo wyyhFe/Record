@@ -1,233 +1,340 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
-import { getDiaryMapPoints, type DiaryMapPoint } from "@/api/diary";
-import {
-  loadTencentMap,
-  type TMapInfoWindow,
-  type TMapInstance,
-  type TMapSdk
-} from "@/utils/tencent-map";
+import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
+import { Refresh } from "@element-plus/icons-vue";
+import { useFootprint } from "./useFootprint";
+import FootprintFilters from "./components/FootprintFilters.vue";
+import FootprintMap from "./components/FootprintMap.vue";
+import FootprintPanel from "./components/FootprintPanel.vue";
+import FootprintPhotoDialog from "./components/FootprintPhotoDialog.vue";
+import type { FootprintMapPoint } from "./useFootprint";
 
 defineOptions({ name: "MeFootprint" });
 
-const loading = ref(false);
-const errorText = ref("");
-const points = ref<DiaryMapPoint[]>([]);
+const router = useRouter();
 
-const containerRef = ref<HTMLElement | null>(null);
-let mapInstance: TMapInstance | null = null;
-let infoWindow: TMapInfoWindow | null = null;
+const {
+  data,
+  loading,
+  error,
+  filters,
+  points,
+  places,
+  visiblePlaces,
+  months,
+  load,
+  resetFilters
+} = useFootprint();
 
-/** 只有带经纬度的点才能上图 */
-const located = computed(() =>
-  points.value.filter(
-    point =>
-      typeof point.latitude === "number" && typeof point.longitude === "number"
-  )
+/** 地图视图：日记 / 地点（面板是切换入口，地图负责呈现） */
+const viewMode = ref<"diary" | "place">("diary");
+/** 当前选中的日记 ID 或地点 key，地图与面板共享 */
+const selectedKey = ref("");
+const heatOn = ref(false);
+
+/** 相册弹窗：同一地点的多篇日记（地图相册标记）、单篇（列表缩略图）共用 */
+const photoVisible = ref(false);
+const photoPoints = ref<FootprintMapPoint[]>([]);
+const photoLabel = ref("");
+
+const mapRef = ref<InstanceType<typeof FootprintMap> | null>(null);
+const panelRef = ref<InstanceType<typeof FootprintPanel> | null>(null);
+
+const stats = computed(
+  () =>
+    data.value?.stats ?? {
+      locatedCount: 0,
+      cityCount: 0,
+      placeCount: 0,
+      filteredCount: 0
+    }
 );
+const provinces = computed(() => data.value?.provinces ?? []);
+const cities = computed(() => data.value?.cities ?? []);
+const truncated = computed(() => Boolean(data.value?.truncated));
+/** 城市档案入口：按日记数取前 6 个城市 */
+const topCities = computed(() => cities.value.slice(0, 6));
+const placeMode = computed(() => viewMode.value === "place");
 
-const cities = computed(() => {
-  const set = new Set<string>();
-  located.value.forEach(point => {
-    if (point.city) set.add(point.city);
-  });
-  return Array.from(set);
-});
-
-function popupHtml(point: DiaryMapPoint) {
-  const title = point.title ?? "日记";
-  const meta = [point.recordDate, point.locationName]
-    .filter(Boolean)
-    .join(" · ");
-  return `<div style="padding:8px 10px;font-size:12px;line-height:1.6">
-    <div style="font-weight:600">${title}</div>
-    <div style="color:#8c91a3">${meta}</div>
-  </div>`;
+/** 地图上点日记：只做选中 + 面板定位，不重新居中（否则点标记时地图会跳） */
+function onMapSelectDiary(key: string): void {
+  selectedKey.value = key;
+  panelRef.value?.focusDiary(key);
 }
 
-/**
- * 建图。
- * 必须等容器真正可见后再构造：腾讯 GL 地图会读 clientWidth，容器还是 display:none
- * 时内部拿到 null，直接抛 `Cannot read properties of null (reading 'x')`。
- */
-function buildMap(TMap: TMapSdk) {
-  if (!containerRef.value) return;
-  const data = located.value;
-  if (!data.length) return;
+/** 地图上点地点：打开地点档案，同样不改视野 */
+function onMapSelectPlace(key: string): void {
+  selectedKey.value = key;
+  panelRef.value?.openPlace(key, false);
+}
 
-  mapInstance?.destroy();
-  const map = new TMap.Map(containerRef.value, {
-    center: new TMap.LatLng(data[0].latitude, data[0].longitude),
-    zoom: 10
-  });
-  mapInstance = map;
-
-  const markerLayer = new TMap.MultiMarker({
-    map,
-    geometries: data.map(point => ({
-      id: String(point.id),
-      position: new TMap.LatLng(point.latitude, point.longitude)
-    })) as any
-  });
-
-  infoWindow = new TMap.InfoWindow({
-    map,
-    position: new TMap.LatLng(data[0].latitude, data[0].longitude),
-    content: popupHtml(data[0])
-  });
-  infoWindow.close();
-
-  markerLayer.on("click", event => {
-    const id = event?.geometry?.id;
-    const point = data.find(item => String(item.id) === String(id));
-    if (!point || !infoWindow) return;
-    infoWindow.setContent(popupHtml(point));
-    infoWindow.setPosition(new TMap.LatLng(point.latitude, point.longitude));
-    infoWindow.open();
-  });
-
-  if (data.length > 1) {
-    const bounds = new TMap.LatLngBounds();
-    data.forEach(point =>
-      bounds.extend(new TMap.LatLng(point.latitude, point.longitude))
-    );
-    map.fitBounds(bounds, { padding: 60 });
+/** 面板里点日记文本：地图跟过去 */
+function onListSelectDiary(key: string): void {
+  selectedKey.value = key;
+  const point = points.value.find(item => item.key === key);
+  if (point) {
+    mapRef.value?.focusOn(point.lat, point.lng, 15);
   }
 }
 
-async function load() {
-  loading.value = true;
-  errorText.value = "";
-  try {
-    const { code, data } = await getDiaryMapPoints();
-    if (code === 0) points.value = data ?? [];
-    const TMap = await loadTencentMap();
-    // 等 v-show 把画布从 display:none 切回来，否则 SDK 量不到尺寸
-    await nextTick();
-    buildMap(TMap);
-  } catch (error: any) {
-    const raw = String(error?.message ?? "");
-    // Key 没配是部署配置问题，不是用户能修的，换成不吓人的说明
-    errorText.value = raw.includes("Key")
-      ? "地图 Key 还没配置，先用下面的列表查看足迹。"
-      : raw || "地图加载失败";
-  } finally {
-    loading.value = false;
+function onFocusPlace(key: string): void {
+  selectedKey.value = key;
+  const place = places.value.find(item => item.key === key);
+  if (place) {
+    mapRef.value?.focusOn(place.lat, place.lng, 15);
   }
 }
 
-onMounted(load);
+function onFocusCity(name: string): void {
+  selectedKey.value = "";
+  mapRef.value?.focusPoints(points.value.filter(point => point.city === name));
+}
 
-onBeforeUnmount(() => {
-  infoWindow?.close();
-  infoWindow = null;
-  mapInstance?.destroy();
-  mapInstance = null;
-});
+function openCityArchive(name: string): void {
+  panelRef.value?.openCity(name);
+}
+
+/** 地图相册标记：同一地点的一组日记一起进弹窗 */
+function openAlbum(keys: string[]): void {
+  const matched = points.value.filter(point => keys.includes(point.key));
+  if (!matched.length) {
+    return;
+  }
+  photoPoints.value = matched;
+  photoLabel.value =
+    matched[0].locationName || matched[0].city || "同一地点的相册";
+  photoVisible.value = true;
+}
+
+/** 列表缩略图：只展示这一篇的相册 */
+function openPhoto(key: string): void {
+  const point = points.value.find(item => item.key === key);
+  if (!point) {
+    return;
+  }
+  photoPoints.value = [point];
+  photoLabel.value = "";
+  photoVisible.value = true;
+}
+
+/** 打开日记详情：弹窗与列表里的「详情」都落到原有详情页 */
+function openDiary(key: string): void {
+  photoVisible.value = false;
+  router.push(`/me/diary/detail/${key}`);
+}
 </script>
 
 <template>
-  <div class="uc-page">
-    <div class="uc-page-head">
-      <div>
-        <h1 class="uc-title">足迹</h1>
-        <p class="uc-subtitle">把写日记时记下的地点连起来看。</p>
+  <div class="uc-page fp-page">
+    <section class="fp-toolbar">
+      <div class="fp-toolbar__row">
+        <div class="fp-stats">
+          <span class="uc-pill">{{ stats.locatedCount }} 篇定位日记</span>
+          <span class="uc-pill">{{ stats.cityCount }} 座城市</span>
+          <span class="uc-pill">{{ stats.placeCount }} 个地点</span>
+          <span class="uc-pill fp-stats__filter">
+            当前筛选 {{ stats.filteredCount }} 篇
+          </span>
+          <span v-if="truncated" class="fp-stats__note">
+            数量过多，地图只展示最近 2000 篇
+          </span>
+        </div>
+        <div class="fp-actions">
+          <el-switch
+            v-model="heatOn"
+            size="small"
+            inline-prompt
+            active-text="热力"
+            inactive-text="标记"
+          />
+          <el-button size="small" :icon="Refresh" @click="load">刷新</el-button>
+        </div>
       </div>
-      <div class="lr-row lr-gap-10">
-        <span class="uc-pill">{{ located.length }} 个地点</span>
-        <span v-if="cities.length" class="uc-pill">
-          {{ cities.slice(0, 4).join(" / ") }}
-        </span>
-      </div>
-    </div>
 
-    <div v-loading="loading" class="map-card">
-      <div v-if="errorText" class="map-fallback">
-        <div class="uc-empty-title">地图暂时用不了</div>
-        <p class="uc-empty-desc">{{ errorText }}</p>
-        <p class="uc-empty-desc">下面是已经记录过地点的日记，可以照样查看。</p>
-      </div>
-      <div
-        v-show="!errorText && located.length"
-        ref="containerRef"
-        class="map-canvas"
+      <FootprintFilters
+        v-model:preset="filters.preset"
+        v-model:range="filters.range"
+        v-model:province="filters.province"
+        v-model:city="filters.city"
+        v-model:content-type="filters.contentType"
+        v-model:streak="filters.streak"
+        :provinces="provinces"
+        :cities="cities"
+        :place-mode="placeMode"
+        @reset="resetFilters"
       />
 
-      <div v-if="!loading && !located.length" class="map-fallback">
-        <div class="uc-empty-title">还没有带地点的日记</div>
-        <p class="uc-empty-desc">
-          写日记时填一下地点，去过的地方就会出现在这里。
-        </p>
+      <div v-if="topCities.length" class="fp-city-chips">
+        <span class="fp-city-chips__label">城市记忆</span>
+        <button
+          v-for="city in topCities"
+          :key="city.name"
+          type="button"
+          class="fp-city-chip"
+          @click="openCityArchive(city.name)"
+        >
+          {{ city.name }}
+          <em>{{ city.count }}</em>
+        </button>
       </div>
+
+      <el-alert
+        v-if="error"
+        type="warning"
+        show-icon
+        :closable="false"
+        class="fp-alert"
+      >
+        <template #title>
+          {{ error }}
+          <el-button link type="primary" size="small" @click="load">
+            重试
+          </el-button>
+        </template>
+      </el-alert>
+    </section>
+
+    <div class="fp-body">
+      <FootprintMap
+        ref="mapRef"
+        :points="points"
+        :places="visiblePlaces"
+        :mode="viewMode"
+        :selected-key="selectedKey"
+        :heat-on="heatOn"
+        :loading="loading"
+        @select-diary="onMapSelectDiary"
+        @select-place="onMapSelectPlace"
+        @open-album="openAlbum"
+      />
+      <FootprintPanel
+        ref="panelRef"
+        v-model:mode="viewMode"
+        :points="points"
+        :places="visiblePlaces"
+        :months="months"
+        :selected-key="selectedKey"
+        @select-diary="onListSelectDiary"
+        @focus-place="onFocusPlace"
+        @focus-city="onFocusCity"
+        @open-diary="openDiary"
+        @open-photo="openPhoto"
+      />
     </div>
 
-    <div v-if="located.length" class="map-list">
-      <article v-for="point in located" :key="point.id" class="uc-card map-row">
-        <div>
-          <div class="map-row-title">{{ point.title || "日记" }}</div>
-          <div class="map-row-meta">
-            {{ point.recordDate || "" }}
-            <template v-if="point.locationName">
-              · {{ point.locationName }}
-            </template>
-          </div>
-        </div>
-        <span class="lr-muted lr-num" style="font-size: 11.5px">
-          {{ point.city || "" }}
-        </span>
-      </article>
-    </div>
+    <FootprintPhotoDialog
+      v-model="photoVisible"
+      :points="photoPoints"
+      :place-label="photoLabel"
+      @open-diary="openDiary"
+    />
   </div>
 </template>
 
 <style scoped lang="scss">
-.map-card {
-  position: relative;
-  min-height: 420px;
+/* 地图页占满一屏：只有右侧列表内部滚动，页面本身不上下滑 */
+.fp-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100vh;
+  padding-bottom: 18px;
   overflow: hidden;
+}
+
+.fp-toolbar {
+  flex: 0 0 auto;
   background: var(--lr-surface);
   border: 1px solid var(--lr-line);
-  border-radius: var(--lr-radius);
-  box-shadow: var(--lr-shadow);
+  border-radius: 16px;
 }
 
-.map-canvas {
-  width: 100%;
-  height: 460px;
-}
-
-.map-fallback {
-  display: grid;
-  place-items: center;
-  min-height: 420px;
-  padding: 24px;
-  text-align: center;
-}
-
-.map-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.map-row {
+.fp-toolbar__row {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
+  padding: 12px 14px 0;
 }
 
-.map-row-title {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--lr-ink);
+.fp-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
 }
 
-.map-row-meta {
-  margin-top: 4px;
+.fp-stats__filter {
+  --pill-color: var(--lr-primary);
+  --pill-bg: var(--lr-primary-soft);
+}
+
+.fp-stats__note {
   font-size: 11.5px;
   color: var(--lr-ink-3);
+}
+
+.fp-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.fp-alert {
+  margin: 10px 14px 12px;
+}
+
+.fp-city-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--lr-line);
+}
+
+.fp-city-chips__label {
+  font-size: 11.5px;
+  color: var(--lr-ink-3);
+}
+
+.fp-city-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 10px;
+  font-size: 12px;
+  color: var(--lr-ink-2);
+  cursor: pointer;
+  background: var(--lr-surface-soft);
+  border: 0;
+  border-radius: 999px;
+}
+
+.fp-city-chip:hover {
+  color: var(--lr-primary);
+  background: var(--lr-primary-soft);
+}
+
+.fp-city-chip em {
+  font-size: 10.5px;
+  font-style: normal;
+  color: var(--lr-ink-3);
+}
+
+.fp-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 14px;
+  min-height: 0;
+}
+
+@media (max-width: 1180px) {
+  .fp-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
 }
 </style>

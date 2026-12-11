@@ -32,7 +32,6 @@ const adminMode = computed(() => Boolean(route.query.accountId));
 const accountId = ref(String(route.query.accountId ?? ""));
 const entryId = computed(() => String(route.query.id ?? ""));
 const isEdit = computed(() => Boolean(entryId.value));
-const isUserLayout = computed(() => (route.meta as any)?.layout === "user");
 
 const loading = ref(false);
 const saving = ref(false);
@@ -172,11 +171,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <LrEditorPage
-    :title="isEdit ? '编辑流水' : '记一笔'"
-    :user-layout="isUserLayout"
-    :loading="loading"
-  >
+  <LrEditorPage :title="isEdit ? '编辑流水' : '记一笔'" :loading="loading">
     <template #actions>
       <LrAccountSelect v-if="adminMode" v-model="accountId" />
       <el-button type="primary" :icon="Check" :loading="saving" @click="save">

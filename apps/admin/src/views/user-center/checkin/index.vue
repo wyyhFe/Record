@@ -98,7 +98,6 @@ onMounted(load);
   <div class="uc-page">
     <div class="uc-page-head">
       <div>
-        <h1 class="uc-title">打卡</h1>
         <p class="uc-subtitle">每天一点点，连续性会替你说话。</p>
       </div>
       <el-button type="primary" round :icon="Plus" @click="openCreate">

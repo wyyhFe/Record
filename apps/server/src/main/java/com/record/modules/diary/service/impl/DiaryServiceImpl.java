@@ -27,6 +27,11 @@ import com.record.modules.diary.model.entity.DiaryLike;
 import com.record.modules.diary.model.entity.DiaryMedia;
 import com.record.modules.diary.model.entity.DiaryTagRel;
 import com.record.modules.diary.model.vo.DiaryCommentVO;
+import com.record.modules.diary.model.vo.DiaryFootprintCityVO;
+import com.record.modules.diary.model.vo.DiaryFootprintDetailVO;
+import com.record.modules.diary.model.vo.DiaryFootprintPointVO;
+import com.record.modules.diary.model.vo.DiaryFootprintStatsVO;
+import com.record.modules.diary.model.vo.DiaryFootprintVO;
 import com.record.modules.diary.model.vo.DiaryMapPointVO;
 import com.record.modules.diary.model.vo.DiaryVO;
 import com.record.modules.diary.service.DiaryService;
@@ -40,9 +45,15 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -55,8 +66,24 @@ public class DiaryServiceImpl implements DiaryService {
     /** 足迹地图点位上限：超过后地图渲染明显卡顿，取最近 500 条足够覆盖常用范围。 */
     private static final int MAP_POINT_LIMIT = 500;
 
+    /** 足迹页点位上限：前端做视野内聚合，2000 条足以覆盖个人足迹。 */
+    private static final int FOOTPRINT_POINT_LIMIT = 2000;
+
+    /** 每个点位回传给前端的图片张数（列表的缩略图墙够用，避免大 payload）。 */
+    private static final int FOOTPRINT_IMAGE_LIMIT = 4;
+
+    /** 相册弹窗一次最多取多少篇日记的摘要与图片。 */
+    private static final int FOOTPRINT_DETAIL_LIMIT = 50;
+
+    /** 足迹内容筛选值（与前端约定）。 */
+    private static final String CONTENT_TYPE_IMAGE = "IMAGE";
+    private static final String CONTENT_TYPE_VIDEO = "VIDEO";
+
     /** diary_media.media_type 的图片值（DB TINYINT，实体按 String 承接）。 */
     private static final String MEDIA_TYPE_IMAGE = "1";
+
+    /** diary_media.media_type 的视频值。 */
+    private static final String MEDIA_TYPE_VIDEO = "2";
 
     private final DiaryMapper diaryMapper;
     private final DiaryMediaMapper diaryMediaMapper;
@@ -293,6 +320,218 @@ public class DiaryServiceImpl implements DiaryService {
                             .build();
                 })
                 .toList();
+    }
+
+    @Override
+    public DiaryFootprintVO footprint(Long userId, LocalDate startDate, LocalDate endDate,
+                                      String province, String city, String contentType) {
+        // 轻量投影：地图只要定位相关列，避免把 content 大文本拉回来
+        List<Diary> located = diaryMapper.selectList(new LambdaQueryWrapper<Diary>()
+                .select(Diary::getId, Diary::getTitle, Diary::getRecordDate, Diary::getLocationName,
+                        Diary::getAddress, Diary::getProvince, Diary::getCity, Diary::getDistrict,
+                        Diary::getLatitude, Diary::getLongitude, Diary::getLocationSourceType)
+                .eq(Diary::getAccountId, userId)
+                .isNull(Diary::getDeletedAt)
+                .isNotNull(Diary::getLatitude)
+                .isNotNull(Diary::getLongitude));
+
+        // 全量口径：统计与筛选分面不随当前筛选变化，下拉选项才稳定
+        Set<String> cityNames = new HashSet<>();
+        Set<String> provinceNames = new LinkedHashSet<>();
+        Set<String> placeKeys = new HashSet<>();
+        Map<String, Integer> cityCountMap = new HashMap<>();
+        Map<String, String> cityProvinceMap = new HashMap<>();
+        for (Diary diary : located) {
+            placeKeys.add(resolvePlaceKey(diary));
+            String cityName = trimToEmpty(diary.getCity());
+            if (!cityName.isEmpty()) {
+                cityNames.add(cityName);
+                cityCountMap.merge(cityName, 1, Integer::sum);
+                cityProvinceMap.putIfAbsent(cityName, trimToEmpty(diary.getProvince()));
+            }
+            String provinceName = trimToEmpty(diary.getProvince());
+            if (!provinceName.isEmpty()) {
+                provinceNames.add(provinceName);
+            }
+        }
+
+        // 筛选：日期闭区间 + 省/市精确匹配（值来自分面，按库内原样比对）
+        List<Diary> candidates = located.stream()
+                .filter(diary -> startDate == null || !diary.getRecordDate().isBefore(startDate))
+                .filter(diary -> endDate == null || !diary.getRecordDate().isAfter(endDate))
+                .filter(diary -> matchFacet(province, diary.getProvince()))
+                .filter(diary -> matchFacet(city, diary.getCity()))
+                .toList();
+
+        // 一次批量查附件：内容筛选和列表缩略图都基于同一份数据
+        Map<Long, List<DiaryMedia>> mediaMap = loadMediaForCandidates(candidates);
+
+        String contentFilter = contentType == null ? "" : contentType.trim().toUpperCase(Locale.ROOT);
+        List<Diary> filtered = candidates.stream()
+                .filter(diary -> matchContent(contentFilter, mediaMap.getOrDefault(diary.getId(), List.of())))
+                .sorted(Comparator.comparing(Diary::getRecordDate, Comparator.reverseOrder())
+                        .thenComparing(Diary::getId, Comparator.reverseOrder()))
+                .toList();
+        int filteredCount = filtered.size();
+        boolean truncated = filteredCount > FOOTPRINT_POINT_LIMIT;
+        List<Diary> page = truncated ? filtered.subList(0, FOOTPRINT_POINT_LIMIT) : filtered;
+
+        List<DiaryFootprintPointVO> points = page.stream()
+                .map(diary -> buildFootprintPoint(diary, mediaMap.getOrDefault(diary.getId(), List.of())))
+                .toList();
+
+        List<DiaryFootprintCityVO> cities = cityNames.stream()
+                .sorted(Comparator.comparingInt((String name) -> cityCountMap.getOrDefault(name, 0)).reversed()
+                        .thenComparing(Comparator.naturalOrder()))
+                .map(name -> DiaryFootprintCityVO.builder()
+                        .name(name)
+                        .province(cityProvinceMap.get(name))
+                        .count(cityCountMap.getOrDefault(name, 0))
+                        .build())
+                .toList();
+
+        return DiaryFootprintVO.builder()
+                .stats(DiaryFootprintStatsVO.builder()
+                        .locatedCount(located.size())
+                        .cityCount(cityNames.size())
+                        .placeCount(placeKeys.size())
+                        .filteredCount(filteredCount)
+                        .build())
+                .provinces(provinceNames.stream().sorted().toList())
+                .cities(cities)
+                .truncated(truncated)
+                .points(points)
+                .build();
+    }
+
+    @Override
+    public List<DiaryFootprintDetailVO> footprintDetails(Long userId, List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<Long> diaryIds = ids.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .limit(FOOTPRINT_DETAIL_LIMIT)
+                .toList();
+        if (diaryIds.isEmpty()) {
+            return List.of();
+        }
+
+        // 摘要走库内 LEFT() 截断；查不到 id（别人的或已删除）直接不返回
+        Map<Long, String> excerptMap = new HashMap<>();
+        for (Map<String, Object> row : diaryMapper.selectExcerpts(userId, diaryIds)) {
+            Long id = ((Number) row.get("id")).longValue();
+            Object excerpt = row.get("excerpt");
+            excerptMap.put(id, excerpt == null ? "" : excerpt.toString());
+        }
+
+        Map<Long, List<String>> imageMap = diaryMediaMapper.selectList(new LambdaQueryWrapper<DiaryMedia>()
+                        .select(DiaryMedia::getDiaryId, DiaryMedia::getFilePath, DiaryMedia::getSortOrder)
+                        .in(DiaryMedia::getDiaryId, diaryIds)
+                        .eq(DiaryMedia::getMediaType, MEDIA_TYPE_IMAGE)
+                        .orderByAsc(DiaryMedia::getSortOrder))
+                .stream()
+                .collect(Collectors.groupingBy(
+                        DiaryMedia::getDiaryId,
+                        Collectors.mapping(DiaryMedia::getFilePath, Collectors.toList())
+                ));
+
+        return diaryIds.stream()
+                .filter(excerptMap::containsKey)
+                .map(id -> DiaryFootprintDetailVO.builder()
+                        .id(id)
+                        .excerpt(excerptMap.get(id))
+                        .images(imageMap.getOrDefault(id, List.of()))
+                        .build())
+                .toList();
+    }
+
+    /**
+     * 批量查候选日记的附件（只取必要列），sortOrder 升序，分组后保持顺序。
+     */
+    private Map<Long, List<DiaryMedia>> loadMediaForCandidates(List<Diary> candidates) {
+        if (candidates.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> diaryIds = candidates.stream().map(Diary::getId).toList();
+        return diaryMediaMapper.selectList(new LambdaQueryWrapper<DiaryMedia>()
+                        .select(DiaryMedia::getDiaryId, DiaryMedia::getMediaType,
+                                DiaryMedia::getFilePath, DiaryMedia::getSortOrder)
+                        .in(DiaryMedia::getDiaryId, diaryIds)
+                        .orderByAsc(DiaryMedia::getSortOrder))
+                .stream()
+                .collect(Collectors.groupingBy(DiaryMedia::getDiaryId));
+    }
+
+    private DiaryFootprintPointVO buildFootprintPoint(Diary diary, List<DiaryMedia> mediaList) {
+        List<String> images = mediaList.stream()
+                .filter(media -> MEDIA_TYPE_IMAGE.equals(media.getMediaType()))
+                .map(DiaryMedia::getFilePath)
+                .limit(FOOTPRINT_IMAGE_LIMIT)
+                .toList();
+        int imageCount = (int) mediaList.stream()
+                .filter(media -> MEDIA_TYPE_IMAGE.equals(media.getMediaType()))
+                .count();
+        int videoCount = (int) mediaList.stream()
+                .filter(media -> MEDIA_TYPE_VIDEO.equals(media.getMediaType()))
+                .count();
+
+        return DiaryFootprintPointVO.builder()
+                .id(diary.getId())
+                .title(diary.getTitle())
+                .recordDate(diary.getRecordDate())
+                .latitude(diary.getLatitude())
+                .longitude(diary.getLongitude())
+                .locationSourceType(diary.getLocationSourceType() == null
+                        ? null : diary.getLocationSourceType().getCode())
+                .locationName(diary.getLocationName())
+                .address(diary.getAddress())
+                .province(diary.getProvince())
+                .city(diary.getCity())
+                .district(diary.getDistrict())
+                .placeKey(resolvePlaceKey(diary))
+                .coverImage(images.isEmpty() ? null : images.get(0))
+                .images(images)
+                .imageCount(imageCount)
+                .videoCount(videoCount)
+                .build();
+    }
+
+    /**
+     * 足迹地点归一化键。规则刻意保守——宁可多拆一个地点，也不把两个不同地点并成一个：
+     * 1) 有地点名：城市 + 地点名 + 约 370m 的坐标网格（floor(坐标*300)）；
+     * 2) 无地点名：直接用 6 位小数坐标，不按距离合并。
+     */
+    private static String resolvePlaceKey(Diary diary) {
+        double latitude = diary.getLatitude() == null ? 0D : diary.getLatitude();
+        double longitude = diary.getLongitude() == null ? 0D : diary.getLongitude();
+        String name = trimToEmpty(diary.getLocationName()).toLowerCase(Locale.ROOT);
+        if (name.isEmpty()) {
+            return String.format(Locale.ROOT, "%.6f,%.6f", latitude, longitude);
+        }
+        long latCell = (long) Math.floor(latitude * 300);
+        long lngCell = (long) Math.floor(longitude * 300);
+        return trimToEmpty(diary.getCity()).toLowerCase(Locale.ROOT)
+                + "|" + name + "|" + latCell + "," + lngCell;
+    }
+
+    private static boolean matchContent(String contentFilter, List<DiaryMedia> mediaList) {
+        if (CONTENT_TYPE_IMAGE.equals(contentFilter)) {
+            return mediaList.stream().anyMatch(media -> MEDIA_TYPE_IMAGE.equals(media.getMediaType()));
+        }
+        if (CONTENT_TYPE_VIDEO.equals(contentFilter)) {
+            return mediaList.stream().anyMatch(media -> MEDIA_TYPE_VIDEO.equals(media.getMediaType()));
+        }
+        return true;
+    }
+
+    private static boolean matchFacet(String facet, String value) {
+        return facet == null || facet.isBlank() || facet.trim().equals(trimToEmpty(value));
+    }
+
+    private static String trimToEmpty(String value) {
+        return value == null ? "" : value.trim();
     }
 
     @Override

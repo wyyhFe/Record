@@ -4,7 +4,7 @@
  *
  * 抽出来的原因：日记 / 打卡 / 记账 / 纪念日四个编写页长得一模一样，
  * 差别只在标题和右侧操作按钮，没必要各写一遍页头与留白。
- * 两套壳层的页头留白不一样（C 端右上角有固定账号胶囊），由 `userLayout` 控制。
+ * C 端进入编辑页时会隐藏右上角账号胶囊，所以两套壳层这里用同一份留白。
  */
 import { ArrowLeft } from "@element-plus/icons-vue";
 
@@ -13,22 +13,16 @@ defineOptions({ name: "LrEditorPage" });
 withDefaults(
   defineProps<{
     title: string;
-    /** C 端壳层：给右上角悬浮的账号胶囊留出高度 */
-    userLayout?: boolean;
     loading?: boolean;
   }>(),
-  { userLayout: false, loading: false }
+  { loading: false }
 );
 
 defineEmits<{ (e: "back"): void }>();
 </script>
 
 <template>
-  <div
-    v-loading="loading"
-    class="lr-editor-page"
-    :class="{ 'is-user-layout': userLayout }"
-  >
+  <div v-loading="loading" class="lr-editor-page">
     <header class="lr-editor-head">
       <div class="lr-editor-head-main">
         <el-button link :icon="ArrowLeft" @click="$emit('back')">
@@ -53,11 +47,6 @@ defineEmits<{ (e: "back"): void }>();
   height: 100%;
   min-height: 0;
   padding: 24px 28px 48px;
-}
-
-/* C 端壳层：给右上角固定的账号胶囊让出高度 */
-.lr-editor-page.is-user-layout {
-  padding: 76px 24px 48px;
 }
 
 .lr-editor-head {

@@ -8,6 +8,8 @@ import com.record.modules.diary.model.dto.CreateDiaryRequest;
 import com.record.modules.diary.model.dto.DiaryCommentRequest;
 import com.record.modules.diary.model.dto.UpdateDiaryRequest;
 import com.record.modules.diary.model.vo.DiaryCommentVO;
+import com.record.modules.diary.model.vo.DiaryFootprintDetailVO;
+import com.record.modules.diary.model.vo.DiaryFootprintVO;
 import com.record.modules.diary.model.vo.DiaryMapPointVO;
 import com.record.modules.diary.model.vo.DiaryVO;
 
@@ -39,6 +41,23 @@ public interface DiaryService {
      * @param endDate 结束日期（含），null 表示不限
      */
     List<DiaryMapPointVO> mapPoints(Long userId, LocalDate startDate, LocalDate endDate);
+
+    /**
+     * 足迹地图数据：统计 + 筛选分面 + 点位（同一份结果，保证地图、列表、统计口径一致）。
+     *
+     * @param startDate   起始日期（含），null 表示不限
+     * @param endDate     结束日期（含），null 表示不限
+     * @param province    省份筛选，空表示不限
+     * @param city        城市筛选，空表示不限
+     * @param contentType 内容筛选：ALL / IMAGE / VIDEO，空视为 ALL
+     */
+    DiaryFootprintVO footprint(Long userId, LocalDate startDate, LocalDate endDate,
+                               String province, String city, String contentType);
+
+    /**
+     * 足迹相册按需数据：正文摘要 + 全部图片。只返回当前账号自己的日记。
+     */
+    List<DiaryFootprintDetailVO> footprintDetails(Long userId, List<Long> ids);
 
     long countByUser(Long userId);
 

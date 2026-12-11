@@ -25,5 +25,20 @@ public interface DiaryMapper extends BaseMapper<Diary> {
     List<Map<String, Object>> countByDateRange(@Param("userId") Long userId,
                                                @Param("start") LocalDate start,
                                                @Param("end") LocalDate end);
+
+    /**
+     * 取日记正文摘要：LEFT(content) 在库里截断，避免把整篇 TEXT 拉回内存。
+     * 只返回当前账号下未删除的日记。
+     */
+    @Select("""
+        <script>
+        SELECT id, LEFT(content, 200) AS excerpt
+        FROM biz_diary
+        WHERE account_id = #{userId} AND deleted_at IS NULL AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </script>
+        """)
+    List<Map<String, Object>> selectExcerpts(@Param("userId") Long userId,
+                                             @Param("ids") List<Long> ids);
 }
 

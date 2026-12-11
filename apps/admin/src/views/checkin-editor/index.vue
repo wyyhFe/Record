@@ -27,7 +27,6 @@ const adminMode = computed(() => Boolean(route.query.accountId));
 const accountId = ref(String(route.query.accountId ?? ""));
 const taskId = computed(() => String(route.query.id ?? ""));
 const isEdit = computed(() => Boolean(taskId.value));
-const isUserLayout = computed(() => (route.meta as any)?.layout === "user");
 
 const loading = ref(false);
 const saving = ref(false);
@@ -118,7 +117,6 @@ onMounted(loadDetail);
 <template>
   <LrEditorPage
     :title="isEdit ? '编辑打卡任务' : '新建打卡任务'"
-    :user-layout="isUserLayout"
     :loading="loading"
   >
     <template #actions>

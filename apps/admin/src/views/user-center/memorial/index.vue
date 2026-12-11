@@ -101,7 +101,6 @@ onMounted(load);
   <div class="uc-page">
     <div class="uc-page-head">
       <div>
-        <h1 class="uc-title">纪念日</h1>
         <p class="uc-subtitle">把重要的日子放在看得见的地方。</p>
       </div>
       <el-button type="primary" round :icon="Plus" @click="openCreate">

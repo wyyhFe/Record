@@ -41,7 +41,6 @@ const accountId = ref(String(route.query.accountId ?? ""));
 const diaryId = computed(() => String(route.query.id ?? ""));
 const isEdit = computed(() => Boolean(diaryId.value));
 /** C 端壳层右上角是固定悬浮的账号胶囊，页头要给它让位 */
-const isUserLayout = computed(() => (route.meta as any)?.layout === "user");
 
 const loading = ref(false);
 const saving = ref(false);
@@ -215,11 +214,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div
-    v-loading="loading"
-    class="de-page"
-    :class="{ 'is-user-layout': isUserLayout }"
-  >
+  <div v-loading="loading" class="de-page">
     <header class="de-head">
       <div class="de-head-main">
         <el-button link :icon="ArrowLeft" @click="goBack">返回</el-button>
@@ -354,11 +349,6 @@ onMounted(async () => {
   height: 100%;
   min-height: 0;
   padding: 24px 28px 48px;
-}
-
-/* C 端壳层：给右上角固定的账号胶囊让出高度 */
-.de-page.is-user-layout {
-  padding: 76px 24px 48px;
 }
 
 .de-head {

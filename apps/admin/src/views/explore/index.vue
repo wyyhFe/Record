@@ -325,6 +325,11 @@ onMounted(loadHall);
 </template>
 
 <style scoped lang="scss">
+/* hero 的点阵装饰用了负 inset 向外出血，页面根节点裁掉横向溢出，避免横向滚动条 */
+.explore {
+  overflow-x: clip;
+}
+
 .explore-hero {
   position: relative;
   display: grid;

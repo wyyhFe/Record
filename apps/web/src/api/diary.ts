@@ -1,6 +1,6 @@
 import { request } from '@/api/request'
 import type { Pagination } from '@/types/api'
-import type { CreateDiaryPayload, DiaryComment, DiaryItem, DiaryMapPoint, Id } from '@/types/domain'
+import type { CreateDiaryPayload, DiaryComment, DiaryItem, Id } from '@/types/domain'
 
 export interface DiaryListQuery {
   keyword?: string
@@ -85,15 +85,4 @@ export function fetchComments(diaryId: Id, page = 1, size = 10) {
 /** 删除自己的评论 */
 export function deleteComment(commentId: Id) {
   return request<null>({ url: `/diaries/comments/${commentId}`, method: 'DELETE' })
-}
-
-// ==================== 足迹地图 ====================
-
-/** 足迹点位（当前账号、有坐标的日记，上限 500 条） */
-export function fetchDiaryMapPoints(params?: { startDate?: string; endDate?: string }) {
-  const query = new URLSearchParams()
-  if (params?.startDate) query.set('startDate', params.startDate)
-  if (params?.endDate) query.set('endDate', params.endDate)
-  const suffix = query.toString() ? `?${query.toString()}` : ''
-  return request<DiaryMapPoint[]>({ url: `/diaries/map-points${suffix}`, method: 'GET' })
 }

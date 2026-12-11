@@ -1,0 +1,96 @@
+/* 覆盖物由 SDK 插到地图自己的图层里，scoped 样式够不到，所以单独放全局文件 */
+.fp-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  cursor: pointer;
+  will-change: transform;
+}
+
+.fp-marker__dot {
+  width: 14px;
+  height: 14px;
+  background: #4f46e5;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+  transition: transform 0.15s ease;
+}
+
+.fp-marker--photo .fp-marker__img {
+  display: block;
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 28%);
+  transition: transform 0.15s ease;
+}
+
+.fp-marker--place .fp-marker__img {
+  width: 38px;
+  height: 38px;
+}
+
+/* 相册集：同地点多篇日记叠成一小摞，最多露 3 张，其余点开看 */
+.fp-marker--album {
+  width: 46px;
+  height: 46px;
+}
+
+.fp-marker__stack {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  transition: transform 0.15s ease;
+}
+
+.fp-marker__stack-img {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 32%);
+  transform: translate(calc(var(--stack-level) * 5px), calc(var(--stack-level) * -5px));
+  z-index: calc(var(--stack-level) + 1);
+}
+
+.fp-marker__badge {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  color: #fff;
+  text-align: center;
+  background: #4f46e5;
+  border-radius: 999px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+}
+
+.fp-marker:active .fp-marker__dot,
+.fp-marker:active .fp-marker__img,
+.fp-marker:active .fp-marker__stack {
+  transform: scale(1.12);
+}
+
+.fp-marker--active .fp-marker__dot,
+.fp-marker--active .fp-marker__img,
+.fp-marker--active .fp-marker__stack-img:last-child {
+  box-shadow:
+    0 0 0 3px rgb(79 70 229 / 45%),
+    0 2px 8px rgb(0 0 0 / 28%);
+}

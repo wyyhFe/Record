@@ -7,6 +7,8 @@ import com.record.common.model.PageResult;
 import com.record.common.util.PageQuery;
 import com.record.modules.diary.model.dto.CreateDiaryRequest;
 import com.record.modules.diary.model.dto.UpdateDiaryRequest;
+import com.record.modules.diary.model.vo.DiaryFootprintDetailVO;
+import com.record.modules.diary.model.vo.DiaryFootprintVO;
 import com.record.modules.diary.model.vo.DiaryMapPointVO;
 import com.record.modules.diary.model.vo.DiaryVO;
 import com.record.modules.diary.service.DiaryService;
@@ -77,6 +79,30 @@ public class DiaryController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         return ApiResponse.success(diaryService.mapPoints(UserContext.getUserId(), startDate, endDate));
+    }
+
+    /**
+     * 足迹地图数据：统计 + 筛选分面 + 点位。地图标记与右侧列表消费同一份结果，避免两处数字不一致。
+     */
+    @Operation(summary = "足迹地图数据")
+    @GetMapping("/footprint")
+    public ApiResponse<DiaryFootprintVO> footprint(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) String province,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) String contentType) {
+        return ApiResponse.success(diaryService.footprint(
+                UserContext.getUserId(), startDate, endDate, province, city, contentType));
+    }
+
+    /**
+     * 足迹相册按需数据：正文摘要 + 全部图片。只在打开相册弹窗时调用，避免地图 payload 过大。
+     */
+    @Operation(summary = "足迹相册详情")
+    @GetMapping("/footprint/details")
+    public ApiResponse<List<DiaryFootprintDetailVO>> footprintDetails(@RequestParam List<Long> ids) {
+        return ApiResponse.success(diaryService.footprintDetails(UserContext.getUserId(), ids));
     }
 
     @Operation(summary = "删除日记")

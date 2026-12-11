@@ -155,7 +155,6 @@ onMounted(load);
   <div class="uc-page">
     <div class="uc-page-head">
       <div>
-        <h1 class="uc-title">我的</h1>
         <p class="uc-subtitle">账号资料、登录设备与安全设置。</p>
       </div>
     </div>

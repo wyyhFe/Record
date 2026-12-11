@@ -199,7 +199,6 @@ onMounted(async () => {
   <div class="uc-page">
     <div class="uc-page-head">
       <div>
-        <h1 class="uc-title">知识库</h1>
         <p class="uc-subtitle">
           把读过的资料整理成可检索的文档，再让 AI 帮你找答案。
         </p>

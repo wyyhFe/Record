@@ -3,7 +3,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { Promotion } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
 import { useTheme } from "@/composables/useTheme";
-import MarkdownPreview from "@/components/markdown-editor/MarkdownPreview.vue";
+import { MarkdownPreview } from "@wyyhfe/lr-markdown-editor";
 import {
   createAiConversation,
   fetchAiConversationMessages,

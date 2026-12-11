@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { Plus } from "@element-plus/icons-vue";
+import { ArrowLeft, ArrowRight, Plus } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
-import { formatDate, formatMonthDay } from "@/utils/format";
 import LrIcon from "@/components/lr/LrIcon.vue";
+import LrTimeline from "@/components/lr/LrTimeline.vue";
 import {
   getCheckinTaskList,
   getCheckinRecordList,
@@ -28,6 +28,15 @@ const heatmap = ref<HeatmapVO | null>(null);
 const checking = ref<string | number | null>(null);
 const today = dayjs().format("YYYY-MM-DD");
 
+/** 日历当前显示月份（可前后切换，最多到本月） */
+const cursor = ref(dayjs().startOf("month"));
+const isCurrentMonth = computed(() => cursor.value.isSame(dayjs(), "month"));
+const monthLabel = computed(() => cursor.value.format("YYYY 年 M 月"));
+const WEEK_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
+
+/** 最近记录按打卡日期分组 */
+const checkinDate = (item: any) => item.checkinDate as string | undefined;
+
 const checkedTaskIds = computed(() => {
   const ids = new Set<string>();
   records.value
@@ -36,27 +45,70 @@ const checkedTaskIds = computed(() => {
   return ids;
 });
 
-const heatCells = computed(() => {
-  const days = heatmap.value?.days ?? [];
-  return days.map(item => ({
-    date: item.date,
-    on: item.completedTasks > 0,
-    today: item.date === today
-  }));
+/** 真日历网格：周一开头补齐空格，逐日标注是否打卡 / 今天 / 未来 */
+const calendarCells = computed(() => {
+  const start = cursor.value;
+  const doneDates = new Set(
+    (heatmap.value?.days ?? [])
+      .filter(day => day.completedTasks > 0)
+      .map(day => day.date)
+  );
+  const leading = (start.day() + 6) % 7;
+  const cells: Array<{
+    key: string;
+    day: number | null;
+    on: boolean;
+    today: boolean;
+    future: boolean;
+  }> = [];
+  for (let i = 0; i < leading; i += 1) {
+    cells.push({
+      key: `blank-${i}`,
+      day: null,
+      on: false,
+      today: false,
+      future: false
+    });
+  }
+  for (let day = 1; day <= start.daysInMonth(); day += 1) {
+    const date = start.date(day);
+    cells.push({
+      key: date.format("YYYY-MM-DD"),
+      day,
+      on: doneDates.has(date.format("YYYY-MM-DD")),
+      today: date.format("YYYY-MM-DD") === today,
+      future: date.isAfter(dayjs(), "day")
+    });
+  }
+  return cells;
 });
+
+async function loadHeatmap() {
+  const { code, data } = await getCheckinHeatmap(
+    cursor.value.year(),
+    cursor.value.month() + 1
+  );
+  if (code === 0) heatmap.value = data ?? null;
+}
+
+/** 切月只重拉日历，不重拉任务与记录 */
+function switchMonth(delta: number) {
+  const next = cursor.value.add(delta, "month");
+  if (next.isAfter(dayjs(), "month")) return;
+  cursor.value = next;
+  loadHeatmap();
+}
 
 async function load() {
   loading.value = true;
-  const now = dayjs();
   try {
-    const [taskRes, recordRes, heatRes] = await Promise.all([
+    const [taskRes, recordRes] = await Promise.all([
       getCheckinTaskList({ current: 1, size: 50 }),
       getCheckinRecordList({ current: 1, size: 50 }),
-      getCheckinHeatmap(now.year(), now.month() + 1)
+      loadHeatmap()
     ]);
     if (taskRes.code === 0) tasks.value = taskRes.data?.list ?? [];
     if (recordRes.code === 0) records.value = recordRes.data?.list ?? [];
-    if (heatRes.code === 0) heatmap.value = heatRes.data;
   } finally {
     loading.value = false;
   }
@@ -110,10 +162,19 @@ onMounted(load);
         <div class="uc-card-pad">
           <div class="uc-card-head">
             <div class="uc-card-title">
-              <LrIcon name="ep:data-line" :size="16" />
-              本月节奏
+              <LrIcon name="ep:calendar" :size="16" />
+              打卡日历
             </div>
-            <span class="uc-pill">{{ dayjs().format("M 月") }}</span>
+            <div class="cal-switch">
+              <el-button link :icon="ArrowLeft" @click="switchMonth(-1)" />
+              <span class="cal-switch-label lr-num">{{ monthLabel }}</span>
+              <el-button
+                link
+                :icon="ArrowRight"
+                :disabled="isCurrentMonth"
+                @click="switchMonth(1)"
+              />
+            </div>
           </div>
           <div class="checkin-streak">
             <div>
@@ -135,14 +196,23 @@ onMounted(load);
               </div>
             </div>
           </div>
-          <div class="uc-heat" style="margin-top: 20px">
-            <div
-              v-for="cell in heatCells"
-              :key="cell.date"
-              class="uc-heat-cell"
-              :class="{ 'is-on': cell.on, 'is-today': cell.today }"
-              :title="cell.date"
-            />
+          <div class="cal-week">
+            <span v-for="label in WEEK_LABELS" :key="label">{{ label }}</span>
+          </div>
+          <div class="cal-grid">
+            <span
+              v-for="cell in calendarCells"
+              :key="cell.key"
+              class="cal-cell"
+              :class="{
+                'is-blank': !cell.day,
+                'is-on': cell.on,
+                'is-today': cell.today,
+                'is-future': cell.future
+              }"
+            >
+              {{ cell.day ?? "" }}
+            </span>
           </div>
         </div>
       </section>
@@ -211,42 +281,42 @@ onMounted(load);
       </section>
 
       <section class="uc-card uc-span-12">
-        <div class="uc-card-pad">
-          <div class="uc-card-head">
-            <div class="uc-card-title">
-              <LrIcon name="ep:clock" :size="16" />
-              最近记录
-            </div>
-            <span class="lr-muted" style="font-size: 12px">
-              共 {{ records.length }} 条
-            </span>
+        <div class="uc-card-head" style="padding: 20px 22px 0">
+          <div class="uc-card-title">
+            <LrIcon name="ep:clock" :size="16" />
+            最近记录
           </div>
-          <div
-            v-if="records.length === 0"
-            class="uc-empty"
-            style="padding: 24px 8px"
-          >
-            <div class="uc-empty-title">还没有打卡记录</div>
-            <p class="uc-empty-desc">完成第一个任务后，这里会出现记录。</p>
-          </div>
-          <div v-else class="uc-list">
-            <div
-              v-for="record in records.slice(0, 10)"
-              :key="record.id"
-              class="uc-list-row"
-            >
-              <div class="uc-list-meta lr-num" style="width: 56px">
-                {{ formatMonthDay(record.checkinDate) }}
-              </div>
-              <div style="flex: 1">
-                <div class="uc-list-title">{{ record.taskName }}</div>
-                <div class="uc-list-meta">{{ record.remark || "—" }}</div>
-              </div>
-              <span v-if="record.isMend" class="uc-pill">补卡</span>
-              <span class="uc-pill">{{ record.mood || "✓" }}</span>
-            </div>
-          </div>
+          <span class="lr-muted" style="font-size: 12px">
+            共 {{ records.length }} 条
+          </span>
         </div>
+        <div
+          v-if="records.length === 0"
+          class="uc-empty"
+          style="padding: 24px 8px 28px"
+        >
+          <div class="uc-empty-title">还没有打卡记录</div>
+          <p class="uc-empty-desc">完成第一个任务后，这里会出现记录。</p>
+        </div>
+        <LrTimeline
+          v-else
+          :items="records.slice(0, 10)"
+          :date-of="checkinDate"
+          accent="var(--lr-checkin)"
+        >
+          <template #item="{ item }">
+            <div class="tl-card">
+              <div class="tl-head">
+                <span class="tl-title">{{ item.taskName }}</span>
+                <span v-if="item.isMend" class="uc-pill">补卡</span>
+              </div>
+              <p v-if="item.remark" class="tl-excerpt">{{ item.remark }}</p>
+              <div v-if="item.mood" class="tl-meta">
+                <span>{{ item.mood }}</span>
+              </div>
+            </div>
+          </template>
+        </LrTimeline>
       </section>
     </div>
   </div>
@@ -269,5 +339,70 @@ onMounted(load);
   font-size: 12px;
   font-weight: 500;
   color: var(--lr-ink-3);
+}
+
+/* 日历：7 列对齐星期，切月只看月份，不与任务/记录联动 */
+.cal-switch {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.cal-switch-label {
+  min-width: 88px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lr-ink-2);
+  text-align: center;
+}
+
+.cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-top: 18px;
+  font-size: 11px;
+  color: var(--lr-ink-4);
+  text-align: center;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.cal-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  font-size: 11.5px;
+  color: var(--lr-ink-2);
+  background: var(--lr-surface-soft);
+  border-radius: 9px;
+}
+
+.cal-cell.is-blank {
+  background: transparent;
+}
+
+.cal-cell.is-future {
+  opacity: 0.45;
+}
+
+.cal-cell.is-on {
+  font-weight: 650;
+  color: #422006;
+  background: var(--lr-checkin);
+}
+
+.cal-cell.is-today {
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1.5px var(--lr-checkin);
+}
+
+/* 已打卡的今天：用深色描边，否则琥珀色环压在琥珀底色上看不见 */
+.cal-cell.is-on.is-today {
+  box-shadow: inset 0 0 0 1.5px #422006;
 }
 </style>

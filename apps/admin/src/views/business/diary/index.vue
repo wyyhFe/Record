@@ -13,7 +13,7 @@ import LrPage from "@/components/lr/LrPage.vue";
 import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
-import MarkdownPreview from "@/components/markdown-editor/MarkdownPreview.vue";
+import { MarkdownPreview } from "@wyyhfe/lr-markdown-editor";
 import {
   getAdminDiaries,
   getAdminDiaryDetail,

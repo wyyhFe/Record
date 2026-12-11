@@ -21,6 +21,7 @@ import "./style/index.scss";
 // 一定要在main.ts中导入tailwind.css，防止vite每次hmr都会请求src/style/index.scss整体css文件导致热更新慢的问题
 import "./style/tailwind.css";
 import "element-plus/dist/index.css";
+import "@wyyhfe/lr-markdown-editor/style.css";
 // 双形态设计系统（必须晚于 element-plus 默认样式，保证覆盖生效）
 import "./style/design.scss";
 // 导入字体图标

@@ -72,6 +72,11 @@ export const removeDevice = (id: number | string) => {
   return http.request<ApiResult<void>>("delete", `/auth/devices/${id}`);
 };
 
+/** 清理历史未知设备（早期每次登录新建的无设备名记录，保留当前设备），返回删除条数 */
+export const cleanUnknownDevices = () => {
+  return http.request<ApiResult<number>>("delete", "/auth/devices/unknown");
+};
+
 export const getIdentities = () => {
   return http.request<ApiResult<UserProfileVO["identities"]>>(
     "get",

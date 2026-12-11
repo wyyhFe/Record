@@ -7,8 +7,7 @@ import { userFacingError } from "@/utils/errors";
 import { confirmAction } from "@/utils/confirm";
 import { formatDate } from "@/utils/format";
 import LrPage from "@/components/lr/LrPage.vue";
-import LrTable from "@/components/lr/LrTable.vue";
-import LrEmpty from "@/components/lr/LrEmpty.vue";
+import LrTimeline from "@/components/lr/LrTimeline.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
 import {
   getAdminCheckinTasks,
@@ -37,6 +36,10 @@ const accountId = computed({
     records.accountId.value = value;
   }
 });
+
+// 两个时间线共用一个组件，日期口径不同：任务按开始日期，记录按打卡日期
+const taskDate = (item: any) => item.startDate as string | undefined;
+const recordDate = (item: any) => item.checkinDate as string | undefined;
 
 // 新建 / 编辑都走独立页面（/checkin/edit），管理台列表只负责跳转
 function openCreate() {
@@ -131,61 +134,45 @@ async function removeTask(row: any) {
         </template>
       </div>
 
-      <LrTable
+      <LrTimeline
         v-show="tab === 'task'"
-        :data="tasks.rows.value"
+        :items="tasks.rows.value"
         :loading="tasks.loading.value"
+        :date-of="taskDate"
+        accent="var(--lr-checkin)"
+        empty-title="这个账号还没有打卡任务"
+        empty-description="新建一个任务后，账号就可以开始每日打卡。"
       >
-        <template #empty>
-          <LrEmpty
-            title="这个账号还没有打卡任务"
-            description="新建一个任务后，账号就可以开始每日打卡。"
-          />
+        <template #item="{ item }">
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-title">{{ item.name }}</span>
+              <span class="lr-chip">已打卡 {{ item.totalCount ?? 0 }} 次</span>
+            </div>
+            <p v-if="item.description" class="tl-excerpt">
+              {{ item.description }}
+            </p>
+            <div class="tl-meta">
+              <span>开始 {{ formatDate(item.startDate) }}</span>
+              <span>最近打卡 {{ formatDate(item.latestCheckedAt) }}</span>
+            </div>
+            <div class="tl-actions">
+              <el-button link type="primary" @click="openEdit(item)">
+                编辑
+              </el-button>
+              <el-button
+                v-perms="'checkin:task:delete'"
+                link
+                type="danger"
+                @click="removeTask(item)"
+              >
+                删除
+              </el-button>
+            </div>
+          </div>
         </template>
-        <el-table-column label="任务名称" min-width="170">
-          <template #default="{ row }">
-            <span class="lr-strong">{{ row.name }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="描述" min-width="220" show-overflow-tooltip>
-          <template #default="{ row }">
-            <span class="lr-muted">{{ row.description || "—" }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="开始日期" width="120">
-          <template #default="{ row }">
-            <span class="lr-num">{{ formatDate(row.startDate) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="打卡次数" width="105" align="right">
-          <template #default="{ row }">
-            <span class="lr-num lr-strong">{{ row.totalCount ?? 0 }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="最近打卡" width="150">
-          <template #default="{ row }">
-            <span class="lr-muted lr-num">{{
-              formatDate(row.latestCheckedAt)
-            }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="128" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">
-              编辑
-            </el-button>
-            <el-button
-              v-perms="'checkin:task:delete'"
-              link
-              type="danger"
-              @click="removeTask(row)"
-            >
-              删除
-            </el-button>
-          </template>
-        </el-table-column>
 
-        <template #pagination>
+        <template #footer>
           <el-pagination
             :current-page="tasks.current.value"
             :page-size="tasks.size.value"
@@ -195,52 +182,37 @@ async function removeTask(row: any) {
             @current-change="tasks.pageChange"
           />
         </template>
-      </LrTable>
+      </LrTimeline>
 
-      <LrTable
+      <LrTimeline
         v-show="tab === 'record'"
-        :data="records.rows.value"
+        :items="records.rows.value"
         :loading="records.loading.value"
+        :date-of="recordDate"
+        accent="var(--lr-checkin)"
+        empty-title="没有打卡记录"
+        empty-description="换一个任务名或日期试试。"
       >
-        <template #empty>
-          <LrEmpty
-            title="没有打卡记录"
-            description="换一个任务名或日期试试。"
-          />
+        <template #item="{ item }">
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-title">{{ item.taskName }}</span>
+              <span v-if="item.isMend" class="lr-chip">补卡</span>
+            </div>
+            <p v-if="item.remark" class="tl-excerpt">{{ item.remark }}</p>
+            <div
+              v-if="item.mood || (item.tagNames && item.tagNames.length > 0)"
+              class="tl-meta"
+            >
+              <span v-if="item.mood">心情 {{ item.mood }}</span>
+              <span v-if="item.tagNames && item.tagNames.length">
+                标签 {{ item.tagNames.join("、") }}
+              </span>
+            </div>
+          </div>
         </template>
-        <el-table-column label="任务" min-width="170">
-          <template #default="{ row }">
-            <span class="lr-strong">{{ row.taskName }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="打卡日期" width="120">
-          <template #default="{ row }">
-            <span class="lr-num">{{ formatDate(row.checkinDate) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="备注" min-width="200" show-overflow-tooltip>
-          <template #default="{ row }">
-            <span class="lr-muted">{{ row.remark || "—" }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="心情" width="80">
-          <template #default="{ row }">{{ row.mood || "—" }}</template>
-        </el-table-column>
-        <el-table-column label="标签" min-width="150">
-          <template #default="{ row }">
-            <span class="lr-muted">{{
-              (row.tagNames ?? []).join("、") || "—"
-            }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="补卡" width="76">
-          <template #default="{ row }">
-            <span v-if="row.isMend" class="lr-chip">补卡</span>
-            <span v-else class="lr-muted">—</span>
-          </template>
-        </el-table-column>
 
-        <template #pagination>
+        <template #footer>
           <el-pagination
             :current-page="records.current.value"
             :page-size="records.size.value"
@@ -250,7 +222,7 @@ async function removeTask(row: any) {
             @current-change="records.pageChange"
           />
         </template>
-      </LrTable>
+      </LrTimeline>
     </section>
   </LrPage>
 </template>

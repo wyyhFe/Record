@@ -88,6 +88,7 @@ watch(
     title="编辑资料"
     width="460px"
     align-center
+    append-to-body
     class="edit-profile-dialog"
   >
     <div v-loading="loading">

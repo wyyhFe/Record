@@ -68,6 +68,12 @@ public interface AuthService {
     void removeDevice(Long accountId, Long deviceId, DeviceContext device);
 
     /**
+     * 清理历史「未知设备」：早期客户端未上报设备头时，每次登录都会新建一条无设备名的记录。
+     * 只删无设备名且非当前设备的行，返回删除条数。
+     */
+    int cleanUnknownDevices(Long accountId, DeviceContext device);
+
+    /**
      * OAuth 登录：构建授权跳转 URL（LOGIN 意图）。
      * client=发起端（WEB/ADMIN），回调时回跳对应前端；deviceId/platform/deviceName 为发起端设备标识，
      * 因授权跳转带不了自定义请求头，需随 state 带回回调（可为 null，回调时退回后端随机生成）。

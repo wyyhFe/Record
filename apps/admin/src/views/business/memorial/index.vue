@@ -6,8 +6,7 @@ import { userFacingError } from "@/utils/errors";
 import { confirmAction } from "@/utils/confirm";
 import { formatDate, daysUntil } from "@/utils/format";
 import LrPage from "@/components/lr/LrPage.vue";
-import LrTable from "@/components/lr/LrTable.vue";
-import LrEmpty from "@/components/lr/LrEmpty.vue";
+import LrTimeline from "@/components/lr/LrTimeline.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
 import {
   getAdminMemorials,
@@ -123,101 +122,76 @@ function countdown(row: any) {
   if (days > 0) return `${days} 天后`;
   return `${Math.abs(days)} 天前`;
 }
+
+/** 时间线按纪念日日期分组 */
+const memorialDate = (item: any) => item.memorialDate as string | undefined;
 </script>
 
 <template>
   <LrPage title="纪念日管理" accent="var(--lr-memorial)">
     <section class="lr-surface">
-      <LrTable :data="rows" :loading="loading">
-        <template #toolbar>
-          <LrAccountSelect v-model="accountId" />
-          <span class="lr-toolbar-spacer" />
-          <span class="lr-muted lr-num" style="font-size: 12px"
-            >共 {{ total }} 个</span
-          >
-          <el-button
-            v-perms="'memorial:create'"
-            type="primary"
-            :icon="Plus"
-            @click="openCreate"
-          >
-            新建纪念日
-          </el-button>
+      <div class="lr-toolbar">
+        <LrAccountSelect v-model="accountId" />
+        <span class="lr-toolbar-spacer" />
+        <span class="lr-muted lr-num" style="font-size: 12px"
+          >共 {{ total }} 个</span
+        >
+        <el-button
+          v-perms="'memorial:create'"
+          type="primary"
+          :icon="Plus"
+          @click="openCreate"
+        >
+          新建纪念日
+        </el-button>
+      </div>
+
+      <LrTimeline
+        :items="rows"
+        :loading="loading"
+        :date-of="memorialDate"
+        accent="var(--lr-memorial)"
+        empty-title="还没有纪念日"
+        empty-description="把重要的日子记下来，提醒才会按时触达。"
+      >
+        <template #item="{ item }">
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-title">{{ item.title }}</span>
+              <span class="lr-chip">{{
+                TYPE_LABELS[item.type] || item.type || "其他"
+              }}</span>
+            </div>
+            <p v-if="item.remark" class="tl-excerpt">{{ item.remark }}</p>
+            <div class="tl-meta">
+              <span :class="{ 'is-today': countdown(item) === '就是今天' }">
+                {{ countdown(item) }}
+              </span>
+              <span class="lr-num">{{ formatDate(item.memorialDate) }}</span>
+              <span v-if="item.annualRepeat">每年重复</span>
+            </div>
+            <div class="tl-actions">
+              <el-button
+                v-perms="'memorial:update'"
+                link
+                type="primary"
+                @click="openEdit(item)"
+              >
+                编辑
+              </el-button>
+              <el-button
+                v-perms="'memorial:delete'"
+                link
+                type="danger"
+                @click="remove(item)"
+              >
+                删除
+              </el-button>
+            </div>
+          </div>
         </template>
 
-        <template #empty>
-          <LrEmpty
-            title="还没有纪念日"
-            description="把重要的日子记下来，提醒才会按时触达。"
-          />
-        </template>
-        <el-table-column label="标题" min-width="200">
-          <template #default="{ row }">
-            <span class="lr-strong">{{ row.title }}</span>
-            <span
-              v-if="row.remark"
-              class="lr-muted"
-              style="display: block; margin-top: 2px; font-size: 11.5px"
-            >
-              {{ row.remark }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column label="类型" width="100">
-          <template #default="{ row }">
-            <span class="lr-chip">{{
-              TYPE_LABELS[row.type] || row.type || "其他"
-            }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="纪念日期" width="120">
-          <template #default="{ row }">
-            <span class="lr-num">{{ formatDate(row.memorialDate) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="倒计时" width="110">
-          <template #default="{ row }">
-            <span
-              class="lr-num"
-              :style="{
-                color:
-                  countdown(row) === '就是今天'
-                    ? 'var(--lr-primary)'
-                    : 'var(--lr-ink-2)',
-                fontWeight: countdown(row) === '就是今天' ? 600 : 400
-              }"
-            >
-              {{ countdown(row) }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column label="每年重复" width="96">
-          <template #default="{ row }">
-            <span class="lr-muted">{{ row.annualRepeat ? "是" : "否" }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="120" fixed="right">
-          <template #default="{ row }">
-            <el-button
-              v-perms="'memorial:update'"
-              link
-              type="primary"
-              @click="openEdit(row)"
-            >
-              编辑
-            </el-button>
-            <el-button
-              v-perms="'memorial:delete'"
-              link
-              type="danger"
-              @click="remove(row)"
-            >
-              删除
-            </el-button>
-          </template>
-        </el-table-column>
-
-        <template #pagination>
+        <template #footer>
           <el-pagination
             :current-page="current"
             :page-size="size"
@@ -227,7 +201,7 @@ function countdown(row: any) {
             @current-change="pageChange"
           />
         </template>
-      </LrTable>
+      </LrTimeline>
     </section>
 
     <el-dialog
@@ -283,3 +257,11 @@ function countdown(row: any) {
     </el-dialog>
   </LrPage>
 </template>
+
+<style scoped lang="scss">
+/* 「就是今天」的倒计时单独突出，其余保持次要信息色 */
+.is-today {
+  font-weight: 600;
+  color: var(--lr-primary);
+}
+</style>

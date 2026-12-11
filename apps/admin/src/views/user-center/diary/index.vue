@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { Plus, Search } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
 import { confirmAction } from "@/utils/confirm";
-import { formatDate, visibilityLabel } from "@/utils/format";
+import { visibilityLabel } from "@/utils/format";
 import { markdownExcerpt } from "@/utils/markdown";
+import LrTimeline from "@/components/lr/LrTimeline.vue";
 import { getDiaryList, deleteDiary, type DiaryVO } from "@/api/diary";
 import { getTagList, type TagVO } from "@/api/tags";
 
@@ -17,7 +18,7 @@ const loading = ref(false);
 const rows = ref<DiaryVO[]>([]);
 const total = ref(0);
 const current = ref(1);
-const size = ref(8);
+const size = ref(20);
 const keyword = ref("");
 
 const tags = ref<TagVO[]>([]);
@@ -27,7 +28,13 @@ const tagMap = computed(() => {
   return map;
 });
 
-async function load() {
+/** 时间线按日记归属日期分组（后端已按 recordDate 倒序） */
+const diaryDate = (item: any) => item.recordDate as string | undefined;
+
+/** 时间线不做分页：首屏取一页，触底自动续拉下一页 */
+const hasMore = computed(() => rows.value.length < total.value);
+
+async function load(mode: "replace" | "append" = "replace") {
   loading.value = true;
   try {
     const { code, data } = await getDiaryList({
@@ -36,8 +43,10 @@ async function load() {
       keyword: keyword.value.trim() || undefined
     });
     if (code === 0) {
-      rows.value = data.list ?? [];
+      const list = data.list ?? [];
+      rows.value = mode === "append" ? [...rows.value, ...list] : list;
       total.value = Number(data.total ?? 0);
+      if (mode === "append") fillViewport();
     }
   } finally {
     loading.value = false;
@@ -54,10 +63,44 @@ function search() {
   load();
 }
 
-function pageChange(page: number) {
-  current.value = page;
-  load();
+function loadMore() {
+  if (!hasMore.value || loading.value) return;
+  current.value += 1;
+  load("append");
 }
+
+// ============ 触底加载：哨兵进入视口即拉下一页 ============
+const loadMoreRef = ref<HTMLElement | null>(null);
+let observer: IntersectionObserver | null = null;
+
+/** 追加一页后如果哨兵仍在视口内（内容没填满一屏），继续补下一页 */
+async function fillViewport() {
+  await nextTick();
+  const el = loadMoreRef.value;
+  if (!el) return;
+  if (
+    hasMore.value &&
+    el.getBoundingClientRect().top < window.innerHeight + 240
+  ) {
+    loadMore();
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([load(), loadTags()]);
+  observer = new IntersectionObserver(
+    entries => {
+      if (entries[0]?.isIntersecting) loadMore();
+    },
+    { rootMargin: "240px 0px" }
+  );
+  if (loadMoreRef.value) observer.observe(loadMoreRef.value);
+});
+
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  observer = null;
+});
 
 function tagsOf(row: DiaryVO) {
   return (row.tagIds ?? [])
@@ -91,10 +134,6 @@ async function remove(row: DiaryVO) {
     load();
   }
 }
-
-onMounted(async () => {
-  await Promise.all([load(), loadTags()]);
-});
 </script>
 
 <template>
@@ -128,137 +167,63 @@ onMounted(async () => {
         <el-button type="primary" round @click="openCreate">写第一篇</el-button>
       </div>
 
-      <div v-else class="diary-grid">
-        <article
-          v-for="row in rows"
-          :key="row.id"
-          class="uc-card diary-card"
-          @click="openDetail(row)"
-        >
-          <div class="diary-card-head">
-            <span class="diary-date lr-num">{{
-              formatDate(row.recordDate)
-            }}</span>
-            <span class="uc-pill">{{ visibilityLabel(row.visibility) }}</span>
-          </div>
-          <h3 class="diary-card-title">{{ row.title }}</h3>
-          <p class="diary-card-excerpt">
-            {{ markdownExcerpt(row.content, 90) }}
-          </p>
-          <div class="diary-card-foot">
-            <div class="lr-row lr-gap-6" style="flex-wrap: wrap">
-              <span v-if="row.mood" class="diary-mood">{{ row.mood }}</span>
-              <span
-                v-for="tag in tagsOf(row).slice(0, 3)"
-                :key="tag.id"
-                class="uc-pill"
-                :style="{
-                  '--pill-color': tag.color || 'var(--lr-ink-2)',
-                  '--pill-bg': `${tag.color || '#64748b'}14`
-                }"
-              >
-                {{ tag.name }}
-              </span>
-            </div>
-            <div class="lr-row lr-gap-6">
-              <el-button link type="primary" @click.stop="openEdit(row)"
-                >编辑</el-button
-              >
-              <el-button link type="danger" @click.stop="remove(row)"
-                >删除</el-button
-              >
-            </div>
-          </div>
-        </article>
+      <div v-else class="uc-card">
+        <LrTimeline :items="rows" :date-of="diaryDate" accent="var(--lr-diary)">
+          <template #item="{ item }">
+            <article class="tl-card is-clickable" @click="openDetail(item)">
+              <div class="tl-head">
+                <span class="tl-title">{{ item.title }}</span>
+                <span class="uc-pill">{{
+                  visibilityLabel(item.visibility)
+                }}</span>
+              </div>
+              <p class="tl-excerpt">{{ markdownExcerpt(item.content, 140) }}</p>
+              <div v-if="item.mood || tagsOf(item).length" class="tl-meta">
+                <span v-if="item.mood" class="diary-mood">{{ item.mood }}</span>
+                <span
+                  v-for="tag in tagsOf(item).slice(0, 3)"
+                  :key="tag.id"
+                  class="uc-pill"
+                  :style="{
+                    '--pill-color': tag.color || 'var(--lr-ink-2)',
+                    '--pill-bg': `${tag.color || '#64748b'}14`
+                  }"
+                >
+                  {{ tag.name }}
+                </span>
+              </div>
+              <div class="tl-actions">
+                <el-button link type="primary" @click.stop="openEdit(item)">
+                  编辑
+                </el-button>
+                <el-button link type="danger" @click.stop="remove(item)">
+                  删除
+                </el-button>
+              </div>
+            </article>
+          </template>
+        </LrTimeline>
       </div>
 
-      <div
-        v-if="total > size"
-        style="display: flex; justify-content: center; margin-top: 20px"
-      >
-        <el-pagination
-          :current-page="current"
-          :page-size="size"
-          :total="total"
-          layout="prev, pager, next"
-          background
-          @current-change="pageChange"
-        />
+      <!-- 触底哨兵：进入视口即自动加载下一页，不做按钮点击 -->
+      <div ref="loadMoreRef" class="diary-sentinel">
+        <span v-if="loading">加载中…</span>
+        <span v-else-if="!hasMore && rows.length > 0">已经到底了</span>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped lang="scss">
-.diary-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.diary-card {
-  display: flex;
-  flex-direction: column;
-  padding: 20px 22px;
-  cursor: pointer;
-  transition:
-    box-shadow 160ms ease,
-    transform 160ms ease;
-}
-
-.diary-card:hover {
-  box-shadow: 0 16px 34px -24px rgb(26 26 34 / 35%);
-  transform: translateY(-2px);
-}
-
-.diary-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.diary-date {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--lr-ink-3);
-}
-
-.diary-card-title {
-  margin: 10px 0 0;
-  overflow: hidden;
-  font-size: 17px;
-  font-weight: 650;
-  color: var(--lr-ink);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.diary-card-excerpt {
-  display: -webkit-box;
-  margin: 8px 0 0;
-  overflow: hidden;
-  font-size: 13px;
-  line-height: 1.75;
-  color: var(--lr-ink-2);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-.diary-card-foot {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 16px;
-}
-
 .diary-mood {
   font-size: 15px;
 }
 
-@media (width <= 900px) {
-  .diary-grid {
-    grid-template-columns: 1fr;
-  }
+/* 触底加载的哨兵：无内容时只占一点高度，避免抖动 */
+.diary-sentinel {
+  padding: 12px 0 4px;
+  font-size: 12px;
+  color: var(--lr-ink-4);
+  text-align: center;
 }
 </style>

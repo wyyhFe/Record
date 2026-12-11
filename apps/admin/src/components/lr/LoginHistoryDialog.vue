@@ -13,7 +13,12 @@ const visible = computed({
   set: value => emit("update:modelValue", value)
 });
 
-const { devices, loading, load, remove } = useDevices();
+const { devices, loading, load, remove, cleanUnknown } = useDevices();
+
+/** 早期每次登录新建的无设备名记录，单独给一个批量清理入口 */
+const unknownCount = computed(
+  () => devices.value.filter(item => !item.deviceName && !item.current).length
+);
 
 watch(
   () => props.modelValue,
@@ -28,6 +33,7 @@ watch(
     v-model="visible"
     width="480px"
     align-center
+    append-to-body
     class="login-history-dialog"
   >
     <template #header>
@@ -40,9 +46,19 @@ watch(
     <DeviceList :devices="devices" :loading="loading" @remove="remove" />
 
     <template #footer>
-      <span class="login-history-hint">
-        移除设备后，该设备需要重新登录；当前设备不可移除。
-      </span>
+      <div class="login-history-foot">
+        <span class="login-history-hint">
+          移除设备后，该设备需要重新登录；当前设备不可移除。
+        </span>
+        <el-button
+          v-if="unknownCount > 0"
+          link
+          type="primary"
+          @click="cleanUnknown"
+        >
+          清理历史设备（{{ unknownCount }}）
+        </el-button>
+      </div>
     </template>
   </el-dialog>
 </template>
@@ -69,5 +85,12 @@ watch(
   line-height: 1.7;
   color: var(--lr-ink-3);
   text-align: left;
+}
+
+.login-history-foot {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
 }
 </style>

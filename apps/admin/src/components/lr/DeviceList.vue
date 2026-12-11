@@ -60,9 +60,10 @@ function platformLabel(item: DeviceVO): string {
 </template>
 
 <style scoped lang="scss">
-/* 设备多时仅列表内部滚动，弹窗/卡片不再被撑高 */
+/* 设备多时仅列表内部滚动，弹窗/卡片不再被撑高；底部留白避免最后一行贴着页脚 */
 .lr-device-list {
   max-height: 260px;
+  padding-bottom: 6px;
   overflow-y: auto;
 }
 

@@ -2,7 +2,12 @@ import { ref } from "vue";
 import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
 import { confirmAction } from "@/utils/confirm";
-import { getDevices, removeDevice, type DeviceVO } from "@/api/profile";
+import {
+  getDevices,
+  removeDevice,
+  cleanUnknownDevices,
+  type DeviceVO
+} from "@/api/profile";
 
 /**
  * 登录设备列表：拉取 + 移除设备。
@@ -38,5 +43,29 @@ export function useDevices() {
     }
   }
 
-  return { devices, loading, load, remove };
+  /** 清理早期遗留的无设备名记录（一次请求删完，保留当前设备） */
+  async function cleanUnknown() {
+    const count = devices.value.filter(
+      item => !item.deviceName && !item.current
+    ).length;
+    if (count === 0) {
+      message("没有需要清理的历史设备", { type: "info" });
+      return;
+    }
+    const ok = await confirmAction(
+      `将移除 ${count} 条没有设备名的历史记录，当前设备保留。`,
+      "清理历史设备",
+      "清理"
+    );
+    if (!ok) return;
+    const { code, data, message: msg } = await cleanUnknownDevices();
+    if (code === 0) {
+      message(`已清理 ${data ?? count} 条历史设备`, { type: "success" });
+      await load();
+    } else {
+      message(userFacingError(msg, "清理失败，请稍后重试"), { type: "error" });
+    }
+  }
+
+  return { devices, loading, load, remove, cleanUnknown };
 }

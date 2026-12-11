@@ -73,6 +73,7 @@
     "@vueuse/motion": "^3.0.3",
     "@wangeditor/editor": "^5.1.23",
     "@wangeditor/editor-for-vue": "^5.1.12",
+    "@wyyhfe/lr-markdown-editor": "link:..\\..\\..\\lifeRecord-kit\\packages\\markdown-editor",
     "@zxcvbn-ts/core": "^3.0.4",
     "animate.css": "^4.1.1",
     "axios": "1.14.0",

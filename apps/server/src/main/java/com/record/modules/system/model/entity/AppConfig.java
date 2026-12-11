@@ -25,7 +25,7 @@ public class AppConfig extends BaseEntity {
     /** 配置值（标量字符串）。 */
     private String configValue;
 
-    /** text / switch。 */
+    /** text / switch / date。 */
     private String valueType;
 
     /** footer / login。 */

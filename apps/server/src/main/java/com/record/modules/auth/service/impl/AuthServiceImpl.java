@@ -411,6 +411,23 @@ public class AuthServiceImpl implements AuthService {
         sessionService.revoke(accountId, row.getDeviceKey());
     }
 
+    @Override
+    public int cleanUnknownDevices(Long accountId, DeviceContext device) {
+        requireDevice(device);
+        LambdaQueryWrapper<Device> wrapper = new LambdaQueryWrapper<Device>()
+                .eq(Device::getAccountId, accountId)
+                .ne(Device::getDeviceKey, device.getDeviceId())
+                .and(w -> w.isNull(Device::getDeviceName).or().eq(Device::getDeviceName, ""));
+        List<Device> rows = deviceMapper.selectList(wrapper);
+        if (rows.isEmpty()) {
+            return 0;
+        }
+        deviceMapper.delete(wrapper);
+        // 设备行删除后 refresh 会判定设备失效，无需逐个 revoke Redis 会话
+        log.info("[auth] 清理历史未知设备 accountId={} count={}", accountId, rows.size());
+        return rows.size();
+    }
+
     // =====================================================================
     // OAuth（LOGIN / BIND / RESET_PASSWORD 三意图）
     // =====================================================================

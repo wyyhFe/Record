@@ -1,8 +1,8 @@
 import { http } from "@/utils/http";
 import type { ApiResult } from "./diary";
 
-/** 配置项类型：文本 / 多行文本 / 多语言文本 / 开关 */
-export type ConfigValueType = "text" | "textarea" | "i18n" | "switch";
+/** 配置项类型：文本 / 多行文本 / 多语言文本 / 开关 / 日期 */
+export type ConfigValueType = "text" | "textarea" | "i18n" | "switch" | "date";
 
 export type PublicConfig = {
   version: number;

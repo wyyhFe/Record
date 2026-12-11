@@ -111,7 +111,7 @@ onMounted(load);
 <template>
   <LrPage
     title="站点配置"
-    description="这里维护备案号与登录开关，保存后立即生效。"
+    description="这里维护备案号、建站日期与登录开关，保存后立即生效。"
   >
     <template #actions>
       <el-button
@@ -149,6 +149,14 @@ onMounted(load);
                 <el-switch
                   v-if="item.valueType === 'switch'"
                   v-model="draft[item.configKey]"
+                />
+                <el-date-picker
+                  v-else-if="item.valueType === 'date'"
+                  v-model="draft[item.configKey]"
+                  type="date"
+                  value-format="YYYY-MM-DD"
+                  placeholder="选择日期"
+                  class="config-input"
                 />
                 <el-input
                   v-else

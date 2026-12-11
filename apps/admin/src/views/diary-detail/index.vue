@@ -13,7 +13,7 @@ import { message } from "@/utils/message";
 import { formatDate, visibilityLabel } from "@/utils/format";
 import { resolveImage } from "@/utils/image";
 import { useTheme } from "@/composables/useTheme";
-import MarkdownPreview from "@/components/markdown-editor/MarkdownPreview.vue";
+import { MarkdownPreview } from "@wyyhfe/lr-markdown-editor";
 import { confirmAction } from "@/utils/confirm";
 import { deleteDiary, getDiaryDetail, type DiaryVO } from "@/api/diary";
 import { getTagList, type TagVO } from "@/api/tags";

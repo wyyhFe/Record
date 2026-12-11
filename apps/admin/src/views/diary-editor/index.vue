@@ -11,11 +11,12 @@ import {
   WEATHER_OPTIONS
 } from "@/utils/diaryOptions";
 import { useTheme } from "@/composables/useTheme";
-import MarkdownEditor from "@/components/markdown-editor/MarkdownEditor.vue";
+import { MarkdownEditor, panguMarkdown } from "@wyyhfe/lr-markdown-editor";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
 import {
   createDiary,
   getDiaryDetail,
+  getDiaryList,
   updateDiary,
   type DiaryMediaInput,
   type DiarySaveRequest
@@ -132,11 +133,26 @@ async function loadDetail() {
   }
 }
 
+/** @ 提及：按关键词查自己的日记，插入成指向详情页的链接 */
+async function mentionProvider(query: string) {
+  const { code, data } = await getDiaryList({
+    current: 1,
+    size: 6,
+    keyword: query.trim() || undefined
+  });
+  if (code !== 0) return [];
+  return (data.list ?? []).map(item => ({
+    label: item.title,
+    value: `/me/diary/detail/${item.id}`,
+    detail: item.recordDate
+  }));
+}
+
 function buildPayload(): DiarySaveRequest {
   const hasLocation = Boolean(form.locationName.trim() || form.address.trim());
   return {
     title: form.title.trim(),
-    content: form.content,
+    content: panguMarkdown(form.content),
     recordDate: form.recordDate,
     weather: form.weather || undefined,
     mood: form.mood || undefined,
@@ -240,6 +256,8 @@ onMounted(async () => {
           <MarkdownEditor
             v-model="form.content"
             :dark="isDark"
+            :mention-provider="mentionProvider"
+            :citation-provider="mentionProvider"
             placeholder="慢慢写，不用着急。支持 Markdown。"
           />
         </div>

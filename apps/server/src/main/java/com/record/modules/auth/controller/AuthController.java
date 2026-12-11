@@ -293,6 +293,13 @@ public class AuthController {
                 deviceContextResolver.resolve(request)));
     }
 
+    @Operation(summary = "清理历史未知设备（早期每次登录新建的无设备名记录，保留当前设备）")
+    @DeleteMapping("/devices/unknown")
+    public ApiResponse<Integer> cleanUnknownDevices(HttpServletRequest request) {
+        return ApiResponse.success(authService.cleanUnknownDevices(
+                AccountContext.getAccountId(), deviceContextResolver.resolve(request)));
+    }
+
     @Operation(summary = "移除登录设备（踢下线；不能移除当前设备）")
     @DeleteMapping("/devices/{id}")
     public ApiResponse<Void> removeDevice(@PathVariable Long id, HttpServletRequest request) {

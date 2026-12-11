@@ -416,11 +416,13 @@ public class AuthServiceImpl implements AuthService {
     // =====================================================================
 
     @Override
-    public String buildLoginAuthorizeUrl(String provider, String client) {
+    public String buildLoginAuthorizeUrl(String provider, String client,
+                                         String deviceId, String platform, String deviceName) {
         String providerName = normalizeProvider(provider);
         OAuthStateContext.Client clientType = "ADMIN".equalsIgnoreCase(client)
                 ? OAuthStateContext.Client.ADMIN : OAuthStateContext.Client.WEB;
-        String state = oAuthStateService.issueLoginState(providerName, clientType);
+        String state = oAuthStateService.issueLoginState(providerName, clientType,
+                deviceId, platform, deviceName);
         return oauthProvider(providerName).buildAuthorizationUrl(state);
     }
 
@@ -559,6 +561,7 @@ public class AuthServiceImpl implements AuthService {
             created.setPlatform(platform);
             created.setLastLoginAt(LocalDateTime.now());
             created.setLastIp(ctx.getIp());
+            created.setUserAgent(ctx.getUserAgent());
             created.setStatus(CommonStatus.ENABLED);
             deviceMapper.insert(created);
             return created;
@@ -572,6 +575,10 @@ public class AuthServiceImpl implements AuthService {
         update.setLastIp(ctx.getIp());
         if (ctx.getDeviceName() != null && !ctx.getDeviceName().isBlank()) {
             update.setDeviceName(ctx.getDeviceName());
+        }
+        // UA 可能为空（非浏览器客户端）：空值不回写，避免把上次留存的原文冲掉
+        if (ctx.getUserAgent() != null && !ctx.getUserAgent().isBlank()) {
+            update.setUserAgent(ctx.getUserAgent());
         }
         deviceMapper.updateById(update);
         existing.setLastLoginAt(update.getLastLoginAt());

@@ -13,6 +13,7 @@ import { stringify } from "qs";
 import { message } from "@/utils/message";
 import { notifyUserError } from "@/utils/errors";
 import { getToken, formatToken } from "@/utils/auth";
+import { getDeviceId, getDeviceName } from "@/utils/device";
 import { useUserStoreHook } from "@/store/modules/user";
 
 // 相关配置请参考：www.axios-js.com/zh-cn/docs/#axios-request-config-1
@@ -31,6 +32,15 @@ const defaultConfig: AxiosRequestConfig = {
     serialize: stringify as unknown as CustomParamsSerializer
   }
 };
+
+/** 多端会话头（后端 DeviceContextResolver 契约）：每台浏览器一个设备；管理台登录记 ADMIN，其余记 WEB */
+function deviceHeaders(url?: string): Record<string, string> {
+  return {
+    "X-Client-Device": getDeviceId(),
+    "X-Client-Platform": url?.includes("/auth/login") ? "ADMIN" : "WEB",
+    "X-Client-Device-Name": getDeviceName()
+  };
+}
 
 class PureHttp {
   constructor() {
@@ -65,6 +75,8 @@ class PureHttp {
   private httpInterceptorsRequest(): void {
     PureHttp.axiosInstance.interceptors.request.use(
       async (config: PureHttpRequestConfig): Promise<any> => {
+        // 设备头先注入：登录、刷新、白名单请求同样要带，否则后端按随机设备建会话
+        Object.assign(config.headers, deviceHeaders(config.url));
         // 优先判断post/get等方法是否传入回调，否则执行初始化设置等回调
         if (typeof config.beforeRequestCallback === "function") {
           config.beforeRequestCallback(config);
@@ -75,7 +87,7 @@ class PureHttp {
           return config;
         }
         /** 请求白名单，放置一些不需要`token`的接口（通过设置请求白名单，防止`token`过期后再请求造成的死循环问题） */
-        const whiteList = ["/refresh-token", "/login"];
+        const whiteList = ["/refresh-token", "/login", "/auth/refresh"];
         return whiteList.some(url => config.url.endsWith(url))
           ? config
           : new Promise(resolve => {

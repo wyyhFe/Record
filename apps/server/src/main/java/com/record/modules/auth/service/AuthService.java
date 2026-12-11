@@ -67,8 +67,13 @@ public interface AuthService {
     /** 移除设备（不可移除当前设备；同时删除其会话）。 */
     void removeDevice(Long accountId, Long deviceId, DeviceContext device);
 
-    /** OAuth 登录：构建授权跳转 URL（LOGIN 意图）；client=发起端（WEB/ADMIN），回调时回跳对应前端。 */
-    String buildLoginAuthorizeUrl(String provider, String client);
+    /**
+     * OAuth 登录：构建授权跳转 URL（LOGIN 意图）。
+     * client=发起端（WEB/ADMIN），回调时回跳对应前端；deviceId/platform/deviceName 为发起端设备标识，
+     * 因授权跳转带不了自定义请求头，需随 state 带回回调（可为 null，回调时退回后端随机生成）。
+     */
+    String buildLoginAuthorizeUrl(String provider, String client,
+                                  String deviceId, String platform, String deviceName);
 
     /** OAuth 绑定：构建授权跳转 URL（BIND 意图）。 */
     OAuthAuthorizeUrlVO buildBindAuthorizeUrl(String provider, Long accountId);

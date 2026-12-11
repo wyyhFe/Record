@@ -1,5 +1,6 @@
 ﻿import { API_BASE_URL } from '@/config/env'
 import { request } from '@/api/request'
+import { getDeviceId, getDeviceName } from '@/utils/device'
 import type { AccountProfile, AuthTokenVO, DeviceItem, ForgotOption, IdentityItem } from '@/types/api'
 
 // ==================== 登录 / 注册 / 会话 ====================
@@ -31,9 +32,14 @@ export function fetchMe() {
 
 // ==================== OAuth（GitHub / Google） ====================
 
-/** 跳转第三方登录（GET 302，浏览器直接导航） */
+/** 跳转第三方登录（GET 302，浏览器直接导航）；设备标识随 state 带回回调，否则后端只能随机建设备 */
 export function navigateToOAuthLogin(provider: string): void {
-  window.location.href = `${API_BASE_URL}/auth/${provider}/authorize`
+  const params = new URLSearchParams({
+    clientDevice: getDeviceId(),
+    clientPlatform: 'WEB',
+    clientDeviceName: getDeviceName()
+  })
+  window.location.href = `${API_BASE_URL}/auth/${provider}/authorize?${params.toString()}`
 }
 
 /** 生成绑定授权页 URL（JSON 返回，供页面跳转） */

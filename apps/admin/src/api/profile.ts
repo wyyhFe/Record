@@ -20,12 +20,15 @@ export type UserProfileVO = {
   }>;
 };
 
+/** 登录设备项（后端 DeviceVO：platform 为 1=WEB 2=ADMIN 3=ANDROID） */
 export type DeviceVO = {
   id: number | string;
+  platform?: number;
+  platformName?: string;
   deviceName?: string;
-  platform?: string;
-  lastActiveAt?: string;
-  createdAt?: string;
+  lastIp?: string;
+  lastLoginAt?: string;
+  current?: boolean;
 };
 
 export const getProfile = () => {

@@ -43,6 +43,9 @@ public class Device extends BaseEntity {
     @Schema(description = "最近登录 IP（IPv6 最长 45）")
     private String lastIp;
 
+    @Schema(description = "User-Agent 原文（登录追溯用，最多 256 字符）")
+    private String userAgent;
+
     @Schema(description = "状态：禁用后该设备会话失效", example = "1")
     private CommonStatus status;
 }

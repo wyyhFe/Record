@@ -8,6 +8,7 @@ import { useUserStoreHook } from "@/store/modules/user";
 import { useSiteConfigStore } from "@/store/modules/siteConfig";
 import { initRouter } from "@/router/utils";
 import { defaultEntryPath } from "@/utils/menu";
+import { getDeviceId, getDeviceName } from "@/utils/device";
 
 defineOptions({ name: "LoginDialog" });
 
@@ -144,9 +145,15 @@ async function submit() {
   }
 }
 
-/** OAuth 走整页跳转；client=ADMIN 让后端回跳管理后台回调页。 */
+/** OAuth 走整页跳转；client=ADMIN 让后端回跳管理后台回调页；设备标识随 state 带回，否则回调只能随机建设备。 */
 function oauthLogin(provider: "github" | "google") {
-  window.location.href = `/api/auth/${provider}/authorize?client=ADMIN`;
+  const params = new URLSearchParams({
+    client: "ADMIN",
+    clientDevice: getDeviceId(),
+    clientPlatform: "WEB",
+    clientDeviceName: getDeviceName()
+  });
+  window.location.href = `/api/auth/${provider}/authorize?${params.toString()}`;
 }
 </script>
 

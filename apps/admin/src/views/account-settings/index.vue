@@ -7,16 +7,15 @@ import { formatDateTime } from "@/utils/format";
 import { resolveImage } from "@/utils/image";
 import { useUserStoreHook } from "@/store/modules/user";
 import LrPage from "@/components/lr/LrPage.vue";
+import DeviceList from "@/components/lr/DeviceList.vue";
+import { useDevices } from "@/composables/useDevices";
 import {
   getProfile,
   updateProfile,
   changePassword,
-  getDevices,
-  removeDevice,
   getIdentities,
   unbindIdentity,
-  type UserProfileVO,
-  type DeviceVO
+  type UserProfileVO
 } from "@/api/profile";
 
 defineOptions({ name: "AccountSettings" });
@@ -24,7 +23,13 @@ defineOptions({ name: "AccountSettings" });
 const userStore = useUserStoreHook();
 const loading = ref(false);
 const profile = ref<UserProfileVO | null>(null);
-const devices = ref<DeviceVO[]>([]);
+// 设备列表与 C 端「登录历史」弹窗共用同一套拉取/移除逻辑
+const {
+  devices,
+  loading: deviceLoading,
+  load: loadDevices,
+  remove: removeDeviceItem
+} = useDevices();
 const identities = ref<NonNullable<UserProfileVO["identities"]>>([]);
 
 const form = reactive({
@@ -38,10 +43,10 @@ const saving = ref(false);
 async function load() {
   loading.value = true;
   try {
-    const [profileRes, deviceRes, identityRes] = await Promise.all([
+    const [profileRes, identityRes] = await Promise.all([
       getProfile(),
-      getDevices(),
-      getIdentities()
+      getIdentities(),
+      loadDevices()
     ]);
     if (profileRes.code === 0 && profileRes.data) {
       profile.value = profileRes.data;
@@ -50,7 +55,6 @@ async function load() {
       form.birthday = profileRes.data.birthday ?? "";
       form.gender = profileRes.data.gender ?? 0;
     }
-    if (deviceRes.code === 0) devices.value = deviceRes.data ?? [];
     if (identityRes.code === 0) identities.value = identityRes.data ?? [];
   } finally {
     loading.value = false;
@@ -115,20 +119,6 @@ async function savePassword() {
   }
 }
 
-async function dropDevice(item: DeviceVO) {
-  const ok = await confirmAction(
-    `移除设备「${item.deviceName || item.id}」后，该设备需要重新登录。`,
-    "移除设备",
-    "移除"
-  );
-  if (!ok) return;
-  const { code } = await removeDevice(item.id);
-  if (code === 0) {
-    message("设备已移除", { type: "success" });
-    load();
-  }
-}
-
 async function dropIdentity(provider?: string, platformName?: string) {
   if (!provider) return;
   const ok = await confirmAction(
@@ -152,7 +142,7 @@ onMounted(load);
 <template>
   <LrPage
     title="账号设置"
-    description="管理台账号的资料、密码与登录设备；普通用户请到「我的」页面。"
+    description="管理台账号的资料、密码与登录设备；C 端用户可在右上角头像菜单编辑资料、查看登录历史。"
     accent="var(--lr-system)"
   >
     <div v-loading="loading" class="settings-grid">
@@ -251,25 +241,11 @@ onMounted(load);
             {{ devices.length }} 台
           </span>
         </div>
-        <div v-if="devices.length === 0" class="settings-empty">
-          没有其他设备
-        </div>
-        <div v-else>
-          <div v-for="item in devices" :key="item.id" class="settings-row">
-            <div>
-              <div class="lr-strong" style="font-size: 13px">
-                {{ item.deviceName || "未知设备" }}
-              </div>
-              <div class="lr-muted" style="margin-top: 2px; font-size: 11.5px">
-                {{ item.platform || "—" }} ·
-                {{ formatDateTime(item.lastActiveAt) }}
-              </div>
-            </div>
-            <el-button link type="danger" @click="dropDevice(item)"
-              >移除</el-button
-            >
-          </div>
-        </div>
+        <DeviceList
+          :devices="devices"
+          :loading="deviceLoading"
+          @remove="removeDeviceItem"
+        />
       </section>
 
       <section class="lr-surface settings-card">

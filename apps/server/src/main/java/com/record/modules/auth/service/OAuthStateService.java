@@ -37,7 +37,17 @@ public class OAuthStateService {
 
     /** 颁发登录意图的 state，client 标记发起端（WEB/ADMIN），回调时据此回跳对应前端。 */
     public String issueLoginState(String provider, OAuthStateContext.Client client) {
-        return issue(new OAuthStateContext(OAuthStateContext.Intent.LOGIN, null, provider, client));
+        return issueLoginState(provider, client, null, null, null);
+    }
+
+    /**
+     * 颁发登录意图的 state，并携带发起端设备标识。
+     * 授权/回调都是浏览器跳转，带不了 X-Client-Device 头，只能把设备信息随 state 带回去。
+     */
+    public String issueLoginState(String provider, OAuthStateContext.Client client,
+                                  String deviceId, String platform, String deviceName) {
+        return issue(new OAuthStateContext(OAuthStateContext.Intent.LOGIN, null, provider, client,
+                deviceId, platform, deviceName));
     }
 
     /** 颁发绑定意图的 state，必须传入当前账号 ID（目前仅 H5 有绑定入口）。 */

@@ -2,6 +2,7 @@ package com.record.modules.auth.controller;
 
 import com.record.common.context.AccountContext;
 import com.record.common.config.AppProperties;
+import com.record.common.enums.DevicePlatform;
 import com.record.common.exception.AuthException;
 import com.record.common.model.ApiResponse;
 import com.record.modules.auth.model.DeviceContext;
@@ -42,6 +43,7 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 认证接口（唯一契约源：docs/h5-refactor/02-认证契约.md）。
@@ -142,8 +144,12 @@ public class AuthController {
     @GetMapping("/{provider}/authorize")
     public void authorize(@PathVariable String provider,
                           @RequestParam(defaultValue = "WEB") String client,
+                          @RequestParam(required = false) String clientDevice,
+                          @RequestParam(required = false) String clientPlatform,
+                          @RequestParam(required = false) String clientDeviceName,
                           HttpServletResponse response) throws IOException {
-        response.sendRedirect(authService.buildLoginAuthorizeUrl(provider, client));
+        response.sendRedirect(authService.buildLoginAuthorizeUrl(provider, client,
+                clientDevice, clientPlatform, clientDeviceName));
     }
 
     @Operation(summary = "第三方绑定授权地址（返回 JSON 由前端自跳，state 意图 = BIND）")
@@ -172,7 +178,8 @@ public class AuthController {
                         ? "未返回授权码，请重新发起"
                         : "第三方授权未完成：" + (errorDescription == null ? error : errorDescription));
             }
-            DeviceContext device = deviceContextResolver.resolve(request);
+            // 授权与回调都是浏览器跳转、带不了自定义请求头：登录意图的设备标识由 state 带回并覆盖
+            DeviceContext device = applyStateDevice(deviceContextResolver.resolve(request), context);
             switch (context.getIntent()) {
                 case LOGIN -> {
                     AuthTokenVO token = authService.oauthLogin(provider, code, device);
@@ -206,6 +213,41 @@ public class AuthController {
                     provider, context == null ? null : context.getIntent(), e);
             String message = e.getMessage() == null ? "处理失败" : e.getMessage();
             response.sendRedirect(failureRedirectUrl(oauth, context) + "?success=false&message=" + encode(message));
+        }
+    }
+
+    /** 用 state 里带回的设备标识补全回调设备上下文（BIND/RESET 意图不带设备标识，保持原值）。 */
+    private DeviceContext applyStateDevice(DeviceContext device, OAuthStateContext context) {
+        DeviceContext merged = device == null ? DeviceContext.builder().build() : device;
+        String deviceId = trimToLength(context.getDeviceId(), 64);
+        if (deviceId != null) {
+            merged.setDeviceId(deviceId);
+        }
+        String deviceName = trimToLength(context.getDeviceName(), 64);
+        if (deviceName != null) {
+            merged.setDeviceName(deviceName);
+        }
+        if (context.getPlatform() != null && !context.getPlatform().isBlank()) {
+            merged.setPlatform(parsePlatform(context.getPlatform()));
+        }
+        return merged;
+    }
+
+    /** 查询参数可被任意构造：按 sys_device 列长截断，避免超长值写入失败。 */
+    private String trimToLength(String value, int maxLength) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.length() > maxLength ? trimmed.substring(0, maxLength) : trimmed;
+    }
+
+    /** 平台名解析失败一律按 WEB 兜底，不因设备头异常阻断登录。 */
+    private DevicePlatform parsePlatform(String value) {
+        try {
+            return DevicePlatform.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return DevicePlatform.WEB;
         }
     }
 

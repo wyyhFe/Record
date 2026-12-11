@@ -2,13 +2,12 @@
 /**
  * LrTimeline — 管理台 / C 端共用的时间线列表。
  *
- * 光束用的是 Inspira UI 官方的 TracingBeam（`components/lr/TracingBeam.vue`）：
- * 轴线随页面滚动推进、顶部圆点随之点亮。本组件只负责「月份分组 + 日期格子 + 条目插槽 + 空态」。
- * 数据顺序沿用调用方（后端已按时间倒序），组件不重排。
+ * 轴线与滚动进度用的是 Inspira UI 的 Timeline（`components/lr/InspiraTimeline.vue`）；
+ * 本组件把业务数据拍平成「一条数据一项」，负责月份分隔、日期标签、条目插槽与空态。
  */
 import { computed } from "vue";
 import LrEmpty from "./LrEmpty.vue";
-import TracingBeam from "./TracingBeam.vue";
+import InspiraTimeline from "./InspiraTimeline.vue";
 
 defineOptions({ name: "LrTimeline" });
 
@@ -20,7 +19,7 @@ const props = withDefaults(
     loading?: boolean;
     emptyTitle?: string;
     emptyDescription?: string;
-    /** 条目圆点颜色，按模块区分（日记/打卡/纪念日） */
+    /** 条目圆点颜色（保留参数，供页面沿用旧调用） */
     accent?: string;
   }>(),
   {
@@ -37,35 +36,44 @@ defineSlots<{
   footer?: () => any;
 }>();
 
-interface Group {
-  key: string;
-  label: string;
-  items: T[];
+function dateOfItem(item: T): string {
+  return props.dateOf?.(item) ?? "";
 }
 
-const groups = computed<Group[]>(() => {
-  const map = new Map<string, Group>();
-  props.items.forEach(item => {
-    const date = props.dateOf?.(item) ?? "";
-    const key = date ? date.slice(0, 7) : "unknown";
-    const label = date
-      ? `${date.slice(0, 4)} 年 ${Number(date.slice(5, 7))} 月`
-      : "未标注日期";
-    if (!map.has(key)) map.set(key, { key, label, items: [] });
-    map.get(key)!.items.push(item);
-  });
-  return [...map.values()];
-});
+function keyOf(item: T, index: number): string {
+  const id = (item as Record<string, any>).id;
+  return String(id ?? index);
+}
 
 function dayOf(item: T): string {
-  const date = props.dateOf?.(item) ?? "";
+  const date = dateOfItem(item);
   return date ? date.slice(5, 10) : "—";
 }
 
-/** 条目 key：优先业务 id，缺省用组内序号 */
-function keyOf(item: T, index: number): string | number {
-  return (item as Record<string, any>).id ?? index;
+function monthOf(item: T): string {
+  const date = dateOfItem(item);
+  return date ? `${date.slice(0, 4)} 年 ${Number(date.slice(5, 7))} 月` : "";
 }
+
+/** 该条目是否是所在月份的第一条，用于渲染月份分隔 */
+function isMonthStart(index: number): boolean {
+  if (index === 0) return true;
+  return monthOf(props.items[index]) !== monthOf(props.items[index - 1]);
+}
+
+/** 拍平成「一条数据一项」，槽名只用 id（不能带空格，否则模板解析失败） */
+const entries = computed(() =>
+  props.items.map((item, index) => ({
+    id: keyOf(item, index),
+    item,
+    month: monthOf(item),
+    monthStart: isMonthStart(index)
+  }))
+);
+
+const timelineItems = computed(() =>
+  entries.value.map(entry => ({ id: entry.id, label: dayOf(entry.item) }))
+);
 </script>
 
 <template>
@@ -80,29 +88,18 @@ function keyOf(item: T, index: number): string | number {
       :description="emptyDescription"
     />
 
-    <TracingBeam v-else>
-      <section
-        v-for="group in groups"
-        :key="group.key"
-        class="lr-timeline-group"
-      >
-        <div class="lr-timeline-month">{{ group.label }}</div>
-
-        <div
-          v-for="(item, index) in group.items"
-          :key="keyOf(item, index)"
-          class="lr-timeline-item"
-        >
-          <div class="lr-timeline-day lr-num">{{ dayOf(item) }}</div>
-          <div class="lr-timeline-rail">
-            <span class="lr-timeline-dot" />
+    <template v-else>
+      <InspiraTimeline :items="timelineItems" spacing="pt-1">
+        <template v-for="entry in entries" :key="entry.id" #[entry.id]>
+          <div v-if="entry.monthStart" class="lr-timeline-month">
+            {{ entry.month }}
           </div>
-          <div class="lr-timeline-body">
-            <slot name="item" :item="item" />
+          <div class="lr-timeline-row">
+            <slot name="item" :item="entry.item" />
           </div>
-        </div>
-      </section>
-    </TracingBeam>
+        </template>
+      </InspiraTimeline>
+    </template>
 
     <div v-if="$slots.footer" class="lr-timeline-foot">
       <slot name="footer" />
@@ -113,59 +110,19 @@ function keyOf(item: T, index: number): string | number {
 <style scoped lang="scss">
 .lr-timeline {
   position: relative;
-  padding: 8px 18px 4px;
 }
 
-/* 官方 TracingBeam 的轴线固定在自己的左边缘，这里让内容与轴线保持间距 */
-.lr-timeline :deep(.relative) > div:last-child {
-  position: relative;
-  z-index: 1;
-}
-
-.lr-timeline-group + .lr-timeline-group {
-  margin-top: 6px;
-}
-
+/* 月份分隔：与卡片左边缘对齐 */
 .lr-timeline-month {
-  /* 与条目正文左边缘对齐：46(日期) + 10(间距) + 14(轴线) + 10(间距) */
-  padding: 10px 0 6px 80px;
+  padding: 10px 0 2px;
   font-size: 12px;
   font-weight: 600;
   color: var(--lr-ink-3);
 }
 
-.lr-timeline-item {
-  display: grid;
-  grid-template-columns: 46px 14px minmax(0, 1fr);
-  column-gap: 10px;
-}
-
-.lr-timeline-day {
-  padding-top: 13px;
-  font-size: 12px;
-  color: var(--lr-ink-3);
-  text-align: right;
-}
-
-.lr-timeline-rail {
-  position: relative;
-  display: flex;
-  justify-content: center;
-}
-
-.lr-timeline-dot {
-  width: 9px;
-  height: 9px;
-  margin-top: 16px;
-  background: var(--tl-accent);
-  border: 2px solid var(--lr-surface);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--tl-accent);
-}
-
-.lr-timeline-body {
+.lr-timeline-row {
   min-width: 0;
-  padding: 8px 0 14px;
+  padding-bottom: 12px;
 }
 
 .lr-timeline-foot {
@@ -175,7 +132,7 @@ function keyOf(item: T, index: number): string | number {
 }
 
 /* 条目统一底板：页面不用各自再包一层卡片 */
-.lr-timeline-body :deep(.tl-card) {
+.lr-timeline-row :deep(.tl-card) {
   padding: 12px 14px;
   background: var(--lr-surface-2);
   border: 1px solid var(--lr-line);
@@ -185,22 +142,22 @@ function keyOf(item: T, index: number): string | number {
     box-shadow 160ms ease;
 }
 
-.lr-timeline-body :deep(.tl-card:hover) {
+.lr-timeline-row :deep(.tl-card:hover) {
   box-shadow: 0 10px 24px -20px rgb(26 26 34 / 45%);
 }
 
-.lr-timeline-body :deep(.tl-card.is-clickable) {
+.lr-timeline-row :deep(.tl-card.is-clickable) {
   cursor: pointer;
 }
 
-.lr-timeline-body :deep(.tl-head) {
+.lr-timeline-row :deep(.tl-head) {
   display: flex;
   gap: 10px;
   align-items: center;
   justify-content: space-between;
 }
 
-.lr-timeline-body :deep(.tl-title) {
+.lr-timeline-row :deep(.tl-title) {
   overflow: hidden;
   font-size: 14px;
   font-weight: 600;
@@ -209,7 +166,7 @@ function keyOf(item: T, index: number): string | number {
   white-space: nowrap;
 }
 
-.lr-timeline-body :deep(.tl-excerpt) {
+.lr-timeline-row :deep(.tl-excerpt) {
   display: -webkit-box;
   margin-top: 6px;
   overflow: hidden;
@@ -220,7 +177,7 @@ function keyOf(item: T, index: number): string | number {
   -webkit-line-clamp: 2;
 }
 
-.lr-timeline-body :deep(.tl-meta) {
+.lr-timeline-row :deep(.tl-meta) {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -230,7 +187,7 @@ function keyOf(item: T, index: number): string | number {
   color: var(--lr-ink-3);
 }
 
-.lr-timeline-body :deep(.tl-actions) {
+.lr-timeline-row :deep(.tl-actions) {
   display: flex;
   gap: 8px;
   align-items: center;

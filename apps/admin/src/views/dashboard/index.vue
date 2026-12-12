@@ -7,7 +7,10 @@ import { Refresh } from "@element-plus/icons-vue";
 import { getDashboardStats, type DashboardStatsVO } from "@/api/dashboard";
 import LrPage from "@/components/lr/LrPage.vue";
 import LrIcon from "@/components/lr/LrIcon.vue";
+import LrChart from "@/components/lr/LrChart.vue";
 import { MODULE_COLORS } from "@/utils/moduleColor";
+import { useTheme } from "@/composables/useTheme";
+import type { EChartsOption } from "echarts";
 
 defineOptions({ name: "Dashboard" });
 
@@ -42,20 +45,6 @@ const todayTotal = computed(
 );
 
 const activity = computed(() => stats.value.dailyActivity ?? []);
-
-const maxActivity = computed(() => {
-  const values = activity.value.flatMap(item => [
-    item.diaryCount,
-    item.checkinCount,
-    item.ledgerCount
-  ]);
-  return Math.max(1, ...values);
-});
-
-function barHeight(value: number) {
-  if (!value) return "3px";
-  return `${Math.max(8, Math.round((value / maxActivity.value) * 62))}px`;
-}
 
 const ledgerRows = computed(() => [
   {
@@ -117,9 +106,113 @@ async function load() {
   }
 }
 
-function dayLabel(date: string) {
-  return dayjs(date).format("MM-DD");
+// ── 图表：面积趋势 + 环形占比（配色读 token，主题切换重绘）──
+const { isDark } = useTheme();
+
+/** 从 CSS 变量读当前主色，图表跟随主题。 */
+function readVar(name: string, fallback: string): string {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return v || fallback;
 }
+
+const themeKey = computed(() => (isDark.value ? "dark" : "light") + readVar("--lr-primary", ""));
+
+const moduleList = computed(() => [
+  { key: "diary", label: "日记", value: stats.value.diaryCount },
+  { key: "checkin", label: "打卡", value: stats.value.checkinCount },
+  { key: "memorial", label: "纪念日", value: stats.value.memorialCount },
+  { key: "knowledge", label: "知识库", value: stats.value.knowledgeCount }
+]);
+
+const inkSoft = computed(() => readVar("--lr-ink-3", "#8f867a"));
+const lineColor = computed(() => readVar("--lr-line", "#ece3d9"));
+
+const trendOption = computed<EChartsOption>(() => {
+  const dates = activity.value.map(item => dayjs(item.date).format("M/D"));
+  const diaryData = activity.value.map(item => item.diaryCount);
+  const checkinData = activity.value.map(item => item.checkinCount);
+  const area = (color: string) => ({
+    color: {
+      type: "linear" as const,
+      x: 0,
+      y: 0,
+      x2: 0,
+      y2: 1,
+      colorStops: [
+        { offset: 0, color: `${color}55` },
+        { offset: 1, color: `${color}00` }
+      ]
+    }
+  });
+  return {
+    grid: { left: 8, right: 12, top: 30, bottom: 8, containLabel: true },
+    legend: { top: 0, right: 0, icon: "roundRect", itemWidth: 10, itemHeight: 10, textStyle: { color: inkSoft.value } },
+    tooltip: { trigger: "axis" },
+    xAxis: {
+      type: "category",
+      boundaryGap: false,
+      data: dates,
+      axisLine: { lineStyle: { color: lineColor.value } },
+      axisTick: { show: false },
+      axisLabel: { color: inkSoft.value, fontSize: 11 }
+    },
+    yAxis: {
+      type: "value",
+      minInterval: 1,
+      splitLine: { lineStyle: { color: lineColor.value, type: "dashed" } },
+      axisLabel: { color: inkSoft.value, fontSize: 11 }
+    },
+    series: [
+      {
+        name: "日记",
+        type: "line",
+        smooth: true,
+        showSymbol: false,
+        data: diaryData,
+        lineStyle: { width: 2, color: MODULE_COLORS.diary },
+        itemStyle: { color: MODULE_COLORS.diary },
+        areaStyle: area(MODULE_COLORS.diary)
+      },
+      {
+        name: "打卡",
+        type: "line",
+        smooth: true,
+        showSymbol: false,
+        data: checkinData,
+        lineStyle: { width: 2, color: MODULE_COLORS.checkin },
+        itemStyle: { color: MODULE_COLORS.checkin },
+        areaStyle: area(MODULE_COLORS.checkin)
+      }
+    ]
+  };
+});
+
+const shareOption = computed<EChartsOption>(() => ({
+  tooltip: { trigger: "item", formatter: "{b}：{c}（{d}%）" },
+  legend: {
+    bottom: 0,
+    icon: "roundRect",
+    itemWidth: 10,
+    itemHeight: 10,
+    textStyle: { color: inkSoft.value }
+  },
+  series: [
+    {
+      type: "pie",
+      radius: ["52%", "74%"],
+      center: ["50%", "44%"],
+      avoidLabelOverlap: true,
+      itemStyle: { borderWidth: 2, borderColor: readVar("--lr-surface", "#fff"), borderRadius: 6 },
+      label: { show: false },
+      emphasis: { label: { show: true, fontSize: 14, fontWeight: 600 } },
+      data: moduleList.value.map(m => ({
+        name: m.label,
+        value: m.value,
+        itemStyle: { color: MODULE_COLORS[m.key] }
+      }))
+    }
+  ]
+}));
 
 onMounted(load);
 </script>
@@ -166,50 +259,6 @@ onMounted(load);
             </div>
           </div>
 
-          <div class="dash-pulse-block">
-            <div class="dash-pulse-head">
-              <span class="lr-strong">近 14 天活动</span>
-              <span class="lr-muted" style="font-size: 11.5px">
-                每列依次为日记 / 打卡 / 记账
-              </span>
-            </div>
-            <div class="lr-pulse">
-              <div
-                v-for="item in activity"
-                :key="item.date"
-                class="lr-pulse-col"
-                :title="`${dayLabel(item.date)}：日记 ${item.diaryCount}，打卡 ${item.checkinCount}，记账 ${item.ledgerCount}`"
-              >
-                <div class="dash-pulse-bars">
-                  <span
-                    class="lr-pulse-bar"
-                    :style="{
-                      height: barHeight(item.diaryCount),
-                      '--bar-color': '#4f46e5'
-                    }"
-                  />
-                  <span
-                    class="lr-pulse-bar"
-                    :style="{
-                      height: barHeight(item.checkinCount),
-                      '--bar-color': '#f59e0b'
-                    }"
-                  />
-                  <span
-                    class="lr-pulse-bar"
-                    :style="{
-                      height: barHeight(item.ledgerCount),
-                      '--bar-color': '#10b981'
-                    }"
-                  />
-                </div>
-                <div class="lr-pulse-day">
-                  {{ dayLabel(item.date).slice(3) }}
-                </div>
-              </div>
-            </div>
-          </div>
-
           <p v-if="error" class="dash-error">{{ error }}</p>
         </div>
 
@@ -241,6 +290,24 @@ onMounted(load);
             </span>
             <span class="dash-ledger-value lr-num">{{ row.value }}</span>
           </div>
+        </div>
+      </section>
+
+      <section class="dash-charts">
+        <div class="lr-surface dash-card">
+          <div class="dash-card-head">
+            <span class="lr-strong">近 14 天活动趋势</span>
+            <span class="lr-muted" style="font-size: 11.5px">日记 / 打卡</span>
+          </div>
+          <LrChart :option="trendOption" :theme-key="themeKey" height="260px" />
+        </div>
+
+        <div class="lr-surface dash-card">
+          <div class="dash-card-head">
+            <span class="lr-strong">模块内容占比</span>
+            <span class="lr-muted" style="font-size: 11.5px">全站</span>
+          </div>
+          <LrChart :option="shareOption" :theme-key="themeKey" height="260px" />
         </div>
       </section>
 
@@ -341,36 +408,6 @@ onMounted(load);
   font-weight: 600;
 }
 
-.dash-pulse-block {
-  margin-top: 18px;
-}
-
-.dash-pulse-head {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  font-size: 12.5px;
-}
-
-.dash-pulse-bars {
-  display: flex;
-  gap: 2px;
-  align-items: flex-end;
-  height: 64px;
-}
-
-.dash-pulse-bars .lr-pulse-bar {
-  flex: 1;
-  min-height: 3px;
-  border-radius: 2px 2px 1px 1px;
-}
-
-.lr-pulse {
-  height: 88px;
-}
-
 .dash-error {
   margin: 10px 0 0;
   font-size: 12px;
@@ -439,6 +476,12 @@ onMounted(load);
   letter-spacing: -0.02em;
 }
 
+.dash-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
 .dash-bottom {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -481,7 +524,7 @@ onMounted(load);
 
 .dash-link:hover {
   color: var(--lr-primary);
-  border-color: rgb(79 70 229 / 35%);
+  border-color: var(--lr-primary-soft);
 }
 
 .dash-note {
@@ -502,6 +545,10 @@ onMounted(load);
   }
 
   .dash-bottom {
+    grid-template-columns: 1fr;
+  }
+
+  .dash-charts {
     grid-template-columns: 1fr;
   }
 }

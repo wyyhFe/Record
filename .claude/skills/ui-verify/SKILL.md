@@ -75,9 +75,26 @@ async (page) => {
 1. **PWA 会缓存旧包**：验证构建产物时用 `browser_tabs({action:'new', isolatedContext:'verify'})` 开隔离上下文，否则测的是上一版。
 2. **公开页要匿名测**：`/discover/user-profile/:id` 带了 `meta.public`，测的时候别注 token，确认只有 `/api/users/public/*`、`/api/diaries/public/*` 会被调用。
 
+## 截图归档（按模块，生成到项目目录）
+
+UI 审查的截图是**交付物，要保留**，不是临时文件——统一按「端 + 模块」归档到仓库内，方便对照评审：
+
+| 端           | 截图根目录                          | 示例                                             |
+| ------------ | ----------------------------------- | ------------------------------------------------ |
+| web（H5）    | `apps/web/docs/ui-screenshots/`     | `apps/web/docs/ui-screenshots/ledger/index.png`  |
+| admin（管理台） | `apps/admin/docs/ui-screenshots/`   | `apps/admin/docs/ui-screenshots/dashboard/index.png` |
+
+规则：
+
+1. **按模块建文件夹**：每个被验证的功能模块一个子目录，命名用模块名（与路由/视图目录一致，如 `ledger` / `dashboard` / `diary`）。
+2. **截图生成到该模块目录下**：`browser_take_screenshot` 传 `filename` 时给**相对该端截图根目录**的路径，例如 `apps/web/docs/ui-screenshots/<模块>/index.png`；同模块多视角用 `index` / `detail` / `empty` / `dark` 等区分。
+3. **只留截图**：不要往 Playwright MCP 的输出里写 `.log` / `.yml` / `.json` 之类的旁证文件，审查证据只留 `.png` 截图；接口/DOM 断言结论写在交付说明里，不落盘。
+4. **保留不删**：目录已用 `.gitkeep` 占位并随仓库提交，截图作为 UI 审查留证保留、可追溯。
+
 ## 收尾清单
 
 - [ ] 断言有明确结论（通过 / 不通过 / 未覆盖）
-- [ ] 截图已删除或确认不在提交范围
+- [ ] 截图已按「端 + 模块」归档到 `apps/<端>/docs/ui-screenshots/<模块>/`（是交付物，**保留**，不要删）
+- [ ] 没有往 Playwright MCP 输出里写 `.log` / `.yml` / `.json` 旁证文件
 - [ ] 自己起的服务已停
 - [ ] 失败项如实写进交付说明

@@ -128,7 +128,7 @@ const memorialDate = (item: any) => item.memorialDate as string | undefined;
 </script>
 
 <template>
-  <LrPage title="纪念日管理" accent="var(--lr-memorial)">
+  <LrPage>
     <section class="lr-surface">
       <div class="lr-toolbar">
         <LrAccountSelect v-model="accountId" />

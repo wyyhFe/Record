@@ -230,7 +230,7 @@ onMounted(load);
 </script>
 
 <template>
-  <LrPage title="用户管理" accent="var(--lr-system)">
+  <LrPage>
     <section class="lr-surface">
       <LrTable :data="rows" :loading="loading">
         <template #toolbar>

@@ -252,7 +252,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <LrPage title="模型供应商" accent="var(--lr-ai)">
+  <LrPage>
     <template #actions>
       <el-button :icon="Refresh" :loading="loading" @click="loadList"
         >刷新</el-button

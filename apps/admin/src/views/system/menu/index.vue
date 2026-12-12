@@ -259,7 +259,7 @@ onMounted(load);
 </script>
 
 <template>
-  <LrPage title="菜单管理" accent="var(--lr-system)">
+  <LrPage>
     <section class="lr-surface">
       <LrTable
         :data="tree"

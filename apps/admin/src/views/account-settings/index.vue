@@ -141,7 +141,6 @@ onMounted(load);
 
 <template>
   <LrPage
-    title="账号设置"
     description="管理台账号的资料、密码与登录设备；C 端用户可在右上角头像菜单编辑资料、查看登录历史。"
     accent="var(--lr-system)"
   >

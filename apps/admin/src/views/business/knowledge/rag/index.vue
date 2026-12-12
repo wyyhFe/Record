@@ -107,7 +107,6 @@ onMounted(loadBases);
 
 <template>
   <LrPage
-    title="知识问答"
     description="先检索知识库切片，再基于命中内容生成回答；回答里的引用可以逐条核对。"
     accent="var(--lr-knowledge)"
   >

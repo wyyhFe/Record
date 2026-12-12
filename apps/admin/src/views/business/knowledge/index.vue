@@ -99,7 +99,7 @@ onMounted(load);
 </script>
 
 <template>
-  <LrPage title="知识库" accent="var(--lr-knowledge)">
+  <LrPage>
     <section class="lr-surface">
       <div class="lr-toolbar">
         <el-input

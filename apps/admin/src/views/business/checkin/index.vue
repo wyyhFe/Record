@@ -79,7 +79,7 @@ async function removeTask(row: any) {
 </script>
 
 <template>
-  <LrPage title="打卡管理" accent="var(--lr-checkin)">
+  <LrPage>
     <section class="lr-surface">
       <div class="lr-toolbar">
         <LrAccountSelect v-model="accountId" />

@@ -110,7 +110,6 @@ onMounted(load);
 
 <template>
   <LrPage
-    title="站点配置"
     description="这里维护备案号、建站日期与登录开关，保存后立即生效。"
   >
     <template #actions>

@@ -130,7 +130,7 @@ async function remove(row: any) {
 </script>
 
 <template>
-  <LrPage title="日记管理" accent="var(--lr-diary)">
+  <LrPage>
     <section class="lr-surface">
       <LrTable :data="rows" :loading="loading" style="width: 100%">
         <template #toolbar>

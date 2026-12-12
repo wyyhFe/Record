@@ -166,7 +166,7 @@ function moduleText(tag: any) {
 </script>
 
 <template>
-  <LrPage title="标签库" accent="var(--lr-ops)">
+  <LrPage>
     <section class="lr-surface">
       <div class="lr-toolbar">
         <LrAccountSelect v-model="accountId" />

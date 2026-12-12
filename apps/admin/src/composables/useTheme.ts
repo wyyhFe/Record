@@ -1,38 +1,18 @@
 import { computed, reactive, ref, watch } from "vue";
+import {
+  DEFAULT_THEME,
+  DERIVE_RULES,
+  THEME_PRESETS,
+  THEME_STORAGE_KEY,
+  type ThemeMode,
+  type ThemePreset,
+  type ThemeState
+} from "@/config/theme";
 
-export type ThemeMode = "light" | "dark" | "system";
+export type { ThemeMode, ThemePreset, ThemeState };
+export { THEME_PRESETS };
 
-export interface ThemePreset {
-  name: string;
-  primary: string;
-}
-
-export interface ThemeState {
-  mode: ThemeMode;
-  primary: string;
-  grey: boolean;
-  weak: boolean;
-}
-
-/** 与设计系统同源的品牌色板，保留 pure-admin 时期的主题色切换能力 */
-export const THEME_PRESETS: ThemePreset[] = [
-  { name: "靛蓝", primary: "#4F46E5" },
-  { name: "石墨", primary: "#334155" },
-  { name: "紫罗兰", primary: "#7C3AED" },
-  { name: "玫红", primary: "#EC4899" },
-  { name: "朱砂", primary: "#E5484D" },
-  { name: "琥珀", primary: "#D97706" },
-  { name: "青蓝", primary: "#0EA5E9" },
-  { name: "翡翠", primary: "#10B981" }
-];
-
-const STORAGE_KEY = "lr-theme";
-const DEFAULT_THEME: ThemeState = {
-  mode: "light",
-  primary: "#4F46E5",
-  grey: false,
-  weak: false
-};
+const STORAGE_KEY = THEME_STORAGE_KEY;
 
 function loadTheme(): ThemeState {
   try {
@@ -86,6 +66,17 @@ function mixColor(color: string, target: string, weight: number): string {
   return `rgb(${channel(r1, r2)} ${channel(g1, g2)} ${channel(b1, b2)})`;
 }
 
+/**
+ * 按 DERIVE_RULES 的某条规则，从主色派生一个颜色（随 light/dark 取不同目标与权重）。
+ * 侧栏染色面、渐变亮阶等都走这里，规则参数集中在 config/theme.ts。
+ */
+function deriveColor(rule: keyof typeof DERIVE_RULES, dark: boolean): string {
+  const r = DERIVE_RULES[rule];
+  const target = dark ? r.darkTarget : r.lightTarget;
+  const weight = dark ? r.darkWeight : r.lightWeight;
+  return mixColor(state.primary, target, weight);
+}
+
 function resolveDark(): boolean {
   return state.mode === "dark" || (state.mode === "system" && systemDark.value);
 }
@@ -122,6 +113,12 @@ function applyTheme() {
     "--lr-primary-strong",
     mixColor(state.primary, dark ? "#ffffff" : "#000000", dark ? 0.18 : 0.16)
   );
+
+  // 派生色：全部由主色算出，换主题自动跟随（规则见 config/theme.ts 的 DERIVE_RULES）
+  root.style.setProperty("--lr-primary-glow", deriveColor("glow", dark));
+  // 侧栏染色面 + 描边：主色的低饱和派生，取代原来的固定深墨黑
+  root.style.setProperty("--lr-rail-bg", deriveColor("rail", dark));
+  root.style.setProperty("--lr-rail-line", deriveColor("railLine", dark));
 
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state }));

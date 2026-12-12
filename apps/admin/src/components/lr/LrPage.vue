@@ -3,19 +3,20 @@ defineOptions({ name: "LrPage" });
 
 withDefaults(
   defineProps<{
-    title: string;
+    /** 可选：不传则不渲染页内大标题（列表页顶栏面包屑已显示页名，避免重复）。 */
+    title?: string;
     description?: string;
     accent?: string;
   }>(),
-  { description: "", accent: "var(--lr-primary)" }
+  { title: "", description: "", accent: "var(--lr-primary)" }
 );
 </script>
 
 <template>
   <div class="lr-page">
-    <div class="lr-page-head">
+    <div v-if="title || description || $slots.actions" class="lr-page-head">
       <div class="lr-page-head-main">
-        <h1 class="lr-page-title">
+        <h1 v-if="title" class="lr-page-title">
           <span class="lr-accent" :style="{ '--lr-accent-color': accent }" />
           {{ title }}
         </h1>

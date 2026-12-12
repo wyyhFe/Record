@@ -125,7 +125,7 @@ onMounted(load);
 </script>
 
 <template>
-  <LrPage title="角色管理" accent="var(--lr-system)">
+  <LrPage>
     <section class="lr-surface">
       <LrTable :data="roles" :loading="loading">
         <template #toolbar>

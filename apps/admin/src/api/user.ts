@@ -18,7 +18,6 @@ export type UserResult = ApiResult<{
   /** accessToken 过期时间（秒），用于前端主动续签判断 */
   expiresIn: number;
   roles: string[];
-  permissions: string[];
   hasPassword?: boolean;
   /** 是否需要强制修改密码（初始密码登录时返回 true） */
   requirePasswordChange?: boolean;
@@ -64,9 +63,9 @@ export const phoneLogin = (data?: object) => {
   return http.request<UserResult>("post", "/auth/phone-login", { data });
 };
 
-/** 修改密码（需已登录） */
+/** 修改密码（需已登录；对齐后端 PUT /auth/password/change） */
 export const changePassword = (data?: object) => {
-  return http.request<void>("put", "/auth/change-password", { data });
+  return http.request<void>("put", "/auth/password/change", { data });
 };
 
 /** 刷新 token */
@@ -79,17 +78,18 @@ export const getMine = (data?: object) => {
   return http.request<UserInfoResult>("get", "/auth/me", { data });
 };
 
-/** 用户资料 */
+/** 用户资料（对齐后端 UserProfileVO：id 经 ToStringSerializer 输出 string；gender 为 GenderType 的 @JsonValue int code） */
 export type UserProfileVO = {
-  id: number;
-  openid: string;
+  id: string;
+  phone?: string;
   nickname: string;
   avatarPath: string;
-  gender: string;
-  officialAccountOpenid: string;
+  /** 0=未设置 1=男 2=女 */
+  gender: number;
   birthday: string;
   signature: string;
   diaryCount: number;
+  createdAt: string;
 };
 
 type UserProfileResult = ApiResult<UserProfileVO>;

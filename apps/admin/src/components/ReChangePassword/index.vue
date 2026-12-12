@@ -3,6 +3,7 @@ import { ref, reactive } from "vue";
 import { type FormInstance, type FormRules } from "element-plus";
 import { message } from "@/utils/message";
 import { changePassword } from "@/api/user";
+import { checkPassword } from "@/utils/validate";
 
 const props = defineProps<{
   phone: string;
@@ -40,10 +41,9 @@ const validateNewPassword = (
   value: string,
   callback: (error?: Error) => void
 ) => {
-  if (value === "") {
-    callback(new Error("请输入新密码"));
-  } else if (value.length < 6) {
-    callback(new Error("密码长度至少 6 位"));
+  const passwordProblem = checkPassword(value);
+  if (passwordProblem) {
+    callback(new Error(passwordProblem));
   } else if (value === form.oldPassword) {
     callback(new Error("新密码不能与初始密码相同"));
   } else {

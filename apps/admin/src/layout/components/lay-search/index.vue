@@ -14,6 +14,8 @@ const props = withDefaults(
     /** 管理台只搜管理台菜单，C 端只搜自己的记录页 */
     mode?: "admin" | "user";
     triggerClass?: string;
+    /** 传了文字就渲染成左侧栏的「图标 + 文字」快捷项 */
+    label?: string;
   }>(),
   { mode: "admin", triggerClass: "lr-icon-btn" }
 );
@@ -23,6 +25,9 @@ const permissionStore = usePermissionStoreHook();
 
 const HISTORY_KEY = "lr-menu-search-history";
 const HISTORY_LIMIT = 6;
+
+/** C 端已并入快捷操作/占位跳转的旧菜单，不再出现在搜索结果里 */
+const USER_HIDDEN_PATHS = new Set(["/me/notifications", "/me/profile"]);
 
 type Entry = { path: string; title: string; icon?: string };
 
@@ -56,6 +61,7 @@ const flatMenus = computed<Entry[]>(() => {
   const walk = (nodes: any[], inheritedIcon?: string) => {
     nodes.forEach(node => {
       if (!node || node.meta?.showLink === false) return;
+      if (props.mode === "user" && USER_HIDDEN_PATHS.has(node.path)) return;
       const layout = node.meta?.layout;
       if (props.mode === "user" ? layout !== "user" : layout === "user") return;
       const icon = node.meta?.icon ?? inheritedIcon;
@@ -165,7 +171,13 @@ useEventListener(
     title="搜索菜单（Ctrl K）"
     @click="open"
   >
-    <el-icon :size="17"><Search /></el-icon>
+    <template v-if="props.label">
+      <span class="uc-rail-icon">
+        <el-icon :size="18"><Search /></el-icon>
+      </span>
+      <span class="uc-rail-label">{{ props.label }}</span>
+    </template>
+    <el-icon v-else :size="17"><Search /></el-icon>
   </button>
 
   <el-dialog

@@ -119,12 +119,7 @@ onMounted(load);
         <span class="lr-muted lr-num" style="font-size: 12px">
           共 {{ filtered.length }} 个知识库
         </span>
-        <el-button
-          v-perms="'knowledge:base:create'"
-          type="primary"
-          :icon="Plus"
-          @click="openCreate"
-        >
+        <el-button type="primary" :icon="Plus" @click="openCreate">
           新建知识库
         </el-button>
       </div>
@@ -136,11 +131,7 @@ onMounted(load);
           description="建一个知识库，再上传 PDF、Markdown 或文本资料。"
         >
           <template #action>
-            <el-button
-              v-perms="'knowledge:base:create'"
-              type="primary"
-              @click="openCreate"
-            >
+            <el-button type="primary" @click="openCreate">
               新建知识库
             </el-button>
           </template>

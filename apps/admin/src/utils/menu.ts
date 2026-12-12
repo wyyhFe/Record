@@ -3,9 +3,9 @@ import { useUserStoreHook } from "@/store/modules/user";
 import { useShellStoreHook, type ShellMode } from "@/store/modules/shell";
 import { getToken } from "@/utils/auth";
 
-/** 用户/编辑者/管理员是否拥有管理台形态。 */
+/** 是否拥有管理台形态（系统管理员 or 被分配过管理台菜单的用户）。 */
 export function hasAdminShell(roles: string[] = []): boolean {
-  return roles.includes("admin") || roles.includes("editor");
+  return roles.includes("admin");
 }
 
 function menuLayout(item: any): ShellMode | undefined {

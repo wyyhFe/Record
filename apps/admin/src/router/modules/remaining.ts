@@ -46,15 +46,6 @@ export default [
       }
     ]
   },
-  {
-    path: "/account-settings",
-    name: "AccountSettings",
-    component: () => import("@/views/account-settings/index.vue"),
-    meta: {
-      title: "账户设置",
-      showLink: false
-    }
-  },
   // OAuth 回调页面（后端授权成功后重定向到此）
   {
     path: "/auth/callback",

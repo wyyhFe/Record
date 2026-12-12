@@ -3,10 +3,10 @@ import { computed, reactive, ref, watch } from "vue";
 import { Plus } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
-import { confirmAction } from "@/utils/confirm";
 import LrPage from "@/components/lr/LrPage.vue";
 import LrTable from "@/components/lr/LrTable.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
+import LrDeleteButton from "@/components/lr/LrDeleteButton.vue";
 import {
   getAdminTags,
   getAdminTagTemplates,
@@ -135,12 +135,6 @@ async function useTemplate(tag: any) {
 }
 
 async function remove(tag: any) {
-  const ok = await confirmAction(
-    `删除标签「${tag.name}」后，已关联的内容会失去这个标签。`,
-    "删除标签",
-    "删除"
-  );
-  if (!ok) return;
   const { code, message: msg } = await deleteAdminTag(accountId.value, tag.id);
   if (code === 0) {
     message("标签已删除", { type: "success" });
@@ -175,7 +169,6 @@ function moduleText(tag: any) {
         <span class="lr-toolbar-spacer" />
         <el-button
           v-if="tab === 'user'"
-          v-perms="'tag:create'"
           type="primary"
           :icon="Plus"
           @click="openCreate"
@@ -216,22 +209,13 @@ function moduleText(tag: any) {
         </el-table-column>
         <el-table-column label="操作" width="130" fixed="right">
           <template #default="{ row }">
-            <el-button
-              v-perms="'tag:update'"
-              link
-              type="primary"
-              @click="openEdit(row)"
-            >
+            <el-button link type="primary" @click="openEdit(row)">
               编辑
             </el-button>
-            <el-button
-              v-perms="'tag:delete'"
-              link
-              type="danger"
-              @click="remove(row)"
-            >
-              删除
-            </el-button>
+            <LrDeleteButton
+              :title="`删除标签「${row.name}」后，已关联的内容会失去这个标签。`"
+              @confirm="remove(row)"
+            />
           </template>
         </el-table-column>
       </LrTable>
@@ -261,12 +245,7 @@ function moduleText(tag: any) {
         </el-table-column>
         <el-table-column label="操作" width="130" fixed="right">
           <template #default="{ row }">
-            <el-button
-              v-perms="'tag:create'"
-              link
-              type="primary"
-              @click="useTemplate(row)"
-            >
+            <el-button link type="primary" @click="useTemplate(row)">
               添加到账号
             </el-button>
           </template>

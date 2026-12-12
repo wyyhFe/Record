@@ -19,7 +19,6 @@ import {
 import { getToken, removeToken } from "@/utils/auth";
 import { getConfig } from "@/config";
 import { buildHierarchyTree } from "@/utils/tree";
-import { userKey, type DataInfo } from "@/utils/auth";
 import { type menuType, routerArrays } from "@/layout/types";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { usePermissionStoreHook } from "@/store/modules/permission";
@@ -83,32 +82,17 @@ function isOneOfArray(a: Array<string>, b: Array<string>) {
 }
 
 /** 从localStorage里取出当前登录用户的角色roles，过滤无权限的菜单 */
+/**
+ * 服务端已按账号过滤动态路由（is_admin / sys_account_menu），前端不再按 meta.roles
+ * 二次过滤——只保留 showLink 剪枝，避免把服务端分配结果误杀。
+ */
 function filterNoPermissionTree(data: RouteComponent[], depth = 0) {
-  const currentRoles =
-    storageLocal().getItem<DataInfo<number>>(userKey)?.roles ?? [];
-  console.log(
-    "[filterNoPermissionTree] depth=" + depth + " currentRoles:",
-    currentRoles,
-    " input:",
-    data.map((v: any) => v.path)
-  );
-  const newTree = cloneDeep(data).filter((v: any) =>
-    isOneOfArray(v.meta?.roles, currentRoles)
-  );
-  console.log(
-    "[filterNoPermissionTree] depth=" + depth + " after role filter:",
-    newTree.map((v: any) => v.path)
-  );
+  const newTree = cloneDeep(data);
   newTree.forEach(
     (v: any) =>
       v.children && (v.children = filterNoPermissionTree(v.children, depth + 1))
   );
-  const result = filterChildrenTree(newTree);
-  console.log(
-    "[filterNoPermissionTree] depth=" + depth + " after filterChildrenTree:",
-    result.map((v: any) => v.path)
-  );
-  return result;
+  return filterChildrenTree(newTree);
 }
 
 /** 通过指定 `key` 获取父级路径集合，默认 `key` 为 `path` */

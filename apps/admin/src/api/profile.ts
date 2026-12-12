@@ -15,7 +15,9 @@ export type UserProfileVO = {
   identities?: Array<{
     provider?: string;
     platformName?: string;
+    providerUserId?: string;
     nickname?: string;
+    avatarUrl?: string;
     boundAt?: string;
   }>;
 };
@@ -56,7 +58,8 @@ export const getMe = () => {
 };
 
 export const changePassword = (data: {
-  oldPassword: string;
+  /** OAuth-only 账号首次设置密码可省略（后端跳过旧密码校验） */
+  oldPassword?: string;
   newPassword: string;
 }) => {
   return http.request<ApiResult<void>>("put", "/auth/password/change", {
@@ -88,5 +91,17 @@ export const unbindIdentity = (provider: string) => {
   return http.request<ApiResult<void>>(
     "delete",
     `/auth/identities/${provider}`
+  );
+};
+
+/** 发起第三方绑定（client=ADMIN，回调回跳 admin 而非 H5） */
+export const getBindAuthorizeUrl = (
+  provider: string,
+  client: "WEB" | "ADMIN" = "ADMIN"
+) => {
+  return http.request<ApiResult<{ authorizeUrl: string }>>(
+    "get",
+    `/auth/${provider}/bind/authorize`,
+    { params: { client } }
   );
 };

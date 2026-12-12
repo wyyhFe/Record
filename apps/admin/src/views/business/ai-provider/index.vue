@@ -3,10 +3,10 @@ import { reactive, ref, onMounted } from "vue";
 import { Plus, Refresh } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
-import { confirmAction } from "@/utils/confirm";
 import LrPage from "@/components/lr/LrPage.vue";
 import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
+import LrDeleteButton from "@/components/lr/LrDeleteButton.vue";
 import {
   getSystemProviderList,
   saveSystemProvider,
@@ -198,12 +198,6 @@ async function handleSetDefault(row: SystemProviderVO) {
 }
 
 async function handleDelete(row: SystemProviderVO) {
-  const ok = await confirmAction(
-    `删除供应商「${row.name}」后，依赖它的对话与向量化能力会失效。`,
-    "删除供应商",
-    "删除"
-  );
-  if (!ok) return;
   const res = await deleteSystemProvider(row.id);
   if (res.code !== 0) {
     message(userFacingError(res.message, "删除失败，请稍后重试"), {
@@ -257,12 +251,7 @@ onMounted(() => {
       <el-button :icon="Refresh" :loading="loading" @click="loadList"
         >刷新</el-button
       >
-      <el-button
-        v-perms="'ai:provider:manage'"
-        type="primary"
-        :icon="Plus"
-        @click="openCreate"
-      >
+      <el-button type="primary" :icon="Plus" @click="openCreate">
         新增供应商
       </el-button>
     </template>
@@ -365,7 +354,6 @@ onMounted(() => {
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <el-button
-              v-perms="'ai:provider:manage'"
               type="primary"
               link
               @click="openEdit(row as unknown as SystemProviderVO)"
@@ -374,7 +362,6 @@ onMounted(() => {
             </el-button>
             <el-button
               v-if="!row.isDefault"
-              v-perms="'ai:provider:manage'"
               type="success"
               link
               @click="handleSetDefault(row as unknown as SystemProviderVO)"
@@ -389,14 +376,10 @@ onMounted(() => {
             >
               测试
             </el-button>
-            <el-button
-              v-perms="'ai:provider:manage'"
-              type="danger"
-              link
-              @click="handleDelete(row as unknown as SystemProviderVO)"
-            >
-              删除
-            </el-button>
+            <LrDeleteButton
+              :title="`删除供应商「${row.name}」后，依赖它的对话与向量化能力会失效。`"
+              @confirm="handleDelete(row as unknown as SystemProviderVO)"
+            />
           </template>
         </el-table-column>
       </LrTable>

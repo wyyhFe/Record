@@ -3,10 +3,10 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { Plus, Refresh } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
-import { confirmAction } from "@/utils/confirm";
 import LrPage from "@/components/lr/LrPage.vue";
 import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
+import LrDeleteButton from "@/components/lr/LrDeleteButton.vue";
 import LrIcon from "@/components/lr/LrIcon.vue";
 import {
   getMenuList,
@@ -236,12 +236,6 @@ async function remove(row: any) {
     message("请先删除该菜单下的子项", { type: "warning" });
     return;
   }
-  const ok = await confirmAction(
-    `删除「${row.meta?.title || row.name}」会同时移除它与角色的关联。`,
-    "删除菜单",
-    "删除"
-  );
-  if (!ok) return;
   const { code, message: msg } = await deleteMenu(row.id);
   if (code === 0) {
     message("菜单已删除", { type: "success" });
@@ -277,12 +271,7 @@ onMounted(load);
           <el-button :icon="Refresh" :loading="loading" @click="load"
             >刷新</el-button
           >
-          <el-button
-            v-perms="'system:menu:save'"
-            type="primary"
-            :icon="Plus"
-            @click="openCreate()"
-          >
+          <el-button type="primary" :icon="Plus" @click="openCreate()">
             新建菜单
           </el-button>
         </template>
@@ -363,24 +352,17 @@ onMounted(load);
           <template #default="{ row }">
             <el-button
               v-if="row.menuType !== 3"
-              v-perms="'system:menu:save'"
               link
               type="primary"
               @click="openCreate(row)"
             >
               加子项
             </el-button>
-            <el-button v-perms="'system:menu:save'" link @click="openEdit(row)">
-              编辑
-            </el-button>
-            <el-button
-              v-perms="'system:menu:delete'"
-              link
-              type="danger"
-              @click="remove(row)"
-            >
-              删除
-            </el-button>
+            <el-button link @click="openEdit(row)"> 编辑 </el-button>
+            <LrDeleteButton
+              :title="`删除「${row.meta?.title || row.name}」会同时移除它与角色的关联。`"
+              @confirm="remove(row)"
+            />
           </template>
         </el-table-column>
       </LrTable>

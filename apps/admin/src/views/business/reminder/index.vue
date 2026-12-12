@@ -112,10 +112,7 @@ const TRIGGERS = [
   { scene: "memorial" as const, label: "触发纪念日提醒" }
 ];
 
-async function trigger(
-  scene: "diary" | "memorial",
-  label: string
-) {
+async function trigger(scene: "diary" | "memorial", label: string) {
   const ok = await confirmAction(
     "将按当前提醒计划向已开启提醒的账号发送通知。",
     label,
@@ -161,12 +158,7 @@ async function markAll() {
         </el-radio-group>
         <span class="lr-toolbar-spacer" />
         <template v-if="tab === 'settings'">
-          <el-button
-            v-perms="'reminder:settings:save'"
-            type="primary"
-            :loading="saving"
-            @click="saveSettings"
-          >
+          <el-button type="primary" :loading="saving" @click="saveSettings">
             保存设置
           </el-button>
         </template>
@@ -175,11 +167,7 @@ async function markAll() {
             未读 {{ unreadCount }} 条
           </span>
           <el-switch v-model="unreadOnly" active-text="只看未读" />
-          <el-button
-            v-perms="'notification:read'"
-            :disabled="!unreadCount"
-            @click="markAll"
-          >
+          <el-button :disabled="!unreadCount" @click="markAll">
             全部已读
           </el-button>
           <el-button
@@ -216,7 +204,7 @@ async function markAll() {
               用于验证提醒链路；会按当前计划向已开启提醒的账号发送。
             </div>
           </div>
-          <div v-perms="'reminder:trigger'" class="reminder-trigger-actions">
+          <div class="reminder-trigger-actions">
             <el-button
               v-for="item in TRIGGERS"
               :key="item.scene"

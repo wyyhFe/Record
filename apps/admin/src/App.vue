@@ -1,5 +1,5 @@
 <template>
-  <el-config-provider :locale="currentLocale">
+  <el-config-provider :locale="currentLocale" :dialog="DIALOG_CONFIG">
     <router-view />
     <ReDialog />
     <ReDrawer />
@@ -18,6 +18,9 @@ import en from "element-plus/es/locale/lang/en";
 import zhCn from "element-plus/es/locale/lang/zh-cn";
 import plusEn from "plus-pro-components/es/locale/lang/en";
 import plusZhCn from "plus-pro-components/es/locale/lang/zh-cn";
+
+/** 弹窗统一支持拖拽（按标题栏移动）；个别弹窗需要禁用时传 draggable=false 覆盖。 */
+const DIALOG_CONFIG = { draggable: true };
 
 export default defineComponent({
   name: "app",
@@ -60,7 +63,8 @@ export default defineComponent({
     );
 
     return {
-      currentLocale
+      currentLocale,
+      DIALOG_CONFIG
     };
   },
   beforeCreate() {

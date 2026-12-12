@@ -9,6 +9,7 @@ import LrPage from "@/components/lr/LrPage.vue";
 import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
+import LrDeleteButton from "@/components/lr/LrDeleteButton.vue";
 import {
   getAdminRecycleBin,
   restoreAdminRecycle,
@@ -75,12 +76,6 @@ async function restore(row: any) {
 }
 
 async function forceDelete(row: any) {
-  const ok = await confirmAction(
-    `彻底删除后无法找回：${resourceLabel(row.resourceType)}《${row.title || row.resourceId}》。`,
-    "彻底删除",
-    "彻底删除"
-  );
-  if (!ok) return;
   const { code, message: msg } = await forceDeleteAdminRecycle(
     accountId.value,
     row.id
@@ -160,22 +155,14 @@ onMounted(load);
         </el-table-column>
         <el-table-column label="操作" width="170" fixed="right">
           <template #default="{ row }">
-            <el-button
-              v-perms="'recycle:restore'"
-              link
-              type="primary"
-              @click="restore(row)"
-            >
+            <el-button link type="primary" @click="restore(row)">
               恢复
             </el-button>
-            <el-button
-              v-perms="'recycle:force-delete'"
-              link
-              type="danger"
-              @click="forceDelete(row)"
-            >
-              彻底删除
-            </el-button>
+            <LrDeleteButton
+              label="彻底删除"
+              :title="`彻底删除后无法找回：${resourceLabel(row.resourceType)}《${row.title || row.resourceId}》。`"
+              @confirm="forceDelete(row)"
+            />
           </template>
         </el-table-column>
       </LrTable>

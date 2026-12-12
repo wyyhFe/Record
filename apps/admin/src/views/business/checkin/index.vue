@@ -4,11 +4,11 @@ import { useRouter } from "vue-router";
 import { Plus, Refresh, Search } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
-import { confirmAction } from "@/utils/confirm";
 import { formatDate } from "@/utils/format";
 import LrPage from "@/components/lr/LrPage.vue";
 import LrTimeline from "@/components/lr/LrTimeline.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
+import LrDeleteButton from "@/components/lr/LrDeleteButton.vue";
 import {
   getAdminCheckinTasks,
   getAdminCheckinRecords,
@@ -59,12 +59,6 @@ function openEdit(row: any) {
 }
 
 async function removeTask(row: any) {
-  const ok = await confirmAction(
-    `删除任务《${row.name}》会同时删除其打卡记录。`,
-    "删除打卡任务",
-    "删除"
-  );
-  if (!ok) return;
   const { code, message: msg } = await deleteAdminCheckinTask(
     accountId.value,
     row.id
@@ -101,12 +95,7 @@ async function removeTask(row: any) {
           </el-button>
           <el-button :icon="Refresh" @click="tasks.reset">重置</el-button>
           <span class="lr-toolbar-spacer" />
-          <el-button
-            v-perms="'checkin:task:create'"
-            type="primary"
-            :icon="Plus"
-            @click="openCreate"
-          >
+          <el-button type="primary" :icon="Plus" @click="openCreate">
             新建任务
           </el-button>
         </template>
@@ -159,14 +148,10 @@ async function removeTask(row: any) {
               <el-button link type="primary" @click="openEdit(item)">
                 编辑
               </el-button>
-              <el-button
-                v-perms="'checkin:task:delete'"
-                link
-                type="danger"
-                @click="removeTask(item)"
-              >
-                删除
-              </el-button>
+              <LrDeleteButton
+                :title="`删除任务《${item.name}》会同时删除其打卡记录。`"
+                @confirm="removeTask(item)"
+              />
             </div>
           </div>
         </template>

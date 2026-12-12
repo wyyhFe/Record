@@ -9,6 +9,7 @@ import { useSiteConfigStore } from "@/store/modules/siteConfig";
 import { initRouter } from "@/router/utils";
 import { defaultEntryPath } from "@/utils/menu";
 import { getDeviceId, getDeviceName } from "@/utils/device";
+import { checkPassword, checkPhone } from "@/utils/validate";
 
 defineOptions({ name: "LoginDialog" });
 
@@ -59,12 +60,12 @@ const canSubmit = computed(() => {
   );
 });
 
-/** 密码需 8-32 位且同时包含字母和数字，与后端 RegisterRequest 校验一致 */
+/** 校验规则统一来自 utils/validate（与后端 RegisterRequest 一致） */
 function registerProblem(): string {
-  if (!/^1\d{10}$/.test(registerForm.phone.trim())) return "请输入正确的手机号";
-  if (!/^(?=.*[A-Za-z])(?=.*\d)\S{8,32}$/.test(registerForm.password)) {
-    return "密码须 8-32 位，且同时包含字母和数字";
-  }
+  const phoneProblem = checkPhone(registerForm.phone.trim());
+  if (phoneProblem) return phoneProblem;
+  const passwordProblem = checkPassword(registerForm.password);
+  if (passwordProblem) return passwordProblem;
   if (registerForm.password !== registerForm.confirm)
     return "两次输入的密码不一致";
   return "";

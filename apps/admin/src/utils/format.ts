@@ -14,8 +14,7 @@ export function formatMonthDay(value?: string | null): string {
 
 const VISIBILITY_LABELS: Record<number, string> = {
   1: "仅自己",
-  2: "共享",
-  3: "公开"
+  2: "公开"
 };
 
 export function visibilityLabel(value?: number | string): string {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { Setting, User } from "@element-plus/icons-vue";
+import { Switch as SwitchIcon, User } from "@element-plus/icons-vue";
 import { useUserStoreHook } from "@/store/modules/user";
 import { usePermissionStoreHook } from "@/store/modules/permission";
 import { useShellStoreHook } from "@/store/modules/shell";
@@ -11,7 +11,6 @@ import NotificationBell from "@/layout/components/lay-notice/index.vue";
 import ThemeModeToggle from "@/components/lr/ThemeModeToggle.vue";
 import UserMenu from "@/layout/components/lay-notice/UserMenu.vue";
 import LoginDialog from "@/components/lr/LoginDialog.vue";
-import ThemeDrawer from "@/layout/components/lay-setting/index.vue";
 import MenuSearch from "@/layout/components/lay-search/index.vue";
 import AppFooter from "@/layout/components/lay-footer/index.vue";
 import LayAiAssistant from "@/layout/components/lay-ai/index.vue";
@@ -31,18 +30,9 @@ const canSwitchAdmin = computed(
   () => loggedIn.value && userStore.roles.includes("admin")
 );
 const loginVisible = ref(false);
-const themeVisible = ref(false);
 /** 发现页自己带页脚，壳层不再重复渲染；足迹页要占满一屏，也不挂页脚 */
 const showFooter = computed(
   () => !route.path.startsWith("/explore") && route.path !== "/me/footprint"
-);
-
-/**
- * 右上角账号胶囊只在一级页面（列表、首页等）显示；
- * 进入详情 / 编辑这类二级页面时隐藏，把页面顶部空间让给内容。
- */
-const showAccountCapsule = computed(
-  () => !/\/(detail|edit)(\/|$)/.test(route.path)
 );
 
 /** AI 整页本身已经是聊天界面，不再叠一个悬浮球 */
@@ -53,8 +43,8 @@ const showAiAssistant = computed(
 const navItems = computed<any[]>(() => {
   const discover = { path: "/explore", title: "发现", icon: "ep:compass" };
   if (!loggedIn.value) return [discover];
-  // AI 助手是右下角常驻悬浮窗、消息中心走账号胶囊里的通知铃，都不占侧栏位置
-  const railHidden = new Set(["/me/ai", "/me/notifications"]);
+  // AI 助手是右下角常驻悬浮窗，消息中心与个人信息都并入底部快捷操作，不占导航位置
+  const railHidden = new Set(["/me/ai", "/me/notifications", "/me/profile"]);
   const userMenus = (permissionStore.wholeMenus ?? []).filter(
     (item: any) =>
       item.meta?.layout === "user" &&
@@ -127,43 +117,45 @@ watch(loginVisible, value => {
         </router-link>
       </nav>
 
-      <div class="uc-rail-foot">{{ siteName }}</div>
+      <div class="uc-rail-actions" role="group" aria-label="快捷操作">
+        <MenuSearch
+          mode="user"
+          trigger-class="uc-rail-item uc-rail-action"
+          label="搜索"
+        />
+        <ThemeModeToggle rail />
+        <template v-if="loggedIn">
+          <NotificationBell rail placement="right-end" />
+          <UserMenu mode="user" />
+        </template>
+        <button
+          v-if="canSwitchAdmin"
+          class="uc-rail-item uc-rail-action"
+          type="button"
+          aria-label="进入管理台"
+          @click="switchToAdmin"
+        >
+          <span class="uc-rail-icon">
+            <el-icon :size="18"><SwitchIcon /></el-icon>
+          </span>
+          <span class="uc-rail-label">管理台</span>
+        </button>
+        <button
+          v-if="!loggedIn"
+          class="uc-rail-item uc-rail-action"
+          type="button"
+          aria-label="登录"
+          @click="openLogin"
+        >
+          <span class="uc-rail-icon">
+            <el-icon :size="18"><User /></el-icon>
+          </span>
+          <span class="uc-rail-label">登录</span>
+        </button>
+      </div>
     </aside>
 
     <div class="uc-main">
-      <!-- 详情/编辑这类二级页面不挂右上角胶囊，只在列表等主页面展示 -->
-      <div v-if="showAccountCapsule" class="uc-account">
-        <MenuSearch mode="user" trigger-class="uc-icon-btn" />
-        <button
-          class="uc-icon-btn"
-          type="button"
-          aria-label="外观设置"
-          @click="themeVisible = true"
-        >
-          <el-icon :size="15"><Setting /></el-icon>
-        </button>
-        <template v-if="!loggedIn">
-          <button class="uc-login-btn" type="button" @click="openLogin">
-            <el-icon :size="14"><User /></el-icon>
-            登录
-          </button>
-        </template>
-        <template v-else>
-          <button
-            v-if="canSwitchAdmin"
-            class="uc-admin-btn"
-            type="button"
-            @click="switchToAdmin"
-          >
-            <el-icon :size="14"><Setting /></el-icon>
-            管理台
-          </button>
-          <ThemeModeToggle small />
-          <NotificationBell />
-          <UserMenu mode="user" />
-        </template>
-      </div>
-
       <main class="uc-main-inner">
         <slot />
         <AppFooter v-if="showFooter" />
@@ -172,6 +164,5 @@ watch(loginVisible, value => {
 
     <LayAiAssistant v-if="showAiAssistant" />
     <LoginDialog v-model="loginVisible" />
-    <ThemeDrawer v-model="themeVisible" />
   </div>
 </template>

@@ -36,6 +36,5 @@ export type VisibilityOption = { value: number; label: string };
 
 export const VISIBILITY_OPTIONS: VisibilityOption[] = [
   { value: 1, label: "仅自己" },
-  { value: 2, label: "共享" },
-  { value: 3, label: "公开" }
+  { value: 2, label: "公开" }
 ];

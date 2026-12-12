@@ -3,10 +3,10 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { Plus, Search } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
-import { confirmAction } from "@/utils/confirm";
 import { visibilityLabel } from "@/utils/format";
 import { markdownExcerpt } from "@/utils/markdown";
 import LrTimeline from "@/components/lr/LrTimeline.vue";
+import LrDeleteButton from "@/components/lr/LrDeleteButton.vue";
 import { getDiaryList, deleteDiary, type DiaryVO } from "@/api/diary";
 import { getTagList, type TagVO } from "@/api/tags";
 
@@ -122,12 +122,6 @@ function openEdit(row: DiaryVO) {
 }
 
 async function remove(row: DiaryVO) {
-  const ok = await confirmAction(
-    `删除《${row.title}》后会进入回收站。`,
-    "删除日记",
-    "删除"
-  );
-  if (!ok) return;
   const { code } = await deleteDiary(row.id);
   if (code === 0) {
     message("已移入回收站", { type: "success" });
@@ -196,9 +190,11 @@ async function remove(row: DiaryVO) {
                 <el-button link type="primary" @click.stop="openEdit(item)">
                   编辑
                 </el-button>
-                <el-button link type="danger" @click.stop="remove(item)">
-                  删除
-                </el-button>
+                <LrDeleteButton
+                  :title="`删除《${item.title}》后会进入回收站。`"
+                  @click.stop
+                  @confirm="remove(item)"
+                />
               </div>
             </article>
           </template>

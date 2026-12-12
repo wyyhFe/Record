@@ -29,11 +29,8 @@ export const useUserStore = defineStore("pure-user", {
     username: storageLocal().getItem<DataInfo<number>>(userKey)?.username ?? "",
     // 昵称
     nickname: storageLocal().getItem<DataInfo<number>>(userKey)?.nickname ?? "",
-    // 页面级别权限
+    // 角色标识（admin=系统管理员，user=普通用户；决定可见壳层与菜单）
     roles: storageLocal().getItem<DataInfo<number>>(userKey)?.roles ?? [],
-    // 按钮级别权限
-    permissions:
-      storageLocal().getItem<DataInfo<number>>(userKey)?.permissions ?? [],
     // 前端生成的验证码（按实际需求替换）
     verifyCode: "",
     // 判断登录页面显示哪个组件（0：登录（默认）、1：手机登录、2：二维码登录、3：注册、4：忘记密码）
@@ -63,10 +60,6 @@ export const useUserStore = defineStore("pure-user", {
     /** 存储角色 */
     SET_ROLES(roles: Array<string>) {
       this.roles = roles;
-    },
-    /** 存储按钮级别权限 */
-    SET_PERMS(permissions: Array<string>) {
-      this.permissions = permissions;
     },
     /** 存储前端生成的验证码 */
     SET_VERIFYCODE(verifyCode: string) {
@@ -129,7 +122,6 @@ export const useUserStore = defineStore("pure-user", {
       this.accountId = "";
       this.username = "";
       this.roles = [];
-      this.permissions = [];
       removeToken();
       useShellStoreHook().reset();
       useMultiTagsStoreHook().handleTags("equal", [...routerArrays]);

@@ -3,11 +3,11 @@ import { reactive, ref } from "vue";
 import { Plus } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
-import { confirmAction } from "@/utils/confirm";
 import { formatDate, daysUntil } from "@/utils/format";
 import LrPage from "@/components/lr/LrPage.vue";
 import LrTimeline from "@/components/lr/LrTimeline.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
+import LrDeleteButton from "@/components/lr/LrDeleteButton.vue";
 import {
   getAdminMemorials,
   createAdminMemorial,
@@ -97,12 +97,6 @@ async function save() {
 }
 
 async function remove(row: any) {
-  const ok = await confirmAction(
-    `删除纪念日《${row.title}》？`,
-    "删除纪念日",
-    "删除"
-  );
-  if (!ok) return;
   const { code, message: msg } = await deleteAdminMemorial(
     accountId.value,
     row.id
@@ -136,12 +130,7 @@ const memorialDate = (item: any) => item.memorialDate as string | undefined;
         <span class="lr-muted lr-num" style="font-size: 12px"
           >共 {{ total }} 个</span
         >
-        <el-button
-          v-perms="'memorial:create'"
-          type="primary"
-          :icon="Plus"
-          @click="openCreate"
-        >
+        <el-button type="primary" :icon="Plus" @click="openCreate">
           新建纪念日
         </el-button>
       </div>
@@ -170,22 +159,13 @@ const memorialDate = (item: any) => item.memorialDate as string | undefined;
               <span v-if="item.annualRepeat">每年重复</span>
             </div>
             <div class="tl-actions">
-              <el-button
-                v-perms="'memorial:update'"
-                link
-                type="primary"
-                @click="openEdit(item)"
-              >
+              <el-button link type="primary" @click="openEdit(item)">
                 编辑
               </el-button>
-              <el-button
-                v-perms="'memorial:delete'"
-                link
-                type="danger"
-                @click="remove(item)"
-              >
-                删除
-              </el-button>
+              <LrDeleteButton
+                :title="`删除纪念日《${item.title}》？`"
+                @confirm="remove(item)"
+              />
             </div>
           </div>
         </template>

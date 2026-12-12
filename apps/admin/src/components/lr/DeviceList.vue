@@ -28,7 +28,7 @@ function platformLabel(item: DeviceVO): string {
 </script>
 
 <template>
-  <div v-loading="loading" class="lr-device-list">
+  <div v-loading="loading">
     <LrEmpty
       v-if="devices.length === 0"
       title="暂无登录记录"
@@ -60,13 +60,6 @@ function platformLabel(item: DeviceVO): string {
 </template>
 
 <style scoped lang="scss">
-/* 设备多时仅列表内部滚动，弹窗/卡片不再被撑高；底部留白避免最后一行贴着页脚 */
-.lr-device-list {
-  max-height: 260px;
-  padding-bottom: 6px;
-  overflow-y: auto;
-}
-
 .lr-device-row {
   display: flex;
   gap: 12px;

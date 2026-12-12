@@ -11,15 +11,16 @@ import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import {
   getUserList,
-  getRoleList,
-  getRoleIds,
-  assignUserRoles,
+  getMenuList,
+  getAccountMenuIds,
+  assignAccountMenus,
+  setUserAdmin,
   updateUserStatus,
   getUserIdentities,
   forceUnbindIdentity,
   mergeUsers,
   type SystemUserVO,
-  type RoleVO,
+  type MenuVO,
   type IdentityVO
 } from "@/api/system";
 
@@ -33,7 +34,8 @@ const current = ref(1);
 const size = ref(10);
 const query = reactive({
   keyword: "",
-  status: "" as number | ""
+  status: "" as number | "",
+  includeMerged: false
 });
 
 async function load() {
@@ -48,7 +50,8 @@ async function load() {
       currentPage: current.value,
       pageSize: size.value,
       keyword: query.keyword.trim() || undefined,
-      status: query.status === "" ? undefined : Number(query.status)
+      status: query.status === "" ? undefined : Number(query.status),
+      includeMerged: query.includeMerged
     });
     if (code === 0) {
       rows.value = data.list ?? [];
@@ -71,6 +74,7 @@ function search() {
 function reset() {
   query.keyword = "";
   query.status = "";
+  query.includeMerged = false;
   search();
 }
 
@@ -85,45 +89,83 @@ function sizeChange(pageSize: number) {
   load();
 }
 
-// ==================== 角色分配 ====================
+// ==================== 管理员提权 ====================
 
-const roleDialog = ref(false);
-const roleSaving = ref(false);
-const roleTarget = ref<SystemUserVO | null>(null);
-const roles = ref<RoleVO[]>([]);
-const selectedRoleIds = ref<Array<number | string>>([]);
-
-async function openRoles(user: any) {
-  roleTarget.value = user;
-  roleDialog.value = true;
-  selectedRoleIds.value = [];
-  if (!roles.value.length) {
-    const { data } = await getRoleList();
-    roles.value = data ?? [];
+async function toggleAdmin(user: SystemUserVO) {
+  const promoting = !user.isAdmin;
+  const ok = await confirmAction(
+    promoting
+      ? `将 ${user.nickname || user.id} 设为系统管理员？管理员可见全部菜单与系统管理功能。`
+      : `取消 ${user.nickname || user.id} 的系统管理员身份？取消后仅可见被分配的菜单。`,
+    promoting ? "设为管理员" : "取消管理员",
+    promoting ? "设为管理员" : "取消"
+  );
+  if (!ok) return;
+  const { code, message: msg } = await setUserAdmin(user.id, promoting);
+  if (code === 0) {
+    message(promoting ? "已设为管理员" : "已取消管理员", { type: "success" });
+    load();
+  } else {
+    message(userFacingError(msg, "操作失败，请稍后重试"), { type: "error" });
   }
-  const { code, data } = await getRoleIds(user.id);
-  if (code === 0) selectedRoleIds.value = data ?? [];
 }
 
-async function saveRoles() {
-  if (!roleTarget.value) return;
-  roleSaving.value = true;
+// ==================== 菜单分配 ====================
+
+const menuDialog = ref(false);
+const menuSaving = ref(false);
+const menuTarget = ref<SystemUserVO | null>(null);
+const menuTree = ref<MenuVO[]>([]);
+const menuLoading = ref(false);
+const checkedMenuIds = ref<Array<number>>([]);
+
+async function openMenus(user: SystemUserVO) {
+  menuTarget.value = user;
+  menuDialog.value = true;
+  menuLoading.value = true;
+  checkedMenuIds.value = [];
   try {
-    const { code, message: msg } = await assignUserRoles(
-      roleTarget.value.id,
-      selectedRoleIds.value
+    if (!menuTree.value.length) {
+      const { data } = await getMenuList();
+      // 只提供管理台菜单（C 端菜单默认全量可见，无需分配）
+      menuTree.value = (data ?? []).filter(
+        m => !(m.meta && (m.meta as any).layout === "user") && m.menuType !== 3
+      );
+    }
+    const { code, data } = await getAccountMenuIds(user.id);
+    if (code === 0) checkedMenuIds.value = (data ?? []).map(Number);
+  } finally {
+    menuLoading.value = false;
+  }
+}
+
+async function saveMenus() {
+  if (!menuTarget.value) return;
+  // el-tree 的 checked 只有叶子；勾选父目录时要带上 halfChecked，否则空目录会被剪掉
+  const treeRef = menuTreeRef.value as any;
+  const checked = [
+    ...treeRef.getCheckedKeys(),
+    ...treeRef.getHalfCheckedKeys()
+  ];
+  menuSaving.value = true;
+  try {
+    const { code, message: msg } = await assignAccountMenus(
+      menuTarget.value.id,
+      checked
     );
     if (code === 0) {
-      message("角色已更新", { type: "success" });
-      roleDialog.value = false;
+      message("菜单已更新", { type: "success" });
+      menuDialog.value = false;
       load();
     } else {
       message(userFacingError(msg, "保存失败，请稍后重试"), { type: "error" });
     }
   } finally {
-    roleSaving.value = false;
+    menuSaving.value = false;
   }
 }
+
+const menuTreeRef = ref();
 
 // ==================== 身份绑定 ====================
 
@@ -255,14 +297,17 @@ onMounted(load);
           >
           <el-button :icon="Refresh" @click="reset">重置</el-button>
           <span class="lr-toolbar-spacer" />
+          <el-checkbox
+            v-model="query.includeMerged"
+            style="margin-right: 4px"
+            @change="search"
+          >
+            <span class="lr-muted" style="font-size: 12px">显示已合并</span>
+          </el-checkbox>
           <span class="lr-muted lr-num" style="font-size: 12px"
             >共 {{ total }} 个</span
           >
-          <el-button
-            v-perms="'system:user:merge'"
-            :icon="SwitchButton"
-            @click="openMerge"
-          >
+          <el-button :icon="SwitchButton" @click="openMerge">
             合并账号
           </el-button>
         </template>
@@ -297,39 +342,36 @@ onMounted(load);
                 >
                   ID {{ row.id }}
                 </span>
+                <span
+                  v-if="row.mergedIntoAccountId"
+                  class="lr-chip"
+                  style="
+                    margin-top: 3px;
+                    --chip-color: #b25b09;
+                    --chip-bg: rgb(178 91 9 / 10%);
+                  "
+                >
+                  已合并入 #{{ row.mergedIntoAccountId }}
+                </span>
               </span>
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="角色" min-width="160">
+        <el-table-column label="身份" min-width="160">
           <template #default="{ row }">
-            <div
-              v-if="row.roles?.length"
-              style="display: flex; flex-wrap: wrap; gap: 4px"
+            <span
+              v-if="row.isAdmin"
+              class="lr-chip"
+              :style="{
+                '--chip-color': '#4f46e5',
+                '--chip-bg': 'rgb(79 70 229 / 10%)'
+              }"
             >
-              <span
-                v-for="role in row.roles"
-                :key="role"
-                class="lr-chip"
-                :style="{
-                  '--chip-color':
-                    role === 'admin'
-                      ? '#4f46e5'
-                      : role === 'editor'
-                        ? '#0e9f6e'
-                        : '#5b6072',
-                  '--chip-bg':
-                    role === 'admin'
-                      ? 'rgb(79 70 229 / 10%)'
-                      : role === 'editor'
-                        ? 'rgb(14 159 110 / 10%)'
-                        : 'var(--lr-surface-soft)'
-                }"
-              >
-                {{ role }}
-              </span>
-            </div>
-            <span v-else class="lr-muted">未分配</span>
+              系统管理员
+            </span>
+            <span v-else class="lr-chip" style="--chip-color: #5b6072">
+              普通用户
+            </span>
           </template>
         </el-table-column>
         <el-table-column label="状态" width="90">
@@ -356,19 +398,16 @@ onMounted(load);
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="280" fixed="right">
           <template #default="{ row }">
-            <el-button
-              v-perms="'system:user:assign-role'"
-              link
-              type="primary"
-              @click="openRoles(row)"
-            >
-              分配角色
+            <el-button link type="primary" @click="openMenus(row as any)">
+              分配菜单
+            </el-button>
+            <el-button link @click="toggleAdmin(row as any)">
+              {{ row.isAdmin ? "取消管理员" : "设为管理员" }}
             </el-button>
             <el-button link @click="openIdentities(row)">身份</el-button>
             <el-button
-              v-perms="'system:user:status'"
               link
               :type="Number(row.status) === 1 ? 'danger' : 'success'"
               @click="toggleStatus(row)"
@@ -399,38 +438,25 @@ onMounted(load);
       </p>
     </section>
 
-    <el-dialog v-model="roleDialog" title="分配角色" width="440px">
+    <el-dialog v-model="menuDialog" title="分配管理台菜单" width="460px">
       <p class="lr-muted" style="margin: 0 0 14px; font-size: 12.5px">
-        账号：{{ roleTarget?.nickname || roleTarget?.id }}。用户角色看到 C
-        端形态， 编辑者与管理员看到管理台形态。
+        账号：{{ menuTarget?.nickname || menuTarget?.id }}。普通用户始终可见 C
+        端页面； 这里勾选的是其可进入的管理台页面，管理员账号无需分配。
       </p>
-      <el-checkbox-group
-        v-model="selectedRoleIds"
-        style="display: flex; flex-direction: column; gap: 10px"
-      >
-        <el-checkbox
-          v-for="role in roles"
-          :key="role.id"
-          :value="role.id"
-          style="height: auto"
-        >
-          <span class="lr-strong">{{ role.label }}</span>
-          <span class="lr-muted" style="margin-left: 8px; font-size: 12px">
-            {{ role.name }}
-          </span>
-          <span
-            v-if="role.remark"
-            class="lr-muted"
-            style="display: block; font-size: 11.5px"
-          >
-            {{ role.remark }}
-          </span>
-        </el-checkbox>
-      </el-checkbox-group>
+      <div v-loading="menuLoading" style="max-height: 420px; overflow: auto">
+        <el-tree
+          ref="menuTreeRef"
+          :data="menuTree"
+          node-key="id"
+          show-checkbox
+          default-expand-all
+          :props="{ label: 'name', children: 'children' }"
+        />
+      </div>
       <template #footer>
-        <el-button @click="roleDialog = false">取消</el-button>
-        <el-button type="primary" :loading="roleSaving" @click="saveRoles">
-          保存角色
+        <el-button @click="menuDialog = false">取消</el-button>
+        <el-button type="primary" :loading="menuSaving" @click="saveMenus">
+          保存菜单
         </el-button>
       </template>
     </el-dialog>

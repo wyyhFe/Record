@@ -109,16 +109,9 @@ onMounted(load);
 </script>
 
 <template>
-  <LrPage
-    description="这里维护备案号、建站日期与登录开关，保存后立即生效。"
-  >
+  <LrPage description="这里维护备案号、建站日期与登录开关，保存后立即生效。">
     <template #actions>
-      <el-button
-        v-perms="'config:update'"
-        type="primary"
-        :loading="saving"
-        @click="save"
-      >
+      <el-button type="primary" :loading="saving" @click="save">
         保存配置
       </el-button>
     </template>

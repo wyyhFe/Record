@@ -108,12 +108,7 @@ onMounted(load);
       <el-button :icon="Refresh" :loading="loading" @click="load"
         >刷新</el-button
       >
-      <el-button
-        v-perms="'knowledge:doc:upload'"
-        type="primary"
-        :icon="Upload"
-        @click="openUpload"
-      >
+      <el-button type="primary" :icon="Upload" @click="openUpload">
         上传文档
       </el-button>
     </template>
@@ -137,11 +132,7 @@ onMounted(load);
             description="上传 PDF、Markdown 或 TXT，系统会自动切片。"
           >
             <template #action>
-              <el-button
-                v-perms="'knowledge:doc:upload'"
-                type="primary"
-                @click="openUpload"
-              >
+              <el-button type="primary" @click="openUpload">
                 上传文档
               </el-button>
             </template>

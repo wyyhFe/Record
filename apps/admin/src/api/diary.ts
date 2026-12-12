@@ -26,7 +26,7 @@ export type DiaryVO = {
   recordDate: string;
   weather?: string;
   mood?: string;
-  visibility?: 1 | 2 | 3 | number;
+  visibility?: 1 | 2 | number;
   locationName?: string;
   address?: string;
   latitude?: number;

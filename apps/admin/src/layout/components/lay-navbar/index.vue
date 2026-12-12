@@ -17,6 +17,7 @@ import NotificationBell from "@/layout/components/lay-notice/index.vue";
 import ThemeModeToggle from "@/components/lr/ThemeModeToggle.vue";
 import ThemeDrawer from "@/layout/components/lay-setting/index.vue";
 import MenuSearch from "@/layout/components/lay-search/index.vue";
+import EditProfileDialog from "@/components/lr/EditProfileDialog.vue";
 
 defineOptions({ name: "AdminTopbar" });
 
@@ -33,6 +34,7 @@ const shellStore = useShellStoreHook();
 
 const canSwitchShell = computed(() => userStore.roles.includes("admin"));
 const themeVisible = ref(false);
+const accountDialogVisible = ref(false);
 
 function switchToUserShell() {
   const target = firstMenuPath("user");
@@ -56,7 +58,6 @@ const displayName = computed(
 );
 const roleLabel = computed(() => {
   if (userStore.roles.includes("admin")) return "管理员";
-  if (userStore.roles.includes("editor")) return "编辑者";
   return "用户";
 });
 </script>
@@ -137,7 +138,7 @@ const roleLabel = computed(() => {
             <el-dropdown-item v-if="canSwitchShell" @click="switchToUserShell">
               浏览站点
             </el-dropdown-item>
-            <el-dropdown-item @click="router.push('/account-settings')">
+            <el-dropdown-item @click="accountDialogVisible = true">
               账号设置
             </el-dropdown-item>
             <el-dropdown-item divided @click="userStore.logOut()">
@@ -149,5 +150,6 @@ const roleLabel = computed(() => {
     </div>
 
     <ThemeDrawer v-model="themeVisible" />
+    <EditProfileDialog v-model="accountDialogVisible" mode="admin" />
   </header>
 </template>

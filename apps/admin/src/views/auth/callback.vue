@@ -30,15 +30,40 @@ function parseList(value: unknown): string[] {
 
 onMounted(async () => {
   const {
+    intent,
     accessToken,
     refreshToken,
     provider,
     roles,
-    permissions,
     expiresIn,
     nickname,
-    accountId
+    accountId,
+    success,
+    message: callbackMessage
   } = route.query;
+
+  // 第三方绑定回调（client=ADMIN）：后端带 intent=bind 回跳，提示结果后直接回首页
+  if (intent === "bind") {
+    const providerLabel =
+      String(provider ?? "").toLowerCase() === "github"
+        ? "GitHub"
+        : String(provider ?? "").toLowerCase() === "google"
+          ? "Google"
+          : "";
+    if (success === "true") {
+      message(`${providerLabel} 绑定成功`, { type: "success" });
+    } else {
+      message(
+        typeof callbackMessage === "string" && callbackMessage
+          ? callbackMessage
+          : "绑定失败",
+        { type: "error" }
+      );
+    }
+    loading.value = false;
+    router.replace(defaultEntryPath());
+    return;
+  }
 
   if (!accessToken || !refreshToken) {
     message("授权失败，未获取到登录信息", { type: "error" });
@@ -51,13 +76,12 @@ onMounted(async () => {
     const expiresInSeconds = expiresIn ? Number(expiresIn) : 4 * 60 * 60;
     const expires = new Date(Date.now() + expiresInSeconds * 1000);
 
-    // 复用现有 token 存储机制（含角色、按钮权限与账号 ID）
+    // 复用现有 token 存储机制（含角色与账号 ID）
     setToken({
       accessToken: accessToken as string,
       refreshToken: refreshToken as string,
       expires,
       roles: parseList(roles),
-      permissions: parseList(permissions),
       nickname: nickname ? String(nickname) : "",
       accountId: accountId ? String(accountId) : ""
     } as any);

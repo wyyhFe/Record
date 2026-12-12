@@ -160,12 +160,7 @@ onMounted(loadBases);
           <el-button :icon="Search" :loading="searching" @click="search">
             只看检索
           </el-button>
-          <el-button
-            v-perms="'knowledge:rag:ask'"
-            type="primary"
-            :loading="asking"
-            @click="ask"
-          >
+          <el-button type="primary" :loading="asking" @click="ask">
             生成回答
           </el-button>
         </div>

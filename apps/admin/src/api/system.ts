@@ -17,15 +17,6 @@ export type MenuVO = {
   updatedAt?: string;
 };
 
-export type RoleVO = {
-  id: number | string;
-  name: string;
-  label: string;
-  status: number;
-  remark?: string;
-  createdAt?: string;
-};
-
 export type SystemUserVO = {
   id: string;
   nickname?: string;
@@ -37,7 +28,7 @@ export type SystemUserVO = {
   timezone?: string;
   createdAt?: string;
   mergedIntoAccountId?: string;
-  roles?: string[];
+  isAdmin?: boolean;
 };
 
 export type IdentityVO = {
@@ -69,40 +60,32 @@ export const deleteMenu = (id: number | string) => {
   return http.request<ApiResult<void>>("delete", `/system/menu/${id}`);
 };
 
-// ==================== 角色 ====================
+// ==================== 账号菜单分配 ====================
 
-export const getRoleList = () => {
-  return http.request<ApiResult<RoleVO[]>>("get", "/system/role/list");
-};
-
-export const saveRole = (data: Partial<RoleVO>) => {
-  return http.request<ApiResult<RoleVO>>("post", "/system/role/save", { data });
-};
-
-export const deleteRole = (id: number | string) => {
-  return http.request<ApiResult<void>>("delete", `/system/role/${id}`);
-};
-
-export const getRoleMenuIds = (roleId: number | string) => {
-  return http.request<ApiResult<Array<number | string>>>(
+export const getAccountMenuIds = (accountId: number | string) => {
+  return http.request<ApiResult<Array<number>>>(
     "get",
-    "/system/role/menu-ids",
-    { params: { id: roleId } }
+    "/system/menu/account-menu-ids",
+    { params: { accountId } }
   );
 };
 
-export const assignRoleMenus = (
-  roleId: number | string,
+export const assignAccountMenus = (
+  accountId: number | string,
   menuIds: Array<number | string>
 ) => {
   return http.request<ApiResult<void>>(
     "post",
-    `/system/role/assign-menus?roleId=${roleId}`,
+    `/system/menu/assign-account-menus?accountId=${accountId}`,
     { data: menuIds }
   );
 };
 
-export const getAllRoleList = getRoleList;
+export const setUserAdmin = (userId: number | string, admin: boolean) => {
+  return http.request<ApiResult<void>>("put", `/system/user/${userId}/admin`, {
+    data: { admin }
+  });
+};
 
 // ==================== 用户 ====================
 
@@ -111,27 +94,9 @@ export const getUserList = (params?: {
   pageSize?: number;
   keyword?: string;
   status?: number;
+  includeMerged?: boolean;
 }) => {
   return http.request<UserPageResult>("get", "/system/user/list", { params });
-};
-
-export const getRoleIds = (userId: number | string) => {
-  return http.request<ApiResult<Array<number | string>>>(
-    "get",
-    "/system/user/role-ids",
-    { params: { userId } }
-  );
-};
-
-export const assignUserRoles = (
-  userId: number | string,
-  roleIds: Array<number | string>
-) => {
-  return http.request<ApiResult<void>>(
-    "post",
-    `/system/user/${userId}/assign-roles`,
-    { data: roleIds }
-  );
 };
 
 export const updateUserStatus = (userId: number | string, status: number) => {

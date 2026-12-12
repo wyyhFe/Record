@@ -587,6 +587,18 @@ select {
   background: var(--lr-surface-soft);
 }
 
+/*
+ * 通知铃铛外层的 el-badge 默认按 line-height 撑到 23px，
+ * 会让铃铛比同一排的图标高 3px；显式居中，前后台共用。
+ */
+.lr-icon-btn .el-badge,
+.uc-rail-icon .el-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
 .lr-user-chip {
   display: flex;
   gap: 8px;
@@ -624,10 +636,10 @@ select {
 
 .lr-tags {
   display: flex;
-  gap: 6px;
-  align-items: center;
+  gap: 0;
+  align-items: stretch;
   height: 42px;
-  padding: 0 16px;
+  padding: 0;
   overflow: auto hidden;
   /* 与侧栏同一纸面底色，视觉连通 */
   background: var(--lr-rail-bg);
@@ -639,15 +651,20 @@ select {
   flex: 0 0 auto;
   gap: 6px;
   align-items: center;
-  height: 28px;
-  padding: 0 10px;
+  padding: 0 14px;
   font-size: 12.5px;
   color: var(--lr-ink-2);
   white-space: nowrap;
   cursor: pointer;
-  background: var(--lr-surface);
-  border: 1px solid var(--lr-line);
-  border-radius: 7px;
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--lr-line);
+  border-radius: 0;
+}
+
+/* 首个页签补上左侧分隔线，页签之间只用左右边框隔开 */
+.lr-tag:first-child {
+  border-left: 1px solid var(--lr-line);
 }
 
 .lr-tag:hover {
@@ -657,8 +674,8 @@ select {
 .lr-tag.is-active {
   font-weight: 500;
   color: var(--lr-primary);
-  background: var(--lr-primary-soft);
-  border-color: var(--lr-primary);
+  background: var(--lr-surface);
+  box-shadow: inset 0 -2px 0 var(--lr-primary);
 }
 
 .lr-tag-close {
@@ -670,22 +687,12 @@ select {
   opacity: 1;
 }
 
-/* 页签风格：卡片 / 简约（chrome 为默认胶囊） */
-.lr-tags.is-style-card .lr-tag {
-  background: var(--lr-surface);
-  border: 1px solid var(--lr-line);
-}
-
-.lr-tags.is-style-card .lr-tag.is-active {
-  color: var(--lr-primary);
-  background: var(--lr-primary-soft);
-  border-color: var(--lr-primary);
-}
-
+/* 页签风格：卡片 / 简约（chrome 为默认分隔线样式） */
 .lr-tags.is-style-smart .lr-tag {
   height: 42px;
   background: transparent;
   border-radius: 0;
+  border: 0;
   border-bottom: 2px solid transparent;
 }
 
@@ -693,6 +700,7 @@ select {
   color: var(--lr-primary);
   background: transparent;
   border-bottom-color: var(--lr-primary);
+  box-shadow: none;
 }
 
 /* 横向 / 混合菜单布局 */
@@ -1655,35 +1663,10 @@ select {
   }
 }
 
-.uc-rail-foot {
-  width: 100%;
-  padding-top: 12px;
-  font-size: 9.5px;
-  color: var(--lr-ink-4);
-  text-align: center;
-  border-top: 1px solid var(--lr-line);
-}
-
 .uc-main {
   position: relative;
   min-height: 100vh;
   margin-left: 95px;
-}
-
-.uc-account {
-  position: fixed;
-  z-index: 50;
-  top: 18px;
-  right: 22px;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  padding: 5px 7px 5px 6px;
-  background: var(--lr-glass-strong);
-  border: 1px solid var(--lr-line);
-  border-radius: 999px;
-  box-shadow: 0 10px 30px -22px rgb(26 26 34 / 45%);
-  backdrop-filter: blur(16px);
 }
 
 .uc-icon-btn {
@@ -1703,46 +1686,44 @@ select {
   background: var(--lr-surface-soft);
 }
 
-.uc-login-btn {
+/* 左侧栏底部快捷操作：与菜单同列同形态，悬停同样浮出名称 */
+.uc-rail-actions {
   display: flex;
-  gap: 6px;
-  align-items: center;
-  height: 32px;
-  padding: 0 14px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #fff;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding-top: 6px;
+  margin-top: 6px;
+  border-top: 1px solid var(--lr-line);
+}
+
+.uc-rail-action {
+  width: 100%;
+  padding: 10px 6px;
+  font-family: inherit;
   cursor: pointer;
-  background: var(--lr-primary);
+  background: transparent;
   border: 0;
-  border-radius: 999px;
 }
 
-.uc-login-btn:hover {
-  background: var(--lr-primary-strong);
+/* 头像单独放大到 40px，且不做 hover 高亮 */
+.uc-rail-avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 16px;
 }
 
-.uc-admin-btn {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  height: 32px;
-  padding: 0 12px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--lr-primary);
-  cursor: pointer;
-  background: var(--lr-primary-soft);
-  border: 0;
-  border-radius: 999px;
+.uc-rail-action--avatar {
+  padding: 8px 6px;
 }
 
-.uc-admin-btn:hover {
-  background: var(--lr-primary-soft);
+.uc-rail-action--avatar .uc-rail-icon {
+  width: 40px;
+  height: 40px;
 }
 
-.uc-shell .uc-page {
-  padding-top: 84px;
+.uc-rail-action--avatar:hover {
+  background: transparent;
 }
 
 @media (width <= 900px) {
@@ -1752,22 +1733,40 @@ select {
     width: auto;
     height: 64px;
     padding: 6px 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
     border-top: 1px solid var(--lr-line);
     border-right: 0;
   }
 
-  .uc-rail-brand,
-  .uc-rail-foot {
+  .uc-rail-brand {
     display: none;
   }
 
   .uc-rail-nav {
+    flex: 0 0 auto;
     flex-direction: row;
     gap: 2px;
     align-items: center;
     justify-content: flex-start;
-    overflow-x: auto;
-    overflow-y: hidden;
+    overflow: visible;
+  }
+
+  /* 移动端操作区接在导航后面，与导航一起横向滚动 */
+  .uc-rail-actions {
+    flex: 0 0 auto;
+    flex-direction: row;
+    width: auto;
+    padding-top: 0;
+    padding-left: 6px;
+    margin-top: 0;
+    margin-left: 6px;
+    border-top: 0;
+    border-left: 1px solid var(--lr-line);
+  }
+
+  .uc-rail-action {
+    width: auto;
   }
 
   .uc-rail-item {
@@ -1781,13 +1780,7 @@ select {
     padding-bottom: 72px;
   }
 
-  .uc-account {
-    top: 10px;
-    right: 10px;
-  }
-
   .uc-shell .uc-page {
-    padding-top: 66px;
     padding-bottom: 88px;
   }
 }

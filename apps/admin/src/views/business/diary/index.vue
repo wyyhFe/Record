@@ -4,7 +4,6 @@ import { useRouter } from "vue-router";
 import { Plus, Refresh, Search } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
-import { confirmAction } from "@/utils/confirm";
 import { formatDate, visibilityLabel, moodLabel } from "@/utils/format";
 import { markdownExcerpt } from "@/utils/markdown";
 import { resolveImage } from "@/utils/image";
@@ -13,6 +12,7 @@ import LrPage from "@/components/lr/LrPage.vue";
 import LrTable from "@/components/lr/LrTable.vue";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import LrAccountSelect from "@/components/lr/LrAccountSelect.vue";
+import LrDeleteButton from "@/components/lr/LrDeleteButton.vue";
 import { MarkdownPreview } from "@wyyhfe/lr-markdown-editor";
 import {
   getAdminDiaries,
@@ -110,12 +110,6 @@ function openEdit(row: any) {
 }
 
 async function remove(row: any) {
-  const ok = await confirmAction(
-    `删除《${row.title}》后将进入该账号的回收站。`,
-    "删除日记",
-    "删除"
-  );
-  if (!ok) return;
   const { code, message: msg } = await deleteAdminDiary(
     accountId.value,
     row.id
@@ -149,8 +143,7 @@ async function remove(row: any) {
             style="width: 140px"
           >
             <el-option label="仅自己" :value="1" />
-            <el-option label="共享" :value="2" />
-            <el-option label="公开" :value="3" />
+            <el-option label="公开" :value="2" />
           </el-select>
           <el-button type="primary" :icon="Search" @click="search"
             >查询</el-button
@@ -160,12 +153,7 @@ async function remove(row: any) {
           <span class="lr-muted lr-num" style="font-size: 12px"
             >共 {{ total }} 条</span
           >
-          <el-button
-            v-perms="'diary:create'"
-            type="primary"
-            :icon="Plus"
-            @click="openCreate"
-          >
+          <el-button type="primary" :icon="Plus" @click="openCreate">
             写日记
           </el-button>
         </template>
@@ -206,9 +194,9 @@ async function remove(row: any) {
               class="lr-chip"
               :style="{
                 '--chip-color':
-                  row.visibility === 3 ? '#0e9f6e' : 'var(--lr-ink-2)',
+                  row.visibility === 2 ? '#0e9f6e' : 'var(--lr-ink-2)',
                 '--chip-bg':
-                  row.visibility === 3
+                  row.visibility === 2
                     ? 'rgb(14 159 110 / 10%)'
                     : 'var(--lr-surface-soft)'
               }"
@@ -253,22 +241,13 @@ async function remove(row: any) {
             <el-button link type="primary" @click="openDetail(row)">
               详情
             </el-button>
-            <el-button
-              v-perms="'diary:create'"
-              link
-              type="primary"
-              @click="openEdit(row)"
-            >
+            <el-button link type="primary" @click="openEdit(row)">
               编辑
             </el-button>
-            <el-button
-              v-perms="'diary:delete'"
-              link
-              type="danger"
-              @click="remove(row)"
-            >
-              删除
-            </el-button>
+            <LrDeleteButton
+              :title="`删除《${row.title}》后将进入该账号的回收站。`"
+              @confirm="remove(row)"
+            />
           </template>
         </el-table-column>
 

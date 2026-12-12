@@ -5,9 +5,9 @@ import { Plus } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
-import { confirmAction } from "@/utils/confirm";
 import { formatDate, daysUntil } from "@/utils/format";
 import LrIcon from "@/components/lr/LrIcon.vue";
+import LrDeleteButton from "@/components/lr/LrDeleteButton.vue";
 import {
   getMemorialList,
   createMemorial,
@@ -73,12 +73,6 @@ function openEdit(row: MemorialVO) {
 }
 
 async function remove(row: MemorialVO) {
-  const ok = await confirmAction(
-    `删除纪念日「${row.title}」？`,
-    "删除纪念日",
-    "删除"
-  );
-  if (!ok) return;
   const { code } = await deleteMemorial(row.id);
   if (code === 0) {
     message("已删除", { type: "success" });
@@ -157,7 +151,10 @@ onMounted(load);
             <el-button link type="primary" @click="openEdit(row)"
               >编辑</el-button
             >
-            <el-button link type="danger" @click="remove(row)">删除</el-button>
+            <LrDeleteButton
+              :title="`删除纪念日「${row.title}」？`"
+              @confirm="remove(row)"
+            />
           </div>
         </article>
       </div>

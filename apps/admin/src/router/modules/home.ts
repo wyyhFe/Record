@@ -33,7 +33,7 @@ export default {
         title: "仪表盘",
         showLink: true,
         layout: "admin",
-        roles: ["admin", "editor"]
+        roles: ["admin"]
       } as any
     }
   ]

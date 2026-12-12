@@ -3,7 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ArrowRight } from "@element-plus/icons-vue";
 import { moduleColorOf } from "@/utils/moduleColor";
-import LrIcon from "@/components/lr/LrIcon.vue";
+import LrNavIcon from "@/components/lr/LrNavIcon.vue";
 
 defineOptions({ name: "AdminNavItem" });
 
@@ -85,7 +85,7 @@ function onDirectoryClick() {
     >
       <template v-if="isDirectory">
         <span class="lr-nav-icon"
-          ><LrIcon :name="item.meta?.icon" :size="17"
+          ><LrNavIcon :name="item.meta?.icon" :size="17"
         /></span>
         <span class="lr-nav-label">{{ title }}</span>
         <el-icon class="lr-nav-chevron" :class="{ 'is-open': open }">
@@ -99,7 +99,7 @@ function onDirectoryClick() {
         style="flex: 1; min-width: 0"
       >
         <span class="lr-nav-icon" :style="{ color: moduleColorOf(item.path) }">
-          <LrIcon :name="item.meta?.icon" :size="17" />
+          <LrNavIcon :name="item.meta?.icon" :size="17" />
         </span>
         <span class="lr-nav-label">{{ title }}</span>
       </router-link>

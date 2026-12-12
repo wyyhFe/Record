@@ -150,7 +150,6 @@ const memorialDate = (item: any) => item.memorialDate as string | undefined;
         :items="rows"
         :loading="loading"
         :date-of="memorialDate"
-        accent="var(--lr-memorial)"
         empty-title="还没有纪念日"
         empty-description="把重要的日子记下来，提醒才会按时触达。"
       >

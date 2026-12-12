@@ -139,7 +139,6 @@ async function removeTask(row: any) {
         :items="tasks.rows.value"
         :loading="tasks.loading.value"
         :date-of="taskDate"
-        accent="var(--lr-checkin)"
         empty-title="这个账号还没有打卡任务"
         empty-description="新建一个任务后，账号就可以开始每日打卡。"
       >
@@ -189,7 +188,6 @@ async function removeTask(row: any) {
         :items="records.rows.value"
         :loading="records.loading.value"
         :date-of="recordDate"
-        accent="var(--lr-checkin)"
         empty-title="没有打卡记录"
         empty-description="换一个任务名或日期试试。"
       >

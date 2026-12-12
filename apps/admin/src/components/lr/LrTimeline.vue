@@ -2,10 +2,11 @@
 /**
  * LrTimeline — 管理台 / C 端共用的时间线列表（轻量自绘实现）。
  *
- * 结构：左侧日期 + 一条细轴 + 条目卡片。不再依赖滚动驱动的外部时间线组件，
- * 轴线为整段渐变（顶部淡出、底部为主色），分页追加数据时不会丢失。
+ * 结构：左侧日期 + 细轴（灰色底轴）+ 条目卡片。
+ * 光束为滚动驱动：未滚到的部分不亮，随页面滚动按进度生长（与原 Inspira Timeline 行为一致）。
+ * 高度由 ResizeObserver 重新测量，分页追加数据时光束不会丢失。
  */
-import { computed } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import LrEmpty from "./LrEmpty.vue";
 
 defineOptions({ name: "LrTimeline" });
@@ -18,7 +19,7 @@ const props = withDefaults(
     loading?: boolean;
     emptyTitle?: string;
     emptyDescription?: string;
-    /** 条目圆点颜色 */
+    /** 圆点/光束颜色；默认跟随当前主题色 */
     accent?: string;
   }>(),
   {
@@ -69,6 +70,79 @@ const entries = computed(() =>
     monthStart: isMonthStart(index)
   }))
 );
+
+// ── 滚动驱动的光束 ──
+const listRef = ref<HTMLElement | null>(null);
+const beamHeight = ref(0);
+/** 光束最大长度：容器顶部到「最后一个节点圆点中心」。 */
+const beamMax = ref(0);
+let ro: ResizeObserver | null = null;
+
+const BEAM_TOP = 6; // 与样式里的 top 保持一致
+
+/** 量取最后一个圆点的位置（分页追加后重测）。 */
+function measureBeamMax() {
+  const el = listRef.value;
+  if (!el) return;
+  const dots = el.querySelectorAll<HTMLElement>(".lr-timeline-dot");
+  const last = dots[dots.length - 1];
+  if (!last) {
+    beamMax.value = Math.max(0, el.offsetHeight - BEAM_TOP * 2);
+    return;
+  }
+  const elRect = el.getBoundingClientRect();
+  const dotRect = last.getBoundingClientRect();
+  beamMax.value = Math.max(0, dotRect.top - elRect.top + dotRect.height / 2 - BEAM_TOP);
+}
+
+/**
+ * 进度与原 Inspira 一致：容器顶部到视口 90% 处为 0，容器底部到视口 50% 处为 1；
+ * 页面已滚到底时强制为 1（保证光束到达最后一个节点圆圈）。
+ */
+function updateBeam() {
+  const el = listRef.value;
+  if (!el) return;
+  const rect = el.getBoundingClientRect();
+  const vh = window.innerHeight || 800;
+  const doc = document.documentElement;
+  const atBottom = window.scrollY + vh >= doc.scrollHeight - 2;
+  const denom = rect.height + vh * 0.4;
+  const progress = atBottom
+    ? 1
+    : Math.min(1, Math.max(0, (vh * 0.9 - rect.top) / denom));
+  beamHeight.value = progress * beamMax.value;
+}
+
+function beamRefresh() {
+  measureBeamMax();
+  updateBeam();
+}
+
+onMounted(() => {
+  beamRefresh();
+  window.addEventListener("scroll", updateBeam, { passive: true });
+  window.addEventListener("resize", beamRefresh);
+  if (listRef.value) {
+    ro = new ResizeObserver(beamRefresh);
+    ro.observe(listRef.value);
+  }
+});
+
+// 分页追加数据后，等 DOM 更新完再重测最后一个圆点并刷新光束
+watch(
+  () => props.items.length,
+  async () => {
+    await nextTick();
+    beamRefresh();
+  }
+);
+
+onBeforeUnmount(() => {
+  window.removeEventListener("scroll", updateBeam);
+  window.removeEventListener("resize", beamRefresh);
+  ro?.disconnect();
+  ro = null;
+});
 </script>
 
 <template>
@@ -83,7 +157,10 @@ const entries = computed(() =>
       :description="emptyDescription"
     />
 
-    <div v-else class="lr-timeline-list">
+    <div v-else ref="listRef" class="lr-timeline-list">
+      <!-- 彩色的滚动光束：高度随滚动进度生长，未滚到的只有灰色底轴 -->
+      <span class="lr-timeline-beam" :style="{ height: `${beamHeight}px` }" />
+
       <template v-for="entry in entries" :key="entry.id">
         <div v-if="entry.monthStart && entry.month" class="lr-timeline-month">
           <span>{{ entry.month }}</span>
@@ -114,7 +191,7 @@ const entries = computed(() =>
   padding-left: 84px;
 }
 
-/* 细轴：整段渐变（底为主色、顶部淡出），不依赖滚动/高度测量，分页追加不会丢 */
+/* 灰色底轴：整段都暗，滚过的部分由 .lr-timeline-beam 点亮 */
 .lr-timeline-list::before {
   position: absolute;
   top: 6px;
@@ -122,14 +199,26 @@ const entries = computed(() =>
   left: 55px;
   width: 2px;
   content: "";
+  background: var(--lr-line);
+  border-radius: 2px;
+}
+
+/* 滚动光束：从顶部生长，底部为主色、向上渐隐（未滚到的部分不亮） */
+.lr-timeline-beam {
+  position: absolute;
+  top: 6px;
+  left: 55px;
+  width: 2px;
+  /* 越往下越深：底部加深 → 主色 → 向上渐隐 */
   background: linear-gradient(
     to top,
-    var(--tl-accent),
-    color-mix(in srgb, var(--tl-accent) 16%, transparent) 72%,
-    transparent
+    color-mix(in srgb, var(--tl-accent) 80%, #000) 0%,
+    var(--tl-accent) 32%,
+    color-mix(in srgb, var(--tl-accent) 42%, transparent) 68%,
+    transparent 100%
   );
   border-radius: 2px;
-  opacity: 0.7;
+  pointer-events: none;
 }
 
 .lr-timeline-month {
@@ -141,7 +230,7 @@ const entries = computed(() =>
 .lr-timeline-month span {
   position: absolute;
   top: 1px;
-  left: 40px;
+  left: -44px;
   padding: 2px 9px;
   font-size: 11.5px;
   font-weight: 600;
@@ -168,10 +257,11 @@ const entries = computed(() =>
   font-variant-numeric: tabular-nums;
 }
 
+/* 圆点压在轴线上（轴绝对位置 55px，row 内容起点 84px → left = 55 - 84 - 5） */
 .lr-timeline-dot {
   position: absolute;
   top: 16px;
-  left: 50px;
+  left: -35px;
   width: 12px;
   height: 12px;
   background: var(--tl-accent);
@@ -261,7 +351,8 @@ const entries = computed(() =>
     padding-left: 64px;
   }
 
-  .lr-timeline-list::before {
+  .lr-timeline-list::before,
+  .lr-timeline-beam {
     left: 41px;
   }
 
@@ -271,11 +362,11 @@ const entries = computed(() =>
   }
 
   .lr-timeline-dot {
-    left: 36px;
+    left: -27px;
   }
 
   .lr-timeline-month span {
-    left: 26px;
+    left: -38px;
   }
 
   .lr-timeline-foot {

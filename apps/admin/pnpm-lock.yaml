@@ -59,6 +59,9 @@ importers:
       '@logicflow/extension':
         specifier: 1.2.28
         version: 1.2.28
+      '@lucide/vue':
+        specifier: ^1.91.0
+        version: 1.91.0(vue@3.5.35(typescript@6.0.3))
       '@number-flow/vue':
         specifier: ^0.5.2
         version: 0.5.2(vue@3.5.35(typescript@6.0.3))
@@ -1489,6 +1492,11 @@ packages:
 
   '@logicflow/extension@1.2.28':
     resolution: {integrity: sha512-OHaO57SxjNwDDYVAqrJp/fq9g0NDc4elHmZnWGIqLbkbOMJhiU9IUT2WWK6DctUoYzxhGzTR4Ai5S/TFZ9JjGA==}
+
+  '@lucide/vue@1.91.0':
+    resolution: {integrity: sha512-+ELIolM2E3A6mkzgpiSCUG4gZXS4SEwPa/6YCnXUCNqEs4+KJkUdpIpAfAkoJzHiv7Wq8Gyl+L3UmBndBWWxkA==}
+    peerDependencies:
+      vue: '>=3.0.1'
 
   '@marijn/find-cluster-break@1.0.3':
     resolution: {integrity: sha512-FY+MKLBoTsLNJF/eLWaOsXGdz6uh3Iu1axjPf6TUq92IYumcTcXWHoS747JARLkcdlJ/Waiaxc5wQfFO8jC6NA==}
@@ -7464,6 +7472,10 @@ snapshots:
       - supports-color
       - ts-node
       - utf-8-validate
+
+  '@lucide/vue@1.91.0(vue@3.5.35(typescript@6.0.3))':
+    dependencies:
+      vue: 3.5.35(typescript@6.0.3)
 
   '@marijn/find-cluster-break@1.0.3': {}
 

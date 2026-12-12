@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Close } from "@element-plus/icons-vue";
+import LrNavIcon from "@/components/lr/LrNavIcon.vue";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { useUiSettings } from "@/composables/useUiSettings";
 import { firstMenuPath } from "@/utils/menu";
@@ -49,6 +50,12 @@ function titleOf(tag: any): string {
       :class="{ 'is-active': route.path === tag.path }"
       @click="activate(tag)"
     >
+      <LrNavIcon
+        v-if="tag.meta?.icon"
+        :name="tag.meta.icon"
+        :size="13"
+        class="lr-tag-icon"
+      />
       <span>{{ titleOf(tag) }}</span>
       <el-icon class="lr-tag-close" :size="11" @click.stop="closeTag(tag)">
         <Close />
@@ -56,3 +63,13 @@ function titleOf(tag: any): string {
     </div>
   </div>
 </template>
+
+<style scoped>
+.lr-tag-icon {
+  opacity: 0.72;
+}
+
+.lr-tag.is-active .lr-tag-icon {
+  opacity: 0.95;
+}
+</style>

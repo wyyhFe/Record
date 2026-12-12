@@ -168,7 +168,7 @@ async function remove(row: DiaryVO) {
       </div>
 
       <div v-else class="uc-card">
-        <LrTimeline :items="rows" :date-of="diaryDate" accent="var(--lr-diary)">
+        <LrTimeline :items="rows" :date-of="diaryDate">
           <template #item="{ item }">
             <article class="tl-card is-clickable" @click="openDetail(item)">
               <div class="tl-head">

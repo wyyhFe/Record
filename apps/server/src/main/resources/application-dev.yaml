@@ -1,17 +1,23 @@
-# 开发环境配置。
-# 本地调试时可以直接依赖默认值启动，敏感信息优先由环境变量覆盖。
+# 开发环境模板。
+# 真实地址、密码、OAuth/OSS Key 放 apps/server/application-local.yaml（已被 gitignore）。
+# 本地启动：cd apps/server && ./mvnw spring-boot:run
+# 开源用户：cp application-local.example.yaml application-local.yaml 后按需填写。
 
 spring:
+  # 本地覆盖配置：只在本机存在时加载，不打包进 jar/镜像。
+  # 放在 dev 文档内，确保 local 的优先级高于 dev 模板本身。
+  config:
+    import: optional:file:./application-local.yaml,optional:file:../application-local.yaml,optional:file:apps/server/application-local.yaml
   datasource:
-    url: jdbc:mysql://123.207.210.150:3306/recordlife?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/recordlife?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true}
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD}
+    password: ${MYSQL_ROOT_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
   data:
     redis:
-      host: 123.207.210.150
-      port: 6379
-      password: ${REDIS_PASSWORD}
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
 logging:
   level:
     org.apache.ibatis: warn

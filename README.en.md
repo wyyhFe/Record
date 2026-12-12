@@ -48,6 +48,8 @@ LifeRecord is a personal life-recording system organized as a **single monorepo*
 | H5      | `apps/web`    | Node ≥ 22.22        | `npm ci && npm run dev` (`/api` proxied to `127.0.0.1:18080`) |
 | Admin   | `apps/admin`  | Node ≥ 22.22 · pnpm | `pnpm install && pnpm dev`                                    |
 
+> Backend local config: `apps/server/application-dev.yaml` is a committed template. Real DB/Redis/OAuth/OSS values go in `apps/server/application-local.yaml` (gitignored; copy `application-local.example.yaml` first).
+
 ### Full Stack with Docker Compose (Recommended)
 
 One command brings up MySQL + Redis + backend + H5 + admin — frontend images are built directly from each app's Dockerfile, and the backend uses a multi-stage build (Maven runs inside the container, no local JDK/Maven needed):

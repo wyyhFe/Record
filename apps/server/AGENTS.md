@@ -28,4 +28,4 @@
 ./mvnw verify         # CI 同款（单测无需 DB）
 ```
 
-本地直启连库用环境变量覆盖（`DB_URL`/`SPRING_DATASOURCE_USERNAME/PASSWORD`/`SPRING_DATA_REDIS_HOST`/`REDIS_PASSWORD`），见根 README；`mvn -Dlocal` 会丢 datasource，别用。
+本地配置：`application-dev.yaml` 是可提交的开发模板；真实地址/密码/OAuth/OSS Key 放 `apps/server/application-local.yaml`（gitignore，外部文件加载，不进 jar）。首次 `cp application-local.example.yaml application-local.yaml` 再填；`mvn -Dlocal` 会丢 datasource，别用。

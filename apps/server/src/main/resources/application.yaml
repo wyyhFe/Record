@@ -45,8 +45,6 @@ spring:
   output:
     ansi:
       enabled: always
-  config:
-    import: optional:classpath:application-local.yaml
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -80,8 +78,9 @@ app:
       secret: ${APP_JWT_SECRET:change-me-change-me-change-me-change-me}
       access-token-expire-minutes: 240
       refresh-token-expire-days: 30
-    # 超管账号从环境变量注入，不在代码中落明文（AdminBootstrap 启动按此 USERNAME）
-    # 凭证查找/补全 admin 角色（幂等）。原 bootstrap 的 admin 账号已停用退役。
+    # 系统管理员手机号：启动时把持有该手机号凭证的账号提权为 is_admin=1（幂等）。
+    # 优先生效；未配置或手机号未注册时退回 bootstrap-admin-username 引导。
+    admin-phone: ${ADMIN_PHONE:}
     bootstrap-admin-username: ${BOOTSTRAP_ADMIN_USERNAME:}
     bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
   oauth:
@@ -90,6 +89,8 @@ app:
     # 管理后台登录回调（authorize 传 client=ADMIN 时回跳；admin 为 hash 路由 + /admin/ 子路径）
     frontend-admin-callback-url: ${OAUTH_FRONTEND_ADMIN_CALLBACK_URL:http://localhost:18848/#/auth/callback}
     frontend-bind-result-url: ${OAUTH_FRONTEND_BIND_RESULT_URL:http://localhost:13000/account/identities}
+    # 管理后台发起的绑定回调（带 intent=bind；admin 回调页展示结果后跳回）
+    frontend-admin-bind-result-url: ${OAUTH_FRONTEND_ADMIN_BIND_RESULT_URL:http://localhost:18848/#/auth/callback}
     frontend-reset-password-url: ${OAUTH_FRONTEND_RESET_PASSWORD_URL:http://localhost:13000/auth/reset-password}
     github:
       client-id: ${GITHUB_CLIENT_ID}

@@ -13,6 +13,21 @@
 健康检查：`http://localhost:18080/api/actuator/health`
 容器内端口 8080，宿主映射 18080；compose 部署时 web/admin 的 nginx 会把 `/api` 反代过来。
 
+## 本地配置（真实密钥不入库）
+
+- `application-dev.yaml`：可提交的**开发模板**，默认 localhost、空密码。
+- `application-local.yaml`：本机真实配置（数据库/Redis/OAuth/OSS Key、管理员手机号），已被 gitignore，**不会打包进 jar/镜像**。
+- `application-local.example.yaml`：可提交的模板，clone 后复制为 `application-local.yaml` 再填。
+
+```bash
+cd apps/server
+cp application-local.example.yaml application-local.yaml   # 首次
+./mvnw spring-boot:run
+```
+
+`application.yaml` 通过 `spring.config.import` 以**外部文件**方式可选加载 `application-local.yaml`；
+Docker/生产不加载它，仍走 `.env` / 环境变量。
+
 ## 目录结构
 
 ```

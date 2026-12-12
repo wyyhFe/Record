@@ -57,6 +57,8 @@ lifeRecord 是一套围绕「记录生活」的个人系统，采用 **单一 mo
 | H5       | `apps/web`    | Node ≥ 22.22                                     | `npm ci && npm run dev`（`/api` 代理到 `127.0.0.1:18080`）               |
 | 管理后台 | `apps/admin`  | Node ≥ 22.22 · pnpm                              | `pnpm install && pnpm dev`                                               |
 
+> 后端本地配置：`apps/server/application-dev.yaml` 是可提交的模板；真实数据库/Redis/OAuth/OSS 值放 `apps/server/application-local.yaml`（已 gitignore，首次从 `application-local.example.yaml` 复制）。
+
 ### Docker Compose 一键全栈（推荐）
 
 一条命令拉起 MySQL + Redis + 后端 + AI 域服务 + H5 + 管理后台——前端镜像直接由各端 Dockerfile 构建，后端/agent 为多阶段构建（容器内完成编译），无需本地 JDK/Maven/Python：

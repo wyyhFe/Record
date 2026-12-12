@@ -1,0 +1,41 @@
+# 本地覆盖配置模板（可提交）。
+# 复制为同目录的 application-local.yaml 后填写真实值；application-local.yaml 已被 gitignore。
+#
+#   cp application-local.example.yaml application-local.yaml
+#   cd apps/server && ./mvnw spring-boot:run
+#
+# application-local.yaml 通过 spring.config.import 叠加在 application-dev.yaml 之上，
+# 只需要写要覆盖的键；Docker/生产环境不加载本文件，仍走 .env / 环境变量。
+
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/recordlife?useSSL=false&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true
+    username: root
+    password: change-me
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: change-me
+
+app:
+  security:
+    jwt:
+      secret: change-me-change-me-change-me-change-me
+    # 系统管理员手机号：持有该手机号凭证的账号启动时提权为 is_admin=1
+    admin-phone: ''
+  oauth:
+    github:
+      client-id: ''
+      client-secret: ''
+    google:
+      client-id: ''
+      client-secret: ''
+  map:
+    api-key: ''
+
+alioss:
+  endpoint: ''
+  bucket-name: ''
+  access-key-id: ''
+  access-key-secret: ''

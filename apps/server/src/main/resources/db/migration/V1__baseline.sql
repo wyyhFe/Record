@@ -225,7 +225,7 @@ CREATE TABLE IF NOT EXISTS `sys_app_config` (
 -- 说明：Home/Dashboard(id=1,2) 不入库（admin 前端 home.ts 静态提供）。
 -- 权限口径：is_admin=1 直通全部；普通用户 C 端(layout=user)全量可见，
 -- 管理台菜单由 sys_account_menu 逐账号分配（后台用户管理页操作）。
--- 系统管理员由 app.security.admin-phone 在启动时提权（如 16671101680）。
+-- 系统管理员由 app.security.admin-phone 在启动时提权（本地配 application-local.yaml，生产配 ADMIN_PHONE）。
 INSERT INTO `sys_menu` (`id`, `parent_id`, `name`, `path`, `component`, `redirect`, `meta`, `menu_type`, `status`) VALUES
 -- 系统管理目录与子页
 (20, NULL, 'System',       '/system',      NULL,                   '/system/menu', '{"title":"系统管理","icon":"ep:setting","rank":99,"showLink":true}', 1, 1),

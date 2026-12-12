@@ -8,3 +8,6 @@ logs/
 docs/
 scripts/
 *.md
+# 本地覆盖配置（真实密钥）绝不进入构建上下文/镜像
+application-local*.yaml
+**/application-local*.yaml

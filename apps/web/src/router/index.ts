@@ -3,16 +3,14 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { tokenStorage } from '@/utils/token-storage'
 
 /**
- * lifeRecord-web 路由图（31 条，对应 docs/h5-refactor/01-改动清单.md §4.3）
+ * lifeRecord-web 路由图
  *
  * 结构：
  *   /login /register /forgot            —— 公共认证（手机号+密码）
  *   /auth/callback /auth/reset-password —— OAuth 回跳 / 找回密码重置（后端 302 落点）
- *   /account/*                          —— 已登录账号管理（绑定/设备/安全）
+ *   /account/*                          —— 已登录账号设置（绑定/设备/密码/提醒）
  *   / + /diary + /checkin + /profile    —— tabBar 四页
- *   其余业务页                           —— 日记/打卡/纪念/回忆/大厅/通知/AI
- *
- * 页面迁移进度：组件仍指向 wip.vue 的路由 = 待开发（C 阶段逐页落盘时替换 import）。
+ *   其余业务页                           —— 日记/打卡/纪念/回忆/公开日记/通知/AI
  */
 const routes: RouteRecordRaw[] = [
   // ==================== 认证（公共） ====================
@@ -66,7 +64,7 @@ const routes: RouteRecordRaw[] = [
     path: '/account/security',
     name: 'account-security',
     component: () => import('@/views/account/security/index.vue'),
-    meta: { title: '账号与安全' }
+    meta: { title: '设置' }
   },
 
   // ==================== tabBar 四页 ====================
@@ -101,7 +99,8 @@ const routes: RouteRecordRaw[] = [
     path: '/diary/detail/:id',
     name: 'diary-detail',
     component: () => import('@/views/diary/detail/index.vue'),
-    meta: { title: '日记详情' }
+    // 公开日记允许访客直接看；私有日记由详情页自己的接口校验兜底
+    meta: { public: true, title: '日记详情' }
   },
 
   // ==================== 打卡 ====================
@@ -150,19 +149,13 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '我的足迹' }
   },
 
-  // ==================== 大厅（公开日记） ====================
+  // ==================== 公开日记（只读） ====================
   {
     path: '/discover',
     name: 'discover',
     component: () => import('@/views/discover/index.vue'),
-    meta: { title: '大厅' }
-  },
-  {
-    path: '/discover/user-profile/:id',
-    name: 'discover-user-profile',
-    component: () => import('@/views/discover/user-profile/index.vue'),
-    // 名片二维码/分享链接会直达这里，未登录也要能看公开主页
-    meta: { public: true, title: 'TA 的主页' }
+    // 访客入口：不登录也能浏览公开日记
+    meta: { public: true, title: '公开日记' }
   },
 
   // ==================== 个人中心 ====================
@@ -171,12 +164,6 @@ const routes: RouteRecordRaw[] = [
     name: 'profile-edit',
     component: () => import('@/views/profile/edit/index.vue'),
     meta: { title: '编辑资料' }
-  },
-  {
-    path: '/profile/reminder',
-    name: 'profile-reminder',
-    component: () => import('@/views/profile/reminder/index.vue'),
-    meta: { title: '提醒设置' }
   },
   {
     path: '/profile/recycle',
@@ -189,12 +176,6 @@ const routes: RouteRecordRaw[] = [
     name: 'profile-tags',
     component: () => import('@/views/profile/tags/index.vue'),
     meta: { title: '标签管理' }
-  },
-  {
-    path: '/profile/card',
-    name: 'profile-card',
-    component: () => import('@/views/profile/card/index.vue'),
-    meta: { title: '个人名片' }
   },
 
   // ==================== 通知中心（reminder v2 站内信） ====================
@@ -254,6 +235,10 @@ router.beforeEach((to) => {
   }
 
   if (!isPublic && !tokenStorage.getAccessToken()) {
+    // 参考 admin：访客先落到公开日记流，不强制登录；点个人页面再进登录
+    if (to.path === '/') {
+      return { name: 'discover' }
+    }
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   return true

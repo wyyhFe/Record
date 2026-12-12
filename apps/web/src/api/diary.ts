@@ -4,7 +4,7 @@ import type { CreateDiaryPayload, DiaryComment, DiaryItem, Id } from '@/types/do
 
 export interface DiaryListQuery {
   keyword?: string
-  /** 1=私有 2=共享 3=公开（筛选值） */
+  /** 1=私有 2=公开（筛选值） */
   visibility?: number
   tagId?: Id
   current?: number
@@ -49,12 +49,6 @@ export function deleteDiary(id: Id) {
 export function fetchDiaryHall(params?: { current?: number; size?: number }) {
   const query = `current=${params?.current ?? 1}&size=${params?.size ?? 10}`
   return request<Pagination<DiaryItem>>({ url: `/diaries/hall?${query}`, method: 'GET' })
-}
-
-/** 指定用户公开日记 */
-export function fetchUserPublicDiaries(accountId: Id, params?: { current?: number; size?: number }) {
-  const query = `current=${params?.current ?? 1}&size=${params?.size ?? 10}`
-  return request<Pagination<DiaryItem>>({ url: `/diaries/public/${accountId}?${query}`, method: 'GET' })
 }
 
 /** 公开日记详情 */

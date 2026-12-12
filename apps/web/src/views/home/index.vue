@@ -135,7 +135,7 @@ onMounted(load)
             <circle cx="12" cy="12" r="9" />
             <path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z" />
           </svg>
-          <span>大厅</span>
+          <span>公开日记</span>
         </button>
       </div>
     </header>

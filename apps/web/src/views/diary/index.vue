@@ -22,7 +22,6 @@ const visibility = ref<number | undefined>(undefined)
 const segments = [
   { label: '全部', value: 0 },
   { label: '公开', value: Visibility.PUBLIC },
-  { label: '共享', value: Visibility.SHARED },
   { label: '私密', value: Visibility.PRIVATE }
 ]
 

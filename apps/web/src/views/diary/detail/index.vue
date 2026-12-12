@@ -54,7 +54,7 @@ function canDeleteComment(comment: DiaryComment): boolean {
     return false
   }
   const uid = String(authStore.accountId)
-  return comment.accountId === uid || (diary.value?.authorId != null && String(diary.value.authorId) === uid)
+  return comment.userId === uid || (diary.value?.authorId != null && String(diary.value.authorId) === uid)
 }
 
 /** 删除评论（贴主或评论者本人） */
@@ -102,10 +102,15 @@ function openMedia(index: number): void {
 async function load(): Promise<void> {
   loading.value = true
   try {
-    diary.value = await fetchDiaryDetail(diaryId.value).catch(() => fetchPublicDiaryDetail(diaryId.value))
-    comments.value = (await fetchComments(diaryId.value, 1, 50)).list ?? []
-    const userTags = await fetchUserTags(1).catch(() => [] as TagItem[])
-    tagNameMap.value = Object.fromEntries(userTags.map((tag) => [String(tag.id), tag.name]))
+    if (authStore.isLoggedIn) {
+      diary.value = await fetchDiaryDetail(diaryId.value).catch(() => fetchPublicDiaryDetail(diaryId.value))
+      comments.value = (await fetchComments(diaryId.value, 1, 50)).list ?? []
+      const userTags = await fetchUserTags(1).catch(() => [] as TagItem[])
+      tagNameMap.value = Object.fromEntries(userTags.map((tag) => [String(tag.id), tag.name]))
+    } else {
+      // 访客：只读公开日记，不调任何需要登录的接口
+      diary.value = await fetchPublicDiaryDetail(diaryId.value)
+    }
     // 正文渲染后测量是否超出折叠高度（DOM 更新完才有真实 scrollHeight）
     await nextTick()
     measureContentOverflow()
@@ -118,6 +123,10 @@ async function load(): Promise<void> {
 
 async function onLike(): Promise<void> {
   if (!diary.value) {
+    return
+  }
+  if (!authStore.isLoggedIn) {
+    await router.push({ name: 'login', query: { redirect: route.fullPath } })
     return
   }
   // 乐观更新：本地先翻转，失败回滚
@@ -320,8 +329,9 @@ onMounted(load)
         </div>
       </article>
 
-      <!-- 评论 -->
-      <section class="card mt-3 p-4">
+      <!-- 评论（登录后可见） -->
+      <template v-if="authStore.isLoggedIn">
+        <section class="card mt-3 p-4">
         <p class="text-body font-bold text-ink">评论 · {{ comments.length }}</p>
         <EmptyState v-if="comments.length === 0" emoji="💬" title="还没有评论" class="py-6" />
         <div v-else class="mt-1 flex flex-col">
@@ -369,6 +379,15 @@ onMounted(load)
             发送
           </AppButton>
         </div>
+      </div>
+      </template>
+
+      <!-- 访客：公开日记只读，登录后才能点赞/评论 -->
+      <div v-else class="card mt-3 flex items-center justify-between gap-3 p-4">
+        <p class="text-caption text-ink-3">登录后可以点赞、评论和收藏自己的生活</p>
+        <AppButton size="small" @click="router.push({ name: 'login', query: { redirect: route.fullPath } })">
+          登录
+        </AppButton>
       </div>
     </template>
   </div>

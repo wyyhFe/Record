@@ -19,7 +19,6 @@
     "cap:open": "cap open android"
   },
   "dependencies": {
-    "@vueuse/core": "^14.4.0",
     "@capacitor-community/speech-recognition": "^8.0.0",
     "@capacitor/android": "^8.6.3",
     "@capacitor/app": "^8.1.2",
@@ -28,23 +27,21 @@
     "@capacitor/local-notifications": "^8.3.1",
     "@capacitor/preferences": "^8.0.1",
     "@capacitor/status-bar": "^8.0.4",
+    "@vueuse/core": "^14.4.0",
     "axios": "^1.7.9",
     "browser-image-compression": "^2.0.2",
     "dompurify": "^3.5.0",
     "marked": "^18.3.0",
-    "modern-screenshot": "^4.7.0",
     "pinia": "^3.0.2",
-    "qrcode": "^1.5.4",
     "vant": "^4.9.16",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@capacitor/cli": "^8.6.3",
+    "@eslint/js": "^10.0.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.15.3",
-    "@types/qrcode": "^1.5.6",
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-vue": "^6.0.0",
     "eslint": "^10.16.0",

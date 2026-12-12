@@ -9,8 +9,7 @@ import AppNavbar from '@/components/ui/AppNavbar.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import LineIcon from '@/components/ui/LineIcon.vue'
 import type { ForgotOption } from '@/types/api'
-
-const PHONE_PATTERN = /^1\d{10}$/
+import { PHONE_PATTERN } from '@/utils/validate'
 
 const phone = ref('')
 const options = ref<ForgotOption[]>([])

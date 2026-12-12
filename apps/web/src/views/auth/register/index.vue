@@ -8,12 +8,14 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppNavbar from '@/components/ui/AppNavbar.vue'
 import LineIcon from '@/components/ui/LineIcon.vue'
 import { useAuthStore } from '@/stores/auth'
+import {
+  PASSWORD_PATTERN,
+  PASSWORD_MESSAGE,
+  PHONE_PATTERN
+} from '@/utils/validate'
 
 const router = useRouter()
 const authStore = useAuthStore()
-
-const PHONE_PATTERN = /^1\d{10}$/
-const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d)\S{8,32}$/
 
 const phone = ref('')
 const nickname = ref('')
@@ -27,7 +29,7 @@ async function onSubmit(): Promise<void> {
     return
   }
   if (!PASSWORD_PATTERN.test(password.value)) {
-    showFailToast('密码需 8~32 位，且同时包含字母和数字')
+    showFailToast(PASSWORD_MESSAGE)
     return
   }
   if (password.value !== confirmPassword.value) {

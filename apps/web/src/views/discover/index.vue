@@ -1,29 +1,24 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { fetchDiaryHall } from '@/api/diary'
+import AppButton from '@/components/ui/AppButton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import LoadMoreList from '@/components/ui/LoadMoreList.vue'
 import ScrollTopFab from '@/components/ui/ScrollTopFab.vue'
 import LineIcon from '@/components/ui/LineIcon.vue'
-import SegTabs from '@/components/ui/SegTabs.vue'
 import { usePaging } from '@/composables/usePaging'
+import { useAuthStore } from '@/stores/auth'
 import type { DiaryItem } from '@/types/domain'
 import { formatRelativeDate } from '@/utils/format'
 import { ossThumb } from '@/utils/oss'
 
 const router = useRouter()
+const authStore = useAuthStore()
 
-const tabs = [
-  { label: '推荐', value: 'recommend' },
-  { label: '最新', value: 'latest' },
-  { label: '关注', value: 'follow' }
-] as const
-const activeTab = ref<string>('recommend')
-const showSearch = ref(false)
-const keyword = ref('')
-
+/** 极简公开流：只展示 PUBLIC 日记的单一时间线。
+ * 不做关注 / 推荐 / 用户主页 / 用户搜索——公开只是「这一篇给别人看」的出口。 */
 const paging = usePaging<DiaryItem>((page, size) => fetchDiaryHall({ current: page, size }))
 
 onMounted(() => paging.loadMore())
@@ -31,24 +26,20 @@ onMounted(() => paging.loadMore())
 
 <template>
   <div class="page-shell--flat">
-    <header class="mb-3">
-      <div class="flex items-center justify-between">
-        <div>
-          <h1 class="text-display font-bold text-ink">大厅</h1>
-          <p class="mt-1 text-caption text-ink-3">看看大家记录的生活</p>
-        </div>
-        <button type="button" class="topbtn" aria-label="搜索" @click="showSearch = !showSearch">
-          <LineIcon name="search" :size="20" />
-        </button>
+    <header class="mb-3 flex items-start justify-between gap-3">
+      <div>
+        <h1 class="text-display font-bold text-ink">公开日记</h1>
+        <p class="mt-1 text-caption text-ink-3">公开分享的生活片段</p>
       </div>
+      <AppButton
+        v-if="!authStore.isLoggedIn"
+        size="small"
+        variant="soft"
+        @click="router.push({ name: 'login', query: { redirect: '/discover' } })"
+      >
+        登录
+      </AppButton>
     </header>
-
-    <div v-if="showSearch" class="searchbar">
-      <LineIcon name="search" :size="16" />
-      <input v-model="keyword" type="text" placeholder="搜索日记、用户、标签…" />
-    </div>
-
-    <SegTabs v-model="activeTab" :options="[...tabs]" />
 
     <LoadMoreList
       :loading="paging.loading.value"
@@ -96,7 +87,6 @@ onMounted(() => paging.loadMore())
               <p class="truncate text-body font-bold text-ink">{{ diary.authorNickname || '匿名用户' }}</p>
               <p class="mt-0.5 text-meta text-ink-3">{{ formatRelativeDate(diary.recordDate) }}</p>
             </div>
-            <LineIcon name="more" :size="18" />
           </div>
 
           <p class="mt-2.5 text-body font-semibold text-ink">{{ diary.title }}</p>

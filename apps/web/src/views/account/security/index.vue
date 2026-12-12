@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import { useRouter } from 'vue-router'
 
 import { changePassword, fetchDevices, fetchMe } from '@/api/auth'
+import { fetchReminderSettings, saveReminderSettings } from '@/api/reminder'
 import { ApiError } from '@/api/request'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppNavbar from '@/components/ui/AppNavbar.vue'
@@ -11,8 +12,8 @@ import GroupCard from '@/components/ui/GroupCard.vue'
 import SettingRow from '@/components/ui/SettingRow.vue'
 import { OAUTH_PROVIDERS } from '@/constants/enums'
 import { useAuthStore } from '@/stores/auth'
-
-const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d)\S{8,32}$/
+import type { ReminderSetting } from '@/types/domain'
+import { PASSWORD_PATTERN, PASSWORD_MESSAGE } from '@/utils/validate'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -21,6 +22,13 @@ const oldPassword = ref('')
 const newPassword = ref('')
 const confirmPassword = ref('')
 const submitting = ref(false)
+
+/** 提醒开关：并入「设置」页，不再单独占一个入口 */
+const reminders = reactive<ReminderSetting>({
+  diaryReminderEnabled: true,
+  memorialReminderEnabled: true
+})
+const reminderSaving = ref(false)
 
 /** 真实档案与设备数据（/auth/me + /auth/devices） */
 const phone = ref<string | null>(null)
@@ -49,11 +57,28 @@ async function loadDevices(): Promise<void> {
   deviceCount.value = (await fetchDevices()).length
 }
 
+async function loadReminders(): Promise<void> {
+  Object.assign(reminders, await fetchReminderSettings())
+}
+
 onMounted(() => {
   void authStore.loadProfile().catch(() => undefined)
   void loadAccount().catch(() => undefined)
   void loadDevices().catch(() => undefined)
+  void loadReminders().catch(() => undefined)
 })
+
+async function onSaveReminders(): Promise<void> {
+  reminderSaving.value = true
+  try {
+    await saveReminderSettings({ ...reminders })
+    showSuccessToast('提醒设置已保存')
+  } catch (error) {
+    showFailToast(error instanceof ApiError ? error.message : '保存失败')
+  } finally {
+    reminderSaving.value = false
+  }
+}
 
 async function onSubmit(): Promise<void> {
   if (authStore.hasPassword && oldPassword.value.length === 0) {
@@ -61,7 +86,7 @@ async function onSubmit(): Promise<void> {
     return
   }
   if (!PASSWORD_PATTERN.test(newPassword.value)) {
-    showFailToast('新密码需 8~32 位，且同时包含字母和数字')
+    showFailToast(PASSWORD_MESSAGE)
     return
   }
   if (newPassword.value !== confirmPassword.value) {
@@ -88,7 +113,7 @@ async function onSubmit(): Promise<void> {
 
 <template>
   <div class="page-shell--flat pb-24">
-    <AppNavbar title="账号与安全" />
+    <AppNavbar title="设置" />
 
     <!-- 账号卡 -->
     <div class="card mt-3 flex items-center gap-3.5">
@@ -101,6 +126,29 @@ async function onSubmit(): Promise<void> {
           {{ phone ? `手机号 ${phone}` : '未绑定手机号' }} · {{ identityLabels.length }} 项第三方绑定
         </p>
       </div>
+    </div>
+
+    <!-- 提醒（原 /profile/reminder 页并入设置） -->
+    <GroupCard title="提醒" class="mt-3">
+      <div class="switch-row">
+        <div class="min-w-0 flex-1">
+          <p class="text-section font-semibold text-ink">每日日记提醒</p>
+          <p class="mt-0.5 text-meta text-ink-3">每晚 22:00，当天没写日记时提醒</p>
+        </div>
+        <van-switch v-model="reminders.diaryReminderEnabled" size="22px" />
+      </div>
+      <div class="switch-row switch-row--last">
+        <div class="min-w-0 flex-1">
+          <p class="text-section font-semibold text-ink">纪念日提醒</p>
+          <p class="mt-0.5 text-meta text-ink-3">当天 08:05 提醒重要日子</p>
+        </div>
+        <van-switch v-model="reminders.memorialReminderEnabled" size="22px" />
+      </div>
+    </GroupCard>
+    <div class="mt-3">
+      <AppButton block :loading="reminderSaving" @click="onSaveReminders">
+        {{ reminderSaving ? '保存中…' : '保存提醒设置' }}
+      </AppButton>
     </div>
 
     <!-- 功能组 -->
@@ -155,6 +203,18 @@ async function onSubmit(): Promise<void> {
   border-radius: 14px;
   box-shadow: 0 2px 8px rgb(26 26 34 / 3%);
   outline: none;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.switch-row--last {
+  border-bottom: none;
 }
 
 .field-box::placeholder {

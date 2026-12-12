@@ -32,16 +32,6 @@ export interface UserProfileUpdatePayload {
   signature?: string;
 }
 
-/** 他人公开主页（/users/public/{accountId}） */
-export interface PublicUserProfile {
-  id: Id;
-  nickname: string;
-  avatarPath?: string;
-  signature?: string;
-  createdAt?: string;
-  publicDiaryCount: number;
-}
-
 // ==================== 日记 ====================
 
 /** 日记列表/详情共用结构（DiaryVO） */
@@ -55,7 +45,7 @@ export interface DiaryItem {
   recordDate: string;
   weather?: string;
   mood?: string;
-  /** 1=私有 2=共享 3=公开 */
+  /** 1=私有 2=公开 */
   visibility: number;
   likeCount: number;
   /** 当前用户是否已点赞（详情接口返回；列表场景后端不返回该字段） */
@@ -185,7 +175,8 @@ export interface CreateDiaryPayload {
 export interface DiaryComment {
   id: Id;
   diaryId: Id;
-  accountId: Id;
+  /** 后端 DiaryCommentVO 字段名为 userId（评论用户 ID） */
+  userId: Id;
   parentId?: Id;
   content: string;
   nickname?: string;
@@ -372,13 +363,6 @@ export interface RecycleBinItem {
 export interface ReminderSetting {
   diaryReminderEnabled: boolean;
   memorialReminderEnabled: boolean;
-}
-
-/** 提醒投递设置（IM 机器人 webhook；webhookType 见 constants/enums 的 WebhookType） */
-export interface NotifySetting {
-  webhookType: number;
-  webhookUrl?: string | null;
-  enabled: boolean;
 }
 
 // ==================== 内容安全 ====================

@@ -2,7 +2,6 @@
  * 后端契约类型（对应 lifeRecord-server）
  *
  * - ApiResponse 信封：common/model/ApiResponse.java（code=0 成功）
- * - 认证契约：docs/h5-refactor/02-认证契约.md v1.0
  * - Long 一律以字符串序列化（ToStringSerializer），避免 JS 精度丢失
  */
 
@@ -54,7 +53,8 @@ export interface AccountProfile {
 
 /** 第三方身份绑定项（GET /auth/identities、DELETE /auth/identities/{provider}） */
 export interface IdentityItem {
-  id: string
+  /** 后端 IdentityVO.id 未加 ToStringSerializer，序列化为 number */
+  id: number
   provider: string
   providerUserId: string
   nickname?: string
@@ -78,7 +78,7 @@ export interface DeviceItem {
 /** 通知中心（/notifications） */
 export interface NotificationItem {
   id: string
-  /** 1=日记提醒 4=纪念日 */
+  /** 1=日记提醒 2=纪念日 */
   businessType: number
   businessDate: string
   targetId: string

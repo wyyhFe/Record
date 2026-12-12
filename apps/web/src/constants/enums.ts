@@ -8,31 +8,12 @@
 
 export const Visibility = {
   PRIVATE: 1,
-  SHARED: 2,
-  PUBLIC: 3
+  PUBLIC: 2
 } as const
 
 export const VISIBILITY_OPTIONS = [
   { label: '私有', value: Visibility.PRIVATE },
-  { label: '共享', value: Visibility.SHARED },
   { label: '公开', value: Visibility.PUBLIC }
-] as const
-
-/** IM 机器人类型（biz_user_notify_setting.webhook_type） */
-export const WebhookType = {
-  OFF: 0,
-  FEISHU: 1,
-  DINGTALK: 2,
-  WECOM: 3,
-  CUSTOM: 4
-} as const
-
-export const WEBHOOK_TYPE_OPTIONS = [
-  { label: '关闭', value: WebhookType.OFF },
-  { label: '飞书', value: WebhookType.FEISHU },
-  { label: '钉钉', value: WebhookType.DINGTALK },
-  { label: '企业微信', value: WebhookType.WECOM },
-  { label: '自定义', value: WebhookType.CUSTOM }
 ] as const
 
 export const TagModule = {
@@ -75,7 +56,7 @@ export const DevicePlatform = {
 /** 通知业务类型（ReminderBusinessType） */
 export const NotificationBusiness = {
   DIARY_DAILY: 1,
-  MEMORIAL_DAY: 4
+  MEMORIAL_DAY: 2
 } as const
 
 /** OAuth 第三方展示名 */
@@ -173,7 +154,6 @@ export function labelOf(
 
 export const VISIBILITY_LABELS: Record<number, string> = {
   [Visibility.PRIVATE]: '私有',
-  [Visibility.SHARED]: '共享',
   [Visibility.PUBLIC]: '公开'
 }
 

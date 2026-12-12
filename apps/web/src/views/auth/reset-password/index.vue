@@ -7,8 +7,7 @@ import { resetPassword } from '@/api/auth'
 import { ApiError } from '@/api/request'
 import AppNavbar from '@/components/ui/AppNavbar.vue'
 import { tokenStorage } from '@/utils/token-storage'
-
-const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d)\S{8,32}$/
+import { PASSWORD_PATTERN, PASSWORD_MESSAGE } from '@/utils/validate'
 
 const route = useRoute()
 const router = useRouter()
@@ -30,7 +29,7 @@ function resetToken(): string {
 
 async function onSubmit(): Promise<void> {
   if (!PASSWORD_PATTERN.test(newPassword.value)) {
-    showFailToast('密码需 8~32 位，且同时包含字母和数字')
+    showFailToast(PASSWORD_MESSAGE)
     return
   }
   if (newPassword.value !== confirmPassword.value) {

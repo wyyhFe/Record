@@ -25,20 +25,12 @@ const recordEntries = [
   { label: '我的勋章', tone: 'd', path: '/checkin/medals', icon: 'star' }
 ]
 
-const settingEntries = [
-  { label: '提醒设置', tone: 'b', path: '/profile/reminder', icon: 'bell' },
-  { label: '账号与安全', tone: 'c', path: '/account/security', icon: 'lock' },
-  { label: '消息通知', tone: 'd', path: '/notifications', icon: 'chat', badge: true }
-]
-
 const icons = {
   tag: 'M3 11l9-8 9 8v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   pin: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z M12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6',
   star: 'M12 3l2.4 5.4L20 9l-4 4 .9 5.8L12 16.4 7.1 18.8 8 13 4 9l5.6-.6z',
-  bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10.3 21a2 2 0 0 0 3.4 0',
-  lock: 'M4 10h16v10H4zM8 10V7a4 4 0 0 1 8 0v3',
-  chat: 'M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z'
+  bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10.3 21a2 2 0 0 0 3.4 0'
 } as Record<string, string>
 const checkinDays = ref(0)
 const medalCount = ref(0)
@@ -84,17 +76,30 @@ onMounted(load)
       <div>
         <h1 class="text-display font-extrabold tracking-tight text-ink">我的</h1>
       </div>
-      <button type="button" class="topbtn" @click="router.push('/profile/edit')">
-        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3" />
-          <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" />
-        </svg>
-      </button>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="topbtn topbtn--bell"
+          aria-label="消息通知"
+          @click="router.push('/notifications')"
+        >
+          <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+            <path :d="icons.bell" />
+          </svg>
+          <span v-if="unread > 0" class="bell-badge">{{ unread > 99 ? '99+' : unread }}</span>
+        </button>
+        <button type="button" class="topbtn" aria-label="设置" @click="router.push('/account/security')">
+          <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" />
+          </svg>
+        </button>
+      </div>
     </header>
 
     <!-- 个人名片 -->
     <section class="hero-card mb-3">
-      <div class="flex items-center gap-3.5">
+      <div class="flex min-w-0 items-center gap-3.5">
         <van-image
           round
           width="58"
@@ -113,11 +118,12 @@ onMounted(load)
           <p class="mt-0.5 truncate text-meta text-white/85">
             {{ profile?.signature || '记录生活的第 ' + (profile?.diaryCount ?? 0) + ' 天' }}
           </p>
+          <button type="button" class="hero-edit" @click="router.push('/profile/edit')">
+            编辑资料 ›
+          </button>
         </div>
       </div>
-      <button type="button" class="card-link" @click="router.push('/profile/card')">
-        个人名片 ↗
-      </button>
+      <button type="button" class="hero-logout" @click="onLogout">退出登录</button>
     </section>
 
     <!-- 统计 -->
@@ -153,29 +159,6 @@ onMounted(load)
         <span class="group-chev">›</span>
       </button>
     </section>
-
-    <!-- 设置 -->
-    <section class="group mb-3">
-      <p class="group-title">设置</p>
-      <button
-        v-for="entry in settingEntries"
-        :key="entry.path"
-        type="button"
-        class="group-row"
-        @click="router.push(entry.path)"
-      >
-        <span class="tint-box" :style="{ background: `var(--tint-${entry.tone})` }">
-          <svg viewBox="0 0 24 24"><path :d="icons[entry.icon]" /></svg>
-        </span>
-        <span class="group-label">{{ entry.label }}</span>
-        <span v-if="entry.badge && unread > 0" class="badge">{{ unread }}</span>
-        <span class="group-chev">›</span>
-      </button>
-    </section>
-
-    <button type="button" class="mb-2 w-full rounded-large border border-line bg-surface py-3.5 text-body font-bold text-danger" @click="onLogout">
-      退出登录
-    </button>
   </div>
 </template>
 
@@ -199,6 +182,27 @@ onMounted(load)
   fill: none;
   stroke: var(--color-ink-2);
   stroke-width: 1.8;
+}
+
+.topbtn--bell {
+  position: relative;
+}
+
+.bell-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--color-danger);
+  border-radius: 8px;
 }
 
 .hero-card {
@@ -245,17 +249,28 @@ onMounted(load)
   border-radius: 50%;
 }
 
-.card-link {
+.hero-edit {
+  margin-top: 6px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgb(255 255 255 / 82%);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.hero-logout {
   position: relative;
   z-index: 2;
   flex-shrink: 0;
-  align-self: flex-start;
+  padding: 7px 12px;
   font-size: 12px;
   font-weight: 600;
   color: #fff;
-  opacity: 0.9;
-  background: none;
-  border: none;
+  background: rgb(255 255 255 / 18%);
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 999px;
   cursor: pointer;
 }
 
@@ -323,19 +338,5 @@ onMounted(load)
 .group-chev {
   color: #c5c9d3;
   font-size: 17px;
-}
-
-.badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #fff;
-  background: var(--color-danger);
-  border-radius: 9px;
 }
 </style>

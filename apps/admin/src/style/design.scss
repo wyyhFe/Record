@@ -32,7 +32,7 @@
   --lr-rail-line: #e8e8ea;
 
   /* 纸张纹理（极淡噪点，叠在内容面板上营造纸质） */
-  --lr-paper-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+  --lr-paper-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.085'/%3E%3C/svg%3E");
 
   /* 顶部玻璃层（浅色） */
   --lr-glass: rgb(255 255 255 / 88%);
@@ -40,7 +40,7 @@
   --lr-glass-soft: rgb(255 255 255 / 72%);
 
   /* 磨砂玻璃面板（内容卡片 / hero 用） */
-  --lr-glass-panel: rgb(246 245 246 / 94%);
+  --lr-glass-panel: rgb(246 245 246 / 86%);
   --lr-glass-blur: 16px;
   --lr-glass-saturate: 1.4;
 
@@ -333,7 +333,11 @@ select {
 .app-admin {
   --el-border-radius-base: 10px;
   min-height: 100vh;
-  background: var(--lr-page);
+  /* 纸面 + 主色光晕：让内容卡片的 backdrop-filter 有层次可模糊，磨砂才看得见 */
+  background:
+    radial-gradient(1100px 460px at 12% -8%, var(--lr-glow-a), transparent 60%),
+    radial-gradient(900px 400px at 92% 2%, var(--lr-glow-b), transparent 55%),
+    var(--lr-page);
 }
 
 .app-admin .el-button {
@@ -625,7 +629,8 @@ select {
   height: 42px;
   padding: 0 16px;
   overflow: auto hidden;
-  background: var(--lr-surface);
+  /* 与侧栏同一纸面底色，视觉连通 */
+  background: var(--lr-rail-bg);
   border-bottom: 1px solid var(--lr-line);
 }
 
@@ -826,7 +831,7 @@ select {
   background-image: var(--lr-paper-noise);
   border: 1px solid var(--lr-line);
   border-radius: var(--lr-radius);
-  box-shadow: 0 1px 2px rgb(28 28 30 / 4%), 0 14px 34px -22px rgb(28 28 30 / 18%);
+  box-shadow: 0 1px 2px rgb(28 28 30 / 5%), 0 16px 38px -20px rgb(28 28 30 / 24%);
   backdrop-filter: blur(var(--lr-glass-blur)) saturate(var(--lr-glass-saturate));
 }
 

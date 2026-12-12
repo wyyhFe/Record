@@ -125,11 +125,11 @@ function applyTheme() {
   // 派生色：全部由主色算出，换主题自动跟随（规则见 config/theme.ts 的 DERIVE_RULES）
   root.style.setProperty("--lr-primary-glow", deriveColor("glow", dark));
   // C 端背景光晕跟随主色
-  root.style.setProperty("--lr-glow-a", `rgb(${r} ${g} ${b} / ${dark ? 14 : 8}%)`);
+  root.style.setProperty("--lr-glow-a", `rgb(${r} ${g} ${b} / ${dark ? 16 : 11}%)`);
   const [wr, wg, wb] = deriveRgb("glow", dark);
   root.style.setProperty(
     "--lr-glow-b",
-    `rgb(${wr} ${wg} ${wb} / ${dark ? 8 : 5}%)`
+    `rgb(${wr} ${wg} ${wb} / ${dark ? 10 : 7}%)`
   );
 
   try {

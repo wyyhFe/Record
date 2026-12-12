@@ -13,6 +13,7 @@ import {
   Coins,
   Compass,
   Cpu,
+  Dot,
   Eye,
   FileText,
   Files,
@@ -34,15 +35,16 @@ import {
   TrendingUp,
   User,
   UserRound,
-  Wallet
+  Wallet,
+  ShieldCheck,
+  FolderOpen
 } from "@lucide/vue";
-import LrIcon from "./LrIcon.vue";
 
 defineOptions({ name: "LrNavIcon" });
 
 const props = withDefaults(
-  defineProps<{ name?: string; size?: number }>(),
-  { name: "", size: 16 }
+  defineProps<{ name?: string; path?: string; size?: number }>(),
+  { name: "", path: "", size: 16 }
 );
 
 const MAP: Record<string, Component> = {
@@ -79,16 +81,37 @@ const MAP: Record<string, Component> = {
   "ep:cpu": Cpu
 };
 
-const icon = computed<Component | null>(() => MAP[props.name] ?? null);
+/** 菜单数据缺 icon 时按路径兜底，保证二级菜单也有统一的线性图标。 */
+const PATH_RULES: Array<[RegExp, Component]> = [
+  [/\/rag(\/|$)/, MessageCircle],
+  [/\/diary/, NotebookPen],
+  [/\/checkin/, CircleCheckBig],
+  [/\/memorial/, CalendarHeart],
+  [/\/knowledge/, LibraryBig],
+  [/\/ai(\/|$)/, Sparkles],
+  [/\/ledger/, Wallet],
+  [/\/recycle/, Trash2],
+  [/\/reminder/, Bell],
+  [/\/tags?/, Tag],
+  [/\/role/, ShieldCheck],
+  [/\/user/, UserRound],
+  [/\/menu/, Menu],
+  [/\/config|\/setting/, Settings],
+  [/\/footprint/, MapPin],
+  [/\/notification/, Bell],
+  [/\/ops/, ChartLine],
+  [/\/files?|\/documents?/, FolderOpen],
+  [/\/dashboard|\/home/, House]
+];
+
+const icon = computed<Component>(() => {
+  if (MAP[props.name]) return MAP[props.name];
+  const hit = PATH_RULES.find(([re]) => re.test(props.path));
+  if (hit) return hit[1];
+  return Dot;
+});
 </script>
 
 <template>
-  <component
-    :is="icon"
-    v-if="icon"
-    :size="size"
-    :stroke-width="1.9"
-    aria-hidden="true"
-  />
-  <LrIcon v-else :name="name" :size="size" />
+  <component :is="icon" :size="size" :stroke-width="1.9" aria-hidden="true" />
 </template>

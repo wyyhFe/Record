@@ -29,7 +29,7 @@ apps/agent (FastAPI 18100, uv + pydantic-settings)
    └─ INTERNAL_TOKEN           # agent → Java 内部接口鉴权
    ▼
 apps/server (Java SpringBoot 18080, MyBatis-Plus, Flyway V1 单基线)
-   └─ 业务 API（日记/账单/打卡/纪念日/标签...）
+   └─ 业务 API（日记/打卡/纪念日/标签/知识库...）
 ```
 
 关键约束：
@@ -57,26 +57,24 @@ apps/server (Java SpringBoot 18080, MyBatis-Plus, Flyway V1 单基线)
 
 SSE 帧扩展（新增两种，前端加渲染）：
 
-- `tool_call`：`{name, args}` — agent 即将执行工具（前端折叠条「正在查询账单…」）
+- `tool_call`：`{name, args}` — agent 即将执行工具（前端折叠条「正在查询记录…」）
 - `tool_result`：`{name, summary}` — 工具返回摘要（详情折叠可展开）
 
 ## 4. 场景清单（按类分组，标 Phase）
 
 ### 一、对话式查询（只读）
 
-| #   | 场景     | 用户说                 | 工具                  | Phase |
-| --- | -------- | ---------------------- | --------------------- | ----- |
-| 1   | 查账     | "这个月吃饭花了多少"   | 账单流水查询+分类聚合 | B2    |
-| 2   | 查日记   | "我上次去武汉写了什么" | 日记检索+摘要         | B2    |
-| 3   | 查打卡   | "这周背单词坚持几天"   | 打卡统计              | B2    |
-| 4   | 查纪念日 | "爸妈生日还有多久"     | 纪念日列表+日期计算   | B2    |
-| 5   | 综合问答 | "我最近心情怎么样"     | 跨模块聚合            | B4    |
+| #   | 场景     | 用户说                 | 工具                | Phase |
+| --- | -------- | ---------------------- | ------------------- | ----- |
+| 1   | 查日记   | "我上次去武汉写了什么" | 日记检索+摘要       | B2    |
+| 2   | 查打卡   | "这周背单词坚持几天"   | 打卡统计            | B2    |
+| 3   | 查纪念日 | "爸妈生日还有多久"     | 纪念日列表+日期计算 | B2    |
+| 4   | 综合问答 | "我最近心情怎么样"     | 跨模块聚合          | B4    |
 
 ### 二、记录自动化（写操作，需确认机制）
 
 | #   | 场景           | 用户说                 | 说明                           | Phase |
 | --- | -------------- | ---------------------- | ------------------------------ | ----- |
-| 6   | 自然语言记账   | "午饭花了 32"          | 解析→建流水（写⚠️）            | B3    |
 | 7   | 口语转日记     | "和朋友爬山，累但开心" | 日记草稿（不落库，前端确认卡） | B3    |
 | 8   | 一句话建打卡   | "加个每天喝水的打卡"   | 创建任务（写⚠️）               | B6    |
 | 9   | 一句话建纪念日 | "记下 15 号交房租"     | 创建纪念日/提醒（写⚠️）        | B6    |
@@ -109,11 +107,11 @@ SSE 帧扩展（新增两种，前端加渲染）：
 
 ### 六、A2A 阶段（对外协作）
 
-| #   | 场景           | 说明                                         | Phase |
-| --- | -------------- | -------------------------------------------- | ----- |
-| 21  | 暴露 agent     | AgentCard 发布 bill_query / diary_draft 技能 | B5    |
-| 22  | 消费外部 agent | 天气/日程 agent 接入                         | B6    |
-| 23  | 多 agent 协作  | supervisor：周报 agent 委派子 agent          | B6    |
+| #   | 场景           | 说明                                   | Phase |
+| --- | -------------- | -------------------------------------- | ----- |
+| 21  | 暴露 agent     | AgentCard 发布 diary_draft / chat 技能 | B5    |
+| 22  | 消费外部 agent | 天气/日程 agent 接入                   | B6    |
+| 23  | 多 agent 协作  | supervisor：周报 agent 委派子 agent    | B6    |
 
 ## 5. 分批执行计划
 
@@ -132,28 +130,26 @@ SSE 帧扩展（新增两种，前端加渲染）：
 - **验收**：现有聊天/流式/思考面板全部行为不变；py_compile + vue-tsc 通过。
 - 分支名：`fix/langgraph-b1`
 
-### Batch 2 — 工具层 + 首个只读工具（查账）
+### Batch 2 — 工具层 + 首个只读工具（查日记）
 
-- **目标**：#1 查账场景上线；SSE 新增 tool_call/tool_result 帧；前端渲染。
+- **目标**：#1 查日记场景上线；SSE 新增 tool_call/tool_result 帧；前端渲染。
 - 改动：
   - 新增 `apps/agent/app/ai/graph/tools.py`：工具注册表 + `InternalClient`（HTTP → Java，INTERNAL_TOKEN）
   - `nodes.py`：tool 节点 + 最大轮数保护（防死循环）
-  - Java 侧：如需聚合接口则补一个内部查询端点（`/internal/bills/summary` 之类，只读）
   - 前端 `apps/web/src/views/ai/index.vue`：tool_call/tool_result 折叠条渲染
   - `apps/agent/app/ai/call_log.py`：工具调用日志（scene=agent_tool）
-- **验收**："这个月吃饭花了多少" → 正确回答，前端可见工具执行过程。
+- **验收**："我上次去武汉写了什么" → 正确回答，前端可见工具执行过程。
 - 分支名：`fix/langgraph-b2`
 
-### Batch 3 — 写工具 + 人工确认（记账 + 日记草稿）
+### Batch 3 — 写工具 + 人工确认（日记草稿）
 
-- **目标**：#6 自然语言记账 + #7 口语转日记。覆盖三种工具形态（只读/写确认/草稿流）。
+- **目标**：#7 口语转日记。覆盖草稿流工具形态。
 - 设计要点：
-  - 写操作采用**两段式**：agent 返回「意图+解析结果」→ 前端确认卡（金额/分类/收支）→ 用户点确认 → 前端调普通 REST 建单（**不**经 agent 写库，安全边界最简单）
   - 日记草稿：agent 产出结构化草稿（标题/正文/标签/心情建议）→ 前端预填编辑页
 - 改动：
-  - `tools.py`：+ `parse_bill_intent` / `draft_diary`（均为"解析型"工具，不直接写库）
-  - 前端：确认卡组件 + 编辑页预填逻辑
-- **验收**：三类工具各跑通一条完整链路；错误输入（无金额/歧义）有友好回退。
+  - `tools.py`：+ `draft_diary`（解析型工具，不直接写库）
+  - 前端：编辑页预填逻辑
+- **验收**：草稿链路跑通；错误输入（歧义）有友好回退。
 - 分支名：`fix/langgraph-b3`
 
 ### Batch 4 — 会话状态升级（RedisSaver + 记忆）
@@ -171,7 +167,7 @@ SSE 帧扩展（新增两种，前端加渲染）：
 - **目标**：lifeRecord agent 成为标准 A2A Server。
 - 改动：
   - `pyproject.toml`：+ `a2a-sdk`（实施时核对最新版本与协议字段，AgentCard 路径/JSON-RPC 细节以官方文档为准）
-  - 新增 `apps/agent/app/a2a/`：AgentCard（技能：bill_query / diary_draft / chat）、JSON-RPC over HTTP(+SSE) 端点，挂载到 FastAPI 子路由
+  - 新增 `apps/agent/app/a2a/`：AgentCard（技能：diary_draft / chat）、JSON-RPC over HTTP(+SSE) 端点，挂载到 FastAPI 子路由
   - 文档：对外技能说明
 - **验收**：用官方 A2A 客户端/调试工具能发现 AgentCard 并完成一次技能调用。
 - 分支名：`fix/a2a-b5`
@@ -238,24 +234,14 @@ class ToolResult:
     data: dict            # 结构化结果，供 LLM 组织最终回答
 ```
 
+| 工具名        | 批次 | 类型 | 入参 schema                                         | 出参（ToolResult.data）                                |
+| ------------- | ---- | ---- | --------------------------------------------------- | ------------------------------------------------------ |
+| `draft_diary` | B3   | 解析 | `{text: str}`（用户口语，如"和朋友爬山，累但开心"） | `{title, body, suggestedTags?: [str], moodHint?: str}` |
 
-> **2026-12-12 更新**：记账功能已下线，`query_bill_summary` / `parse_bill_intent` 两个工具及其 Java 内部接口
-> （`/internal/ledger/*`）已随功能移除，下表对应行仅作历史契约留档；当前工具仅保留 `draft_diary`。
+实现依据：
 
-| 工具名               | 批次 | 类型 | 入参 schema                                                                                                                      | 出参（ToolResult.data）                                                                                                                |
-| -------------------- | ---- | ---- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `query_bill_summary` | B2   | 只读 | `{userId: int, startDate: "YYYY-MM-DD", endDate: "YYYY-MM-DD", categoryId?: int, keyword?: string, limit?: int(默认50,最大200)}` | `{totalIncome, totalExpense, entries: [{id, entryDate, amount, direction, categoryId, categoryName, remark}], count}`                  |
-| `parse_bill_intent`  | B3   | 解析 | `{text: str}`（用户原话，如"午饭花了 32"）                                                                                       | `{ok, amount?, direction? ("expense"/"income"), categoryName?, entryDateHint? ("YYYY-MM-DD"或相对描述), remark?, ambiguities?: [str]}` |
-| `draft_diary`        | B3   | 解析 | `{text: str}`（用户口语，如"和朋友爬山，累但开心"）                                                                              | `{title, body, suggestedTags?: [str], moodHint?: str}`                                                                                 |
-
-实现依据（历史留档；ledger 相关已于 2026-12-12 随记账下线移除，现仅剩 `draft_diary` 走本地规则解析）：
-
-- 查账走 Java 内部接口 `GET /internal/ledger/range-entries`（`apps/server/.../internal/InternalLedgerController.java:37`，
-  参数 `userId/bookId?/startDate/endDate/limit?`，返回 `List<LedgerEntryVO>`）；
-  分类聚合（totalIncome/totalExpense/categoryName）由 Python 侧对 entries 归并完成，**B2 不要求 Java 新增聚合端点**；
-  如 range-entries 满足不了再在 B2 内补 `/internal/ledger/summary`，改 Java 前先在此登记。
+- `draft_diary` 走本地规则解析，不直接写库；前端拿到结构化草稿后预填日记编辑页。
 - 内部鉴权：`X-Internal-Token` 头（`InternalTokenInterceptor`），值与 agent 侧 `INTERNAL_TOKEN` 同源。
-- `query_bill_summary` 的 userId 由后端会话上下文注入，不由 LLM 生成。
 
 #### 6.1.3 接缝变更说明模板
 
@@ -271,7 +257,7 @@ class ToolResult:
 当前待补接缝（合并后清掉）：
 
 - ~~B2 → `apps/web/src/api/ai.ts` + `apps/web/src/views/ai/index.vue`：SSE 回调加 tool_call/tool_result 分支 + 折叠条渲染（契约 6.1.1）~~ 已补（main@1e68c35：ai.ts parseToolFrame 分发 + index.vue 工具执行折叠条）
-- B3 → 前端编辑页（日记/账单表单）：确认卡组件挂载与预填逻辑（契约 6.1.2 的 parse_bill_intent/draft_diary 出参）——日记编辑页已由 B3 自挂（applyAiDraftPrefill）；记账确认卡挂载待 B3 意图出参经 ai_intent 围栏出文本后接（后续批次）
+- B3 → 前端日记编辑页：草稿预填逻辑（契约 6.1.2 的 `draft_diary` 出参）——已由 B3 自挂（`applyAiDraftPrefill`）
 
 #### 6.1.4 会话分工与端口纪律
 

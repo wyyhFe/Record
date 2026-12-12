@@ -2,7 +2,7 @@
 
 # 🌱 LifeRecord
 
-**A three-end personal life-recording system in a single monorepo — bills, calendar, diary, memorial days, knowledge base, AI assistant**
+**A four-end personal life-recording system in a single monorepo — calendar, diary, check-in, memorial days, knowledge base, AI assistant**
 
 Spring Boot backend · Vue3 H5 · Admin console
 
@@ -19,21 +19,24 @@ Spring Boot backend · Vue3 H5 · Admin console
 
 LifeRecord is a personal life-recording system organized as a **single monorepo**:
 
-- Three ends in one repository (server / web / admin) — one commit can touch frontend and backend together, no cross-repo sync;
+- Four ends in one repository (server / agent / web / admin) — one commit can touch frontend and backend together, no cross-repo sync;
 - CI pipelines filter by `apps/<end>` paths, so only the affected end is built;
 - Full automation out of the box: CI / Docker image / semantic release / dependency-update PRs.
 
+**Core features**: diary (private/public, tags, media, location, weather/mood, likes/comments), check-in (tasks/calendar/records/make-up/medals), memorial days, "on this day", footprint map, knowledge base + RAG, AI assistant, weekly/monthly life reports, and a minimal public diary stream.
+
+**Docs**: [Product direction](./docs/specs/product-direction.md) · [Project history](./docs/reference/project-history.md) · [Release changelog](./CHANGELOG.md)
+
 ## 🗂 Repository Layout
 
-| Directory           | Content                                    | Stack                                                | Details                                                               |
-| ------------------- | ------------------------------------------ | ---------------------------------------------------- | --------------------------------------------------------------------- |
-| `apps/server`       | Backend API (single Maven module `record`) | Java 21 · Spring Boot 3.5.3 · MySQL · Redis · Milvus | [README](./apps/server/README.md) · [AGENTS](./apps/server/AGENTS.md) |
-| `apps/agent`        | AI domain service (chat/rewrite/bill RAG)  | Python 3.12 · FastAPI · LangGraph · Milvus           | [README](./apps/agent/README.md) · [AGENTS](./apps/agent/AGENTS.md)   |
-| `apps/web`          | H5 user app                                | Vue 3.5 · Vite 7 · Vant 4 · npm                      | [README](./apps/web/README.md) · [AGENTS](./apps/web/AGENTS.md)       |
-| `apps/admin`        | Admin console (vue-pure-admin)             | Vue 3 · Element Plus · pnpm                          | [README](./apps/admin/README.md) · [AGENTS](./apps/admin/AGENTS.md)   |
-| `docs/`             | Docs hub (conventions/guides/ops/specs)    | —                                                    | [README](./docs/README.md)                                            |
-| `docs/apifox`       | API docs (local export, not committed)     | —                                                    | —                                                                     |
-| `.github/workflows` | 5 GitHub Actions pipelines                 | —                                                    | —                                                                     |
+| Directory           | Content                                           | Stack                                                | Details                                                               |
+| ------------------- | ------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------- |
+| `apps/server`       | Backend API (single Maven module `record`)        | Java 21 · Spring Boot 3.5.3 · MySQL · Redis · Milvus | [README](./apps/server/README.md) · [AGENTS](./apps/server/AGENTS.md) |
+| `apps/agent`        | AI domain service (chat/rewrite/life report/RAG)  | Python 3.12 · FastAPI · LangGraph · Milvus           | [README](./apps/agent/README.md) · [AGENTS](./apps/agent/AGENTS.md)   |
+| `apps/web`          | H5 user app                                       | Vue 3.5 · Vite 7 · Vant 4 · npm                      | [README](./apps/web/README.md) · [AGENTS](./apps/web/AGENTS.md)       |
+| `apps/admin`        | Admin console + user-facing C-end shell           | Vue 3 · Element Plus · pnpm                          | [README](./apps/admin/README.md) · [AGENTS](./apps/admin/AGENTS.md)   |
+| `docs/`             | Docs hub (conventions/guides/ops/specs/reference) | —                                                    | [README](./docs/README.md)                                            |
+| `.github/workflows` | 6 GitHub Actions pipelines                        | —                                                    | —                                                                     |
 
 ## 🚀 Quick Start
 
@@ -94,7 +97,7 @@ Milvus (AI vector store) has its own stack: `apps/server/docker-compose.dev.yml`
 > Every commit is validated by commitlint and lint-staged runs on staged files.
 
 ```text
-✨ feat(bill): export bills to Excel   → minor release
+✨ feat(diary): export diaries to Excel → minor release
 🐛 fix(server): fix login timeout      → patch release
 💥 feat!: breaking change              → major release
 📝 docs: update README                 → no release
@@ -136,9 +139,10 @@ Weekly checks for: GitHub Actions, root toolchain, web, admin (pnpm), server (Ma
 
 ## 🔒 Security Notes
 
-1. Config files in the repo (`application-prod.yaml`, `application-dev.yaml`) contain a **plaintext production database password** — rotate it on the production MySQL as soon as possible and switch to environment-variable injection;
-2. `.env` is git-ignored (template: `.env.example`);
-3. Enable branch protection on `main` (require PR + passing CI).
+1. Production database/Redis passwords, JWT secret, AI provider KEK and INTERNAL_TOKEN are injected via environment variables (see `.env.example`); no production plaintext is stored in the repo;
+2. `application-dev.yaml` may contain local debug credentials and is managed with skip-worktree — never commit it;
+3. `.env` is git-ignored (template: `.env.example`);
+4. Enable branch protection on `main` (require PR + passing CI).
 
 ## 📄 License
 

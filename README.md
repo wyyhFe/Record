@@ -2,7 +2,7 @@
 
 # 🌱 生活记录 LifeRecord
 
-**单仓四端的个人生活记录系统 —— 记账、日历、日记、纪念日、知识库、AI 助手**
+**单仓四端的个人生活记录系统 —— 日历、日记、打卡、纪念日、知识库、AI 助手**
 
 Spring Boot 后端 · FastAPI AI 域服务 · Vue3 H5 · 管理后台
 
@@ -25,17 +25,24 @@ lifeRecord 是一套围绕「记录生活」的个人系统，采用 **单一 mo
 - CI 按 `apps/<端>` 路径过滤，改哪端只跑哪端的流水线；
 - 全套自动化开箱即用：CI / Docker 镜像 / 语义化发版 / 依赖升级 PR。
 
+**核心功能**：日记（私密/公开、标签、图片、位置、天气/心情、评论点赞）、打卡（任务/日历/记录/补卡/勋章）、纪念日、那年今日、足迹地图、知识库 + RAG、AI 助手、生活周报/月报、极简公开日记流。
+
+**文档入口**：
+
+- 产品定位与边界：[`docs/specs/product-direction.md`](./docs/specs/product-direction.md)
+- 项目沿革与重构记录：[`docs/reference/project-history.md`](./docs/reference/project-history.md)
+- 发布日志（自动生成）：[`CHANGELOG.md`](./CHANGELOG.md)
+
 ## 🗂 仓库结构
 
 | 目录                | 内容                                         | 技术栈                                                  | 详情                                                                  |
 | ------------------- | -------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------- |
 | `apps/server`       | 业务后端 API（artifactId `record`，单模块）  | Java 21 · Spring Boot 3.5.3 · MySQL · Redis · Maven     | [README](./apps/server/README.md) · [AGENTS](./apps/server/AGENTS.md) |
-| `apps/agent`        | AI 域服务（聊天/润写/账单分析/RAG/Provider） | Python 3.12 · FastAPI · SQLAlchemy · LangGraph · Milvus | [README](./apps/agent/README.md) · [AGENTS](./apps/agent/AGENTS.md)   |
+| `apps/agent`        | AI 域服务（聊天/润写/生活周报/RAG/Provider） | Python 3.12 · FastAPI · SQLAlchemy · LangGraph · Milvus | [README](./apps/agent/README.md) · [AGENTS](./apps/agent/AGENTS.md)   |
 | `apps/web`          | H5 用户端                                    | Vue 3.5 · Vite 7 · Vant 4 · TypeScript · npm            | [README](./apps/web/README.md) · [AGENTS](./apps/web/AGENTS.md)       |
-| `apps/admin`        | 管理后台（vue-pure-admin）                   | Vue 3 · Element Plus · pnpm                             | [README](./apps/admin/README.md) · [AGENTS](./apps/admin/AGENTS.md)   |
-| `docs/`             | 文档中心（规范/教程/运维/规划契约）          | —                                                       | [README](./docs/README.md)                                            |
-| `docs/apifox`       | 接口文档（本地导出，不入库）                 | —                                                       | —                                                                     |
-| `.github/workflows` | 5 条 GitHub Actions 流水线                   | —                                                       | —                                                                     |
+| `apps/admin`        | 管理台 + C 端双形态（vue-pure-admin 定制）   | Vue 3 · Element Plus · pnpm                             | [README](./apps/admin/README.md) · [AGENTS](./apps/admin/AGENTS.md)   |
+| `docs/`             | 文档中心（规范/教程/运维/规划/沿革）         | —                                                       | [README](./docs/README.md)                                            |
+| `.github/workflows` | 6 条 GitHub Actions 流水线                   | —                                                       | —                                                                     |
 
 > **域分割**：AI 全归 `agent`（拥有 `ai_*` / `knowledge_*` 表，alembic 迁移），业务全归 `server`（Flyway 迁移）。同一 MySQL 实例，但每张表只有一个写入方；agent 需写业务表时调 server 的 internal 接口。
 
@@ -102,7 +109,7 @@ REDIS_PASSWORD=<REDIS_PASSWORD> \
 提交格式示例：
 
 ```text
-✨ feat(bill): 新增账单导出 Excel     → minor 版本
+✨ feat(diary): 新增日记导出 Excel     → minor 版本
 🐛 fix(server): 修复登录超时          → patch 版本
 💥 feat!: 接口不兼容变更              → major 版本
 📝 docs: 更新 README                 → 不发版
@@ -161,9 +168,10 @@ REDIS_PASSWORD=<REDIS_PASSWORD> \
 
 ## 🔒 安全须知
 
-1. 仓库内配置文件（`application-prod.yaml`、`application-dev.yaml`）含**明文生产数据库密码**——**请尽快在生产 MySQL 上轮换**，并改用环境变量注入；
-2. `.env`（compose 密钥）已被 `.gitignore` 排除，模板见 `.env.example`；
-3. `main` 分支建议开启 GitHub 分支保护（要求 PR + 通过 CI 后合并）。
+1. 生产数据库密码、Redis 密码、JWT 密钥、AI Provider KEK、INTERNAL_TOKEN 全部通过环境变量注入（见 `.env.example`），仓库内不保存生产明文；
+2. `application-dev.yaml` 可能含本地调试凭据，已按 skip-worktree 管理，**永不提交**；
+3. `.env`（compose 密钥）已被 `.gitignore` 排除，模板见 `.env.example`；
+4. `main` 分支建议开启 GitHub 分支保护（要求 PR + 通过 CI 后合并）。
 
 ## 📄 License
 

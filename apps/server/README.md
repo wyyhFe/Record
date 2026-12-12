@@ -19,23 +19,25 @@
 apps/server/
 ├── src/main/java/com/record/
 │   ├── modules/               # 业务模块（每个模块独立分包，结构统一）
-│   │   ├── auth/              # 认证（手机号验证码 / GitHub OAuth / JWT 签发）
-│   │   ├── user/              # 用户资料 / 账号绑定 / 登录设备
-│   │   ├── diary/             # 日记（正文/媒体/点赞/评论）
-│   │   ├── calendar/          # 日历
-│   │   ├── checkin/           # 打卡（任务/记录/奖牌）
+│   │   ├── auth/              # 认证（手机号+密码 / 用户名+密码 / GitHub·Google OAuth / JWT）
+│   │   ├── user/              # 用户资料 / 第三方绑定 / 登录设备
+│   │   ├── diary/             # 日记（正文/媒体/点赞/评论/公开流）
+│   │   ├── calendar/          # 日历 / 那年今日
+│   │   ├── checkin/           # 打卡（任务/记录/补卡/勋章）
 │   │   ├── memorial/          # 纪念日
 │   │   ├── location/          # 位置（定位/逆地理编码）
-│   │   ├── reminder/          # 提醒
+│   │   ├── weather/           # 天气
+│   │   ├── reminder/          # 提醒计划 / 站内通知
 │   │   ├── recycle/           # 回收站
-│   │   ├── tag/               # 标签（多模块通用）
+│   │   ├── tag/               # 标签（日记模块）
 │   │   ├── file/              # 文件上传
-│   │   ├── dashboard/         # 首页仪表盘
-│   │   ├── security/          # 账号安全
-│   │   └── system/            # 系统配置/管理端支撑
+│   │   ├── dashboard/         # 仪表盘统计
+│   │   ├── security/          # 内容安全
+│   │   ├── admin/             # 管理台跨账号只读/管理接口
+│   │   └── system/            # 菜单 / 用户 / 站点配置
 │   ├── common/                # 横切层：aspect/cache/config/constant/context/enums/
 │   │                          # exception/filter/interceptor/model/util
-│   ├── integration/           # 外部集成：map（地图服务）、oauth（GitHub OAuth 参数化）
+│   ├── integration/           # 外部集成：map（地图服务）、oauth（GitHub/Google OAuth）
 │   ├── internal/              # 内部接口：InternalReportController（agent 专用只读端点）
 │   │                          # + InternalTokenInterceptor（INTERNAL_TOKEN 鉴权）
 │   ├── scheduler/             # 定时任务
@@ -45,6 +47,21 @@ apps/server/
 │   └── db/migration/          # Flyway：V1__baseline.sql 唯一基线（禁止 V2+）
 └── pom.xml
 ```
+
+## 主要接口分组
+
+| 前缀                                                 | 内容                                                     |
+| ---------------------------------------------------- | -------------------------------------------------------- |
+| `/auth/**`                                           | 注册/登录/刷新/登出、OAuth、找回密码、身份绑定、登录设备 |
+| `/users/**`                                          | 当前用户资料、头像更新                                   |
+| `/diaries/**`                                        | 日记 CRUD、公开流/公开详情、点赞、评论                   |
+| `/checkin/**`                                        | 打卡任务/记录/热力图/日明细/补卡/勋章                    |
+| `/memorials/**`                                      | 纪念日 CRUD                                              |
+| `/calendar/**` · `/memories/on-this-day`             | 日历摘要 / 那年今日                                      |
+| `/reminders/**` · `/notifications/**`                | 提醒设置、站内通知、SSE 推送                             |
+| `/tags/**` · `/tag-templates/**` · `/recycle-bin/**` | 标签 / 标签模板 / 回收站                                 |
+| `/admin/**`                                          | 管理台跨账号只读/管理接口                                |
+| `/internal/**`                                       | agent 专用只读接口（`X-Internal-Token`）                 |
 
 ## 模块内分层约定（以 diary 为例）
 
@@ -63,7 +80,7 @@ diary/
 
 ## 约定与红线
 
-- **Flyway**：全量基线 `V1__baseline.sql` 唯一文件，改表直接改 V1（新库）+ 生产手工 DDL（见 docs/ops）；禁止新增 V2+。
+- **Flyway**：全量基线 `V1__baseline.sql` 唯一文件，改表直接改 V1（新库）；存量库按需手工执行 DDL（不进仓库版本库）。禁止新增 V2+。
 - **主键**：MyBatis-Plus `@TableId` 默认 ASSIGN_ID 雪花；Python 侧对齐生成器在 agent（id_gen.py）。
 - **internal 接口**：只给 agent 用，必须过 `InternalTokenInterceptor`；保持只读。
 - **skip-worktree**：`application.yaml` 本地预填凭据，永不提交。
@@ -71,4 +88,4 @@ diary/
 
 ## 细则
 
-AI 编码代理工作方式见 [AGENTS.md](./AGENTS.md)；git 纪律见 [docs/CONVENTIONS.md](../docs/CONVENTIONS.md)。
+AI 编码代理工作方式见 [AGENTS.md](./AGENTS.md)；git 纪律见 [docs/CONVENTIONS.md](../../docs/CONVENTIONS.md)。

@@ -14,21 +14,39 @@ import {
 } from "../utils";
 import { usePermissionStoreHook } from "./permission";
 
+/** 规范化固定页签：移除旧「首页」页签，仪表盘常驻且排第一、不可关闭。 */
+function normalizeTags(tags: any[]): any[] {
+  const list = (tags ?? []).filter(
+    (t: any) => t?.path !== "/welcome" && t?.path !== "/"
+  );
+  const idx = list.findIndex((t: any) => t?.path === "/dashboard");
+  if (idx === -1) {
+    list.unshift({ ...routerArrays[0] });
+  } else {
+    const [dash] = list.splice(idx, 1);
+    dash.meta = { ...dash.meta, fixedTag: true, title: "仪表盘" };
+    list.unshift(dash);
+  }
+  return list;
+}
+
 export const useMultiTagsStore = defineStore("pure-multiTags", {
   state: () => ({
     // 存储标签页信息（路由信息）
-    multiTags: storageLocal().getItem<StorageConfigs>(
-      `${responsiveStorageNameSpace()}configure`
-    )?.multiTagsCache
-      ? storageLocal().getItem<StorageConfigs>(
-          `${responsiveStorageNameSpace()}tags`
-        )
-      : ([
-          ...routerArrays,
-          ...usePermissionStoreHook().flatteningRoutes.filter(
-            v => v?.meta?.fixedTag
-          )
-        ] as any),
+    multiTags: normalizeTags(
+      storageLocal().getItem<StorageConfigs>(
+        `${responsiveStorageNameSpace()}configure`
+      )?.multiTagsCache
+        ? (storageLocal().getItem<StorageConfigs>(
+            `${responsiveStorageNameSpace()}tags`
+          ) as any)
+        : ([
+            ...routerArrays,
+            ...usePermissionStoreHook().flatteningRoutes.filter(
+              v => v?.meta?.fixedTag
+            )
+          ] as any)
+    ) as any,
     multiTagsCache: storageLocal().getItem<StorageConfigs>(
       `${responsiveStorageNameSpace()}configure`
     )?.multiTagsCache

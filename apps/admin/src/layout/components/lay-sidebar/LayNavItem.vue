@@ -2,7 +2,6 @@
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ArrowRight } from "@element-plus/icons-vue";
-import { moduleColorOf } from "@/utils/moduleColor";
 import LrNavIcon from "@/components/lr/LrNavIcon.vue";
 
 defineOptions({ name: "AdminNavItem" });
@@ -79,7 +78,6 @@ function onDirectoryClick() {
       :class="{
         'is-active': isDirectory ? active && collapsed : active
       }"
-      :style="{ '--dot-color': moduleColorOf(item.path) }"
       :title="collapsed ? title : undefined"
       @click="isDirectory ? onDirectoryClick() : undefined"
     >
@@ -98,8 +96,8 @@ function onDirectoryClick() {
         class="lr-row lr-gap-10"
         style="flex: 1; min-width: 0"
       >
-        <span class="lr-nav-icon" :style="{ color: moduleColorOf(item.path) }">
-          <LrNavIcon :name="item.meta?.icon" :size="17" />
+        <span class="lr-nav-icon">
+          <LrNavIcon :name="item.meta?.icon" :size="depth > 0 ? 15 : 17" />
         </span>
         <span class="lr-nav-label">{{ title }}</span>
       </router-link>

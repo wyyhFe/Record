@@ -28,6 +28,7 @@ function activate(tag: any) {
 }
 
 function closeTag(tag: any) {
+  if (tag?.meta?.fixedTag) return;
   const wasActive = route.path === tag.path;
   tagsStore.handleTags("splice", tag.path);
   if (wasActive) {
@@ -57,7 +58,12 @@ function titleOf(tag: any): string {
         class="lr-tag-icon"
       />
       <span>{{ titleOf(tag) }}</span>
-      <el-icon class="lr-tag-close" :size="11" @click.stop="closeTag(tag)">
+      <el-icon
+        v-if="!tag.meta?.fixedTag"
+        class="lr-tag-close"
+        :size="11"
+        @click.stop="closeTag(tag)"
+      >
         <Close />
       </el-icon>
     </div>

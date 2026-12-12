@@ -1,24 +1,26 @@
 import type { FunctionalComponent } from "vue";
 const { VITE_HIDE_HOME } = import.meta.env;
 
-export const routerArrays: Array<RouteConfigs> =
-  VITE_HIDE_HOME === "false"
-    ? [
-        {
-          path: "/welcome",
-          name: "Welcome",
-          meta: {
-            title: "首页",
-            icon: "ep/home-filled"
-          }
-        }
-      ]
-    : [];
+/** 常驻页签：固定第一个为仪表盘（不可关闭）。 */
+export const routerArrays: Array<RouteConfigs> = [
+  {
+    path: "/dashboard",
+    name: "Dashboard",
+    meta: {
+      title: "仪表盘",
+      icon: "ep:home-filled",
+      fixedTag: true,
+      showLink: true
+    }
+  }
+];
 
 export type routeMetaType = {
   title?: string;
   icon?: string | FunctionalComponent;
   showLink?: boolean;
+  /** 固定页签：常驻且不可关闭 */
+  fixedTag?: boolean;
   savedPosition?: boolean;
   auths?: Array<string>;
 };

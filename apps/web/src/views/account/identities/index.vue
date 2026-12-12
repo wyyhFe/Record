@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
+import { useRoute, useRouter } from 'vue-router'
 
 import { buildBindAuthorizeUrl, fetchIdentities, unbindIdentity } from '@/api/auth'
 import { ApiError } from '@/api/request'
@@ -12,6 +13,9 @@ import { OAUTH_PROVIDERS } from '@/constants/enums'
 import type { IdentityItem } from '@/types/api'
 import { confirmAction } from '@/utils/dialog'
 import { formatShortDateTime } from '@/utils/format'
+
+const route = useRoute()
+const router = useRouter()
 
 const PROVIDER_LABELS: Record<string, string> = Object.fromEntries(
   OAUTH_PROVIDERS.map((item) => [item.provider, item.label])
@@ -78,7 +82,19 @@ async function onBind(provider: string): Promise<void> {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  // OAuth 绑定回调：后端 302 落回本页带 success / provider / message query
+  const { success, provider, message } = route.query
+  if (success === 'true' && typeof provider === 'string') {
+    showSuccessToast(`${PROVIDER_LABELS[provider.toUpperCase()] ?? provider} 绑定成功`)
+    // 清掉 query，防止刷新页面重复弹 toast
+    router.replace({ query: {} })
+  } else if (success === 'false') {
+    showFailToast(typeof message === 'string' && message ? message : '绑定失败')
+    router.replace({ query: {} })
+  }
+  void load()
+})
 </script>
 
 <template>

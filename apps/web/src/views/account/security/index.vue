@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
+import { useRouter } from 'vue-router'
 
-import { changePassword } from '@/api/auth'
+import { changePassword, fetchDevices, fetchMe } from '@/api/auth'
 import { ApiError } from '@/api/request'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppNavbar from '@/components/ui/AppNavbar.vue'
 import GroupCard from '@/components/ui/GroupCard.vue'
 import SettingRow from '@/components/ui/SettingRow.vue'
+import { OAUTH_PROVIDERS } from '@/constants/enums'
 import { useAuthStore } from '@/stores/auth'
 
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d)\S{8,32}$/
 
+const router = useRouter()
 const authStore = useAuthStore()
 
 const oldPassword = ref('')
@@ -19,8 +22,37 @@ const newPassword = ref('')
 const confirmPassword = ref('')
 const submitting = ref(false)
 
+/** 真实档案与设备数据（/auth/me + /auth/devices） */
+const phone = ref<string | null>(null)
+const identities = ref<string[]>([])
+const deviceCount = ref(0)
+
+const PROVIDER_LABELS: Record<string, string> = Object.fromEntries(
+  OAUTH_PROVIDERS.map((item) => [item.provider, item.label])
+)
+
+const identityLabels = computed(() =>
+  identities.value.map((provider) => PROVIDER_LABELS[provider] ?? provider)
+)
+
+const identityValue = computed(() =>
+  identityLabels.value.length > 0 ? identityLabels.value.join(' · ') : '未绑定，可快捷登录'
+)
+
+async function loadAccount(): Promise<void> {
+  const profile = await fetchMe()
+  phone.value = profile.phone ?? null
+  identities.value = profile.identities.map((identity) => identity.provider)
+}
+
+async function loadDevices(): Promise<void> {
+  deviceCount.value = (await fetchDevices()).length
+}
+
 onMounted(() => {
   void authStore.loadProfile().catch(() => undefined)
+  void loadAccount().catch(() => undefined)
+  void loadDevices().catch(() => undefined)
 })
 
 async function onSubmit(): Promise<void> {
@@ -65,16 +97,17 @@ async function onSubmit(): Promise<void> {
         <p class="truncate text-body font-extrabold text-ink">
           {{ authStore.nickname || '未登录' }}
         </p>
-        <p class="mt-0.5 text-meta text-ink-3">已绑定 2 项 · 注册于 2024年3月</p>
+        <p class="mt-0.5 text-meta text-ink-3">
+          {{ phone ? `手机号 ${phone}` : '未绑定手机号' }} · {{ identityLabels.length }} 项第三方绑定
+        </p>
       </div>
     </div>
 
     <!-- 功能组 -->
     <GroupCard class="mt-3">
-      <SettingRow tone="indigo" icon="link" label="账号绑定" value="微信 · GitHub" to="/account/identities" />
-      <SettingRow tone="green" icon="phone" label="登录设备" value="2 台" to="/account/devices" />
+      <SettingRow tone="indigo" icon="link" label="账号绑定" :value="identityValue" @click="router.push('/account/identities')" />
+      <SettingRow tone="green" icon="phone" label="登录设备" :value="`${deviceCount} 台`" @click="router.push('/account/devices')" />
       <SettingRow tone="amber" icon="lock" label="修改密码" />
-      <SettingRow tone="rose" icon="phone" label="修改手机号" value="138****8000" />
     </GroupCard>
 
     <!-- 修改密码 -->

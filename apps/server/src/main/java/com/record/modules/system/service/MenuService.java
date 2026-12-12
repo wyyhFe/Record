@@ -30,4 +30,14 @@ public interface MenuService {
      * 删除菜单。
      */
     void deleteMenu(Long menuId);
+
+    /**
+     * 普通用户进后台的菜单分配：全量替换该账号的 sys_account_menu 关联。
+     */
+    void assignAccountMenus(Long accountId, List<Long> menuIds);
+
+    /**
+     * 获取账号已分配的菜单 ID 列表（sys_account_menu）。
+     */
+    List<Long> getAssignedMenuIds(Long accountId);
 }

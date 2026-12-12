@@ -117,7 +117,6 @@ public class TagServiceImpl implements TagService {
 
     /**
      * 同一用户在同一模块下不允许使用重复标签名。
-     * 记账下线后不再区分收入/支出，历史记账标签（ledger_type 非空）不参与去重。
      */
     private void ensureUniqueName(Long userId,
                                   TagModuleType moduleType,
@@ -129,7 +128,6 @@ public class TagServiceImpl implements TagService {
         Long count = userTagMapper.selectCount(new LambdaQueryWrapper<UserTag>()
                 .eq(UserTag::getAccountId, userId)
                 .eq(UserTag::getModuleType, moduleType)
-                .isNull(UserTag::getLedgerType)
                 .eq(UserTag::getName, name)
                 .ne(excludeId != null, UserTag::getId, excludeId));
         if (count != null && count > 0) {

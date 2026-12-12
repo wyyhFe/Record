@@ -25,7 +25,7 @@ public class ReminderPlan extends BaseEntity {
     @Schema(description = "所属账号 ID", example = "10001")
     private Long accountId;
 
-    @Schema(description = "业务类型：1=DIARY_DAILY 2=LEDGER_DAILY 3=LEDGER_MONTHLY 4=MEMORIAL_DAY")
+    @Schema(description = "业务类型：1=DIARY_DAILY 2=MEMORIAL_DAY")
     private ReminderBusinessType businessType;
 
     @Schema(description = "目标业务 ID（0=该类业务全局计划；纪念日提醒填纪念日 ID）", example = "0")

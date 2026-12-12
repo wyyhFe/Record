@@ -48,9 +48,11 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PERMIT_ALL).permitAll()
+                        // 系统管理（菜单/用户/站点配置维护）仅系统管理员可用
                         .requestMatchers("/system/**").hasRole("admin")
-                        // 管理台数据面：admin/editor 可跨账号查看与维护业务数据
-                        .requestMatchers("/admin/**", "/dashboard/**").hasAnyRole("admin", "editor")
+                        // 管理台数据面：管理员与普通用户都可进入（普通用户按分配的菜单使用，
+                        // 服务端各 Service 再按 accountId + is_admin 控制数据范围）
+                        .requestMatchers("/admin/**", "/dashboard/**").hasAnyRole("admin", "user")
                         .anyRequest().authenticated())
                 .exceptionHandling(handler -> handler.authenticationEntryPoint((request, response, e) -> {
                     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
@@ -74,11 +76,8 @@ public class SecurityConfig {
             "/auth/password/forgot",
             "/auth/password/reset",
             "/system/menu/get-async-routes",
-            // 公开主页：名片二维码/分享链接直达的他人公开资料与公开日记列表，无需登录
-            "/users/public/**",
-            "/diaries/public/**",
+            // 公开日记：访客只读列表 + 单篇详情（只返回 visibility=PUBLIC 的内容）
             "/diaries/public-detail/**",
-            // 访客首页：公开日记大厅（只返回 visibility=PUBLIC 的内容）
             "/diaries/hall",
             // 站点配置：页脚/站点名等公开文案，访客与登录页都要读
             "/config/public",

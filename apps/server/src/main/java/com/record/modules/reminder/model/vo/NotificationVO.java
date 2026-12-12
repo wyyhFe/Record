@@ -21,7 +21,7 @@ public class NotificationVO {
     @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
 
-    @Schema(description = "业务类型：1=DIARY_DAILY 2=LEDGER_DAILY 3=LEDGER_MONTHLY 4=MEMORIAL_DAY", example = "1")
+    @Schema(description = "业务类型：1=DIARY_DAILY 2=MEMORIAL_DAY", example = "1")
     private Integer businessType;
 
     @Schema(description = "业务日期（业务时区口径）", example = "2026-11-07")

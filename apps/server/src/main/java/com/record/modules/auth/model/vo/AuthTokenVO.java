@@ -36,11 +36,8 @@ public class AuthTokenVO {
     @Schema(description = "accessToken 有效秒数", example = "14400")
     private Long expiresIn;
 
-    @Schema(description = "角色名列表", example = "[\"user\"]")
+    @Schema(description = "角色名列表（admin=系统管理员，user=普通用户）", example = "[\"user\"]")
     private List<String> roles;
-
-    @Schema(description = "按钮级权限码列表；admin 角色为 [\"*:*:*\"]", example = "[\"diary:delete\"]")
-    private List<String> permissions;
 
     @Schema(description = "是否已设置密码（OAuth-only 账号 false）", example = "true")
     private Boolean hasPassword;

@@ -11,7 +11,6 @@ import com.record.modules.diary.service.DiaryService;
 import com.record.modules.user.mapper.UserMapper;
 import com.record.modules.user.model.dto.UserProfileUpdateRequest;
 import com.record.modules.user.model.entity.User;
-import com.record.modules.user.model.vo.PublicUserVO;
 import com.record.modules.user.model.vo.UserProfileVO;
 import com.record.modules.user.service.UserService;
 import org.springframework.context.annotation.Lazy;
@@ -20,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 账号资料服务实现（账号模型 v2）。
- * 手机号等登录凭证已迁移到 sys_credential，本服务只读写 sys_account 档案字段。
+ * 手机号等登录凭证在 sys_credential，本服务只读写 sys_account 档案字段。
  */
 @Service
 public class UserServiceImpl implements UserService {
@@ -53,22 +52,6 @@ public class UserServiceImpl implements UserService {
         user.setSignature(request.getSignature());
         userMapper.updateById(user);
         return toVO(userMapper.selectById(userId));
-    }
-
-    @Override
-    public PublicUserVO getPublicProfile(Long userId) {
-        User user = requireAccount(userId);
-        if (user.getStatus() != CommonStatus.ENABLED) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "用户不存在");
-        }
-        return PublicUserVO.builder()
-                .id(user.getId())
-                .nickname(user.getNickname())
-                .avatarPath(user.getAvatarPath())
-                .signature(user.getSignature())
-                .createdAt(user.getCreatedAt())
-                .publicDiaryCount(diaryService.countPublicByUser(userId))
-                .build();
     }
 
     private User requireAccount(Long accountId) {

@@ -7,10 +7,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * 内容安全一期实现（D11）。
+ * 内容安全一期实现。
  *
- * <p>小程序 msg_sec_check 通道随微信集成整体下线；一期先全放行，
- * 公开可见内容（PUBLIC 日记/评论）由管理后台人工巡查兜底。
+ * <p>当前先全放行，公开可见内容（PUBLIC 日记/评论）由管理后台人工巡查兜底。
  * TODO(二期)：接入自建敏感词服务或阿里云内容安全（接口签名保持不变，直接换实现类）。</p>
  */
 @Service

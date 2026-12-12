@@ -50,9 +50,10 @@ public class OAuthStateService {
                 deviceId, platform, deviceName));
     }
 
-    /** 颁发绑定意图的 state，必须传入当前账号 ID（目前仅 H5 有绑定入口）。 */
-    public String issueBindState(String provider, Long accountId) {
-        return issue(new OAuthStateContext(OAuthStateContext.Intent.BIND, accountId, provider, OAuthStateContext.Client.WEB));
+    /** 颁发绑定意图的 state，必须传入当前账号 ID；client 标记发起端（ADMIN 回调回跳管理后台）。 */
+    public String issueBindState(String provider, Long accountId, OAuthStateContext.Client client) {
+        return issue(new OAuthStateContext(OAuthStateContext.Intent.BIND, accountId, provider,
+                client == null ? OAuthStateContext.Client.WEB : client));
     }
 
     /** 颁发找回密码意图的 state（核验"手机号归属 = 第三方身份"用，仅 H5）。 */

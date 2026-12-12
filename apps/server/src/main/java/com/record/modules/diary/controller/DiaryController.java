@@ -138,12 +138,6 @@ public class DiaryController {
         return ApiResponse.success(PageResult.from(diaryService.hall(pageQuery)));
     }
 
-    @Operation(summary = "查询指定用户的公开日记列表")
-    @GetMapping("/public/{userId}")
-    public ApiResponse<PageResult<DiaryVO>> publicListByUser(@PathVariable Long userId, PageQuery pageQuery) {
-        return ApiResponse.success(PageResult.from(diaryService.publicListByUser(userId, pageQuery)));
-    }
-
     @Operation(summary = "查看公开日记详情")
     @GetMapping("/public-detail/{id}")
     public ApiResponse<DiaryVO> publicDetail(@PathVariable Long id) {

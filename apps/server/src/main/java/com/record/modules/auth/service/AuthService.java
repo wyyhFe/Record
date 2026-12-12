@@ -82,7 +82,7 @@ public interface AuthService {
                                   String deviceId, String platform, String deviceName);
 
     /** OAuth 绑定：构建授权跳转 URL（BIND 意图）。 */
-    OAuthAuthorizeUrlVO buildBindAuthorizeUrl(String provider, Long accountId);
+    OAuthAuthorizeUrlVO buildBindAuthorizeUrl(String provider, Long accountId, String client);
 
     /** OAuth 登录回调（LOGIN 意图；幽灵账号在此创建）。 */
     AuthTokenVO oauthLogin(String provider, String code, DeviceContext device);

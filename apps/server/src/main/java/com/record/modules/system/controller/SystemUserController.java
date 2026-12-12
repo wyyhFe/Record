@@ -5,11 +5,12 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.record.common.enums.CommonStatus;
 import com.record.common.model.ApiResponse;
 import com.record.common.model.PageResult;
+import com.record.modules.auth.model.entity.Account;
+import com.record.modules.auth.mapper.AccountMapper;
 import com.record.modules.system.model.dto.UserMergeRequest;
-import com.record.modules.system.model.entity.UserRole;
 import com.record.modules.system.model.vo.SystemUserVO;
 import com.record.modules.system.service.AdminIdentityBindingService;
-import com.record.modules.system.service.RoleService;
+import com.record.modules.system.service.MenuService;
 import com.record.modules.system.service.UserMergeService;
 import com.record.modules.user.mapper.UserMapper;
 import com.record.modules.user.model.entity.User;
@@ -31,16 +32,19 @@ import java.util.stream.Collectors;
 public class SystemUserController {
 
     private final UserMapper userMapper;
-    private final RoleService roleService;
+    private final AccountMapper accountMapper;
+    private final MenuService menuService;
     private final AdminIdentityBindingService adminIdentityBindingService;
     private final UserMergeService userMergeService;
 
     public SystemUserController(UserMapper userMapper,
-                                RoleService roleService,
+                                AccountMapper accountMapper,
+                                MenuService menuService,
                                 AdminIdentityBindingService adminIdentityBindingService,
                                 UserMergeService userMergeService) {
         this.userMapper = userMapper;
-        this.roleService = roleService;
+        this.accountMapper = accountMapper;
+        this.menuService = menuService;
         this.adminIdentityBindingService = adminIdentityBindingService;
         this.userMergeService = userMergeService;
     }
@@ -51,9 +55,14 @@ public class SystemUserController {
             @RequestParam(defaultValue = "1") int currentPage,
             @RequestParam(defaultValue = "10") int pageSize,
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) CommonStatus status) {
+            @RequestParam(required = false) CommonStatus status,
+            @RequestParam(defaultValue = "false") boolean includeMerged) {
         LambdaQueryWrapper<User> query = new LambdaQueryWrapper<User>()
                 .orderByDesc(User::getCreatedAt);
+        // 默认隐藏已合并账号（合并后"就是一个人"），审计场景显式开启
+        if (!includeMerged) {
+            query.isNull(User::getMergedIntoAccountId);
+        }
         if (keyword != null && !keyword.isBlank()) {
             String kw = keyword.trim();
             query.and(w -> {
@@ -86,7 +95,7 @@ public class SystemUserController {
                         .timezone(user.getTimezone())
                         .createdAt(user.getCreatedAt())
                         .mergedIntoAccountId(user.getMergedIntoAccountId())
-                        .roles(roleService.getRoleNamesByAccountId(user.getId()))
+                        .isAdmin(isAdminOf(user.getId()))
                         .build())
                 .collect(Collectors.toList());
 
@@ -96,6 +105,11 @@ public class SystemUserController {
         result.setPageNum(page.getCurrent());
         result.setPageSize(page.getSize());
         return ApiResponse.success(result);
+    }
+
+    private Boolean isAdminOf(Long accountId) {
+        Account account = accountMapper.selectById(accountId);
+        return account != null && Boolean.TRUE.equals(account.getIsAdmin());
     }
 
     @Operation(summary = "修改用户状态")
@@ -109,19 +123,14 @@ public class SystemUserController {
         return ApiResponse.success();
     }
 
-    @Operation(summary = "获取用户已分配的角色 ID 列表")
-    @GetMapping("/role-ids")
-    public ApiResponse<List<String>> getRoleIds(@RequestParam Long userId) {
-        List<UserRole> userRoles = roleService.getAccountRoles(userId);
-        return ApiResponse.success(userRoles.stream()
-                .map(UserRole::getRoleId).map(String::valueOf)
-                .collect(Collectors.toList()));
-    }
-
-    @Operation(summary = "分配用户角色")
-    @PostMapping("/{id}/assign-roles")
-    public ApiResponse<Void> assignRoles(@PathVariable Long id, @RequestBody List<Long> roleIds) {
-        roleService.assignAccountRoles(id, roleIds);
+    @Operation(summary = "设置/取消系统管理员（is_admin 提权）")
+    @PutMapping("/{id}/admin")
+    public ApiResponse<Void> setAdmin(@PathVariable Long id, @RequestBody AdminFlagRequest req) {
+        Account account = accountMapper.selectById(id);
+        if (account != null) {
+            account.setIsAdmin(Boolean.TRUE.equals(req.admin()));
+            accountMapper.updateById(account);
+        }
         return ApiResponse.success();
     }
 
@@ -151,4 +160,7 @@ public class SystemUserController {
 
     /** 状态更新请求体。 */
     record StatusUpdateRequest(CommonStatus status) {}
+
+    /** is_admin 设置请求体。 */
+    record AdminFlagRequest(Boolean admin) {}
 }

@@ -8,7 +8,7 @@ import lombok.Data;
 
 /**
  * H5 普通用户注册请求（02-认证契约 §4）。
- * 注册成功即登录（直接返回双 token）；默认角色 = user（D6：不再有"注册即管理员"）。
+ * 注册成功即登录（直接返回双 token）；默认角色 = user。
  */
 @Data
 @Schema(description = "H5 注册请求")

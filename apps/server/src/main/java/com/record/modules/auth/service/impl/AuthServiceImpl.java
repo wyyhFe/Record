@@ -39,9 +39,6 @@ import com.record.modules.auth.model.vo.OAuthAuthorizeUrlVO;
 import com.record.modules.auth.service.AuthService;
 import com.record.modules.auth.service.OAuthStateService;
 import com.record.modules.auth.service.SessionService;
-import com.record.modules.system.mapper.UserRoleMapper;
-import com.record.modules.system.model.entity.UserRole;
-import com.record.modules.system.service.RoleService;
 import com.record.security.service.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -61,15 +58,15 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * 认证服务实现（唯一契约源：docs/h5-refactor/02-认证契约.md）。
+ * 认证服务实现。
  *
- * <p>账号模型（D1）：sys_account 纯档案 + sys_credential 登录标识 + sys_identity_binding 第三方绑定；
+ * <p>账号模型：sys_account 纯档案 + sys_credential 登录标识 + sys_identity_binding 第三方绑定；
  * 密码是账号属性（sys_account.password_hash），不是凭证。</p>
  *
- * <p>会话（D2 多端）：JWT claims {aid, did, sid, typ}；Redis key record:session:{accountId}:{deviceId}；
+ * <p>会话：JWT claims {aid, did, sid, typ}；Redis key record:session:{accountId}:{deviceId}；
  * 业务请求只验 JWT；refresh/logout 必带 X-Client-Device。</p>
  *
- * <p>收养（D9/D12）：BIND 意图撞上"幽灵账号"（无密码、无凭证、业务写入 0）时自动收养，
+ * <p>收养：BIND 意图撞上"幽灵账号"（无密码、无凭证、业务写入 0）时自动收养，
  * 否则 40901 引导走管理后台合并。</p>
  */
 @Slf4j
@@ -77,8 +74,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
-    /** H5 注册默认角色（V1 种子 sys_role id=3 user）。 */
-    private static final long ROLE_USER_ID = 3L;
     /** 登录限流窗口：10 分钟。 */
     private static final Duration LOGIN_RATE_WINDOW = Duration.ofMinutes(10);
     /** 登录限流阈值：同 IP+标识 10 分钟内 5 次。 */
@@ -89,7 +84,7 @@ public class AuthServiceImpl implements AuthService {
     /** 密码哈希器（BCrypt，无状态，可静态复用）。 */
     private static final PasswordEncoder PASSWORD_ENCODER = new BCryptPasswordEncoder();
 
-    /** 幽灵收养前统计业务写入的表（D12；表随 V1 建于新库，列名 account_id）。 */
+    /** 幽灵收养前统计业务写入的表（列名 account_id）。 */
     private static final List<String> BUSINESS_WRITE_TABLES = List.of(
             "biz_diary",
             "biz_checkin_record",
@@ -102,8 +97,6 @@ public class AuthServiceImpl implements AuthService {
     private final IdentityBindingMapper bindingMapper;
     private final AccountClaimLogMapper claimLogMapper;
     private final DeviceMapper deviceMapper;
-    private final UserRoleMapper userRoleMapper;
-    private final RoleService roleService;
     private final OAuthProviderRegistry providerRegistry;
     private final OAuthStateService oAuthStateService;
     private final SessionService sessionService;
@@ -142,11 +135,6 @@ public class AuthServiceImpl implements AuthService {
         credential.setBoundAt(LocalDateTime.now());
         credential.setStatus(CommonStatus.ENABLED);
         credentialMapper.insert(credential);
-
-        UserRole userRole = new UserRole();
-        userRole.setAccountId(account.getId());
-        userRole.setRoleId(ROLE_USER_ID);
-        userRoleMapper.insert(userRole);
 
         log.info("[auth] 账号注册成功 accountId={}", account.getId());
         return issueSession(account, device);
@@ -443,9 +431,11 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public OAuthAuthorizeUrlVO buildBindAuthorizeUrl(String provider, Long accountId) {
+    public OAuthAuthorizeUrlVO buildBindAuthorizeUrl(String provider, Long accountId, String client) {
         String providerName = normalizeProvider(provider);
-        String state = oAuthStateService.issueBindState(providerName, accountId);
+        OAuthStateContext.Client clientType = "ADMIN".equalsIgnoreCase(client)
+                ? OAuthStateContext.Client.ADMIN : OAuthStateContext.Client.WEB;
+        String state = oAuthStateService.issueBindState(providerName, accountId, clientType);
         String url = oauthProvider(providerName).buildAuthorizationUrl(state);
         return OAuthAuthorizeUrlVO.builder().authorizeUrl(url).build();
     }
@@ -460,7 +450,7 @@ public class AuthServiceImpl implements AuthService {
                 .eq(IdentityBinding::getProviderUserId, userInfo.getProviderUserId())
                 .last("LIMIT 1"));
         if (binding == null) {
-            // 首次第三方登录：创建新账号（含幽灵账号场景，D9）
+            // 首次第三方登录：创建新账号（含幽灵账号场景）
             Account account = createAccountFromOAuth(userInfo);
             IdentityBinding created = new IdentityBinding();
             created.setAccountId(account.getId());
@@ -500,8 +490,13 @@ public class AuthServiceImpl implements AuthService {
                 adoptGhost(existing, ghost, accountId, providerName, userInfo);
                 return;
             }
-            // 他人真实账号占用（D12 > 0）→ 引导管理后台合并
-            throw new BusinessException(ErrorCode.AUTH_MERGE_REQUIRED);
+            // 一个第三方身份只能被一个真实账号占用：明确告知"已被 xx 绑定"，不再引导合并
+            String ownerName = ghost == null || ghost.getNickname() == null || ghost.getNickname().isBlank()
+                    ? "其他账号" : ghost.getNickname();
+            String providerLabel = "github".equalsIgnoreCase(providerName) ? "GitHub"
+                    : "google".equalsIgnoreCase(providerName) ? "Google" : providerName;
+            throw new BusinessException(ErrorCode.AUTH_IDENTITY_TAKEN,
+                    "该 " + providerLabel + " 账号已被「" + ownerName + "」绑定，换一个账号再试");
         }
 
         // 未被占用：同平台已有绑定则原位换绑（uk_account_provider），否则新插
@@ -550,8 +545,7 @@ public class AuthServiceImpl implements AuthService {
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .expiresIn(appProperties.getSecurity().getJwt().getAccessTokenExpireMinutes() * 60)
-                .roles(roleService.getRoleNamesByAccountId(account.getId()))
-                .permissions(roleService.getPermissionCodesByAccountId(account.getId()))
+                .roles(Boolean.TRUE.equals(account.getIsAdmin()) ? List.of("admin") : List.of("user"))
                 .hasPassword(account.getPasswordHash() != null)
                 .requirePasswordChange(false)
                 .build();
@@ -654,7 +648,7 @@ public class AuthServiceImpl implements AuthService {
                 + (ip == null || ip.isBlank() ? "unknown" : ip) + ":" + identifier);
     }
 
-    /** 幽灵账号判定（D9 + D12）：无密码、无凭证、业务写入 0、未被合并、状态正常。 */
+    /** 幽灵账号判定：无密码、无凭证、业务写入 0、未被合并、状态正常。 */
     private boolean isGhost(Account account) {
         if (account == null || account.getMergedIntoAccountId() != null) {
             return false;
@@ -669,7 +663,7 @@ public class AuthServiceImpl implements AuthService {
         return countBusinessWrites(account.getId()) == 0;
     }
 
-    /** 收养：绑定迁挂 + 幽灵置 MERGED + 审计落库（D9）。 */
+    /** 收养：绑定迁挂 + 幽灵置 MERGED + 审计落库。 */
     private void adoptGhost(IdentityBinding binding, Account ghost, long targetAccountId,
                             String providerName, OAuthUserInfo userInfo) {
         binding.setAccountId(targetAccountId);
@@ -704,15 +698,10 @@ public class AuthServiceImpl implements AuthService {
         account.setStatus(CommonStatus.ENABLED);
         account.setTimezone("Asia/Shanghai");
         accountMapper.insert(account);
-
-        UserRole userRole = new UserRole();
-        userRole.setAccountId(account.getId());
-        userRole.setRoleId(ROLE_USER_ID);
-        userRoleMapper.insert(userRole);
         return account;
     }
 
-    /** 业务写入计数（D12；单表失败按 0 计，避免迁移期一票否决）。 */
+    /** 业务写入计数（单表失败按 0 计）。 */
     private long countBusinessWrites(long accountId) {
         long total = 0;
         for (String table : BUSINESS_WRITE_TABLES) {

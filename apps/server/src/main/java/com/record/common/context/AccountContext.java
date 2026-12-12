@@ -3,7 +3,7 @@ package com.record.common.context;
 /**
  * 当前账号请求上下文（ThreadLocal）。
  * 由 JwtAuthenticationFilter 在每个请求开始时写入，finally 中清除。
- * accountId 即 sys_account.id；业务侧统一以 accountId 为主语（D1 账号模型重构）。
+ * accountId 即 sys_account.id；业务侧统一以 accountId 为主语。
  */
 public final class AccountContext {
 

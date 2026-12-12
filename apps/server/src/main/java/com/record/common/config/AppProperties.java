@@ -7,8 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 应用业务配置（去微信化重构版）。
- * 统一管理 JWT、OAuth、地图、文件上传参数；微信相关配置已随 integration/wechat 整体下线（D6）。
+ * 应用业务配置。
+ * 统一管理 JWT、OAuth、地图、文件上传参数。
  */
 @Data
 @ConfigurationProperties(prefix = "app")
@@ -31,6 +31,13 @@ public class AppProperties {
 
         /** 启动引导管理员初始密码（明文仅用于首启 BCrypt 入库，请登录后立即修改）。 */
         private String bootstrapAdminPassword = "admin123456";
+
+        /**
+         * 系统管理员手机号（sys_credential credential_type=PHONE）。
+         * 启动时把持有该手机号的账号提权为 is_admin=1；留空则不做提权。
+         * 与 bootstrap-admin-username 二选一：手机号存在时优先生效。
+         */
+        private String adminPhone;
 
         @Data
         public static class Jwt {
@@ -84,6 +91,9 @@ public class AppProperties {
         private String frontendCallbackUrl = "http://localhost:13000/auth/callback";
         /** 登录完成后跳回前端的地址（管理后台，client=ADMIN 时回跳）。 */
         private String frontendAdminCallbackUrl = "http://localhost:18848/#/auth/callback";
+
+        /** 管理后台发起的第三方绑定回调落点（带 intent=bind，前端在回调页展示绑定结果）。 */
+        private String frontendAdminBindResultUrl = "http://localhost:18848/#/auth/callback";
         /** 绑定第三方账号完成后跳回前端的地址（区别于登录回调）。 */
         private String frontendBindResultUrl = "http://localhost:13000/account/identities";
         /** 找回密码 OAuth 核验通过后跳回前端的地址（resetToken 通过 query 下发）。 */

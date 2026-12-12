@@ -10,10 +10,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
  */
 public enum TagModuleType implements CodeEnum {
     /** 日记标签。 */
-    DIARY(1),
-    /** 记账标签。记账功能已下线，保留常量仅用于历史数据（biz_user_tag / biz_tag_template 存量行）反序列化。 */
-    @Deprecated
-    LEDGER(2);
+    DIARY(1);
 
     @EnumValue
     @JsonValue

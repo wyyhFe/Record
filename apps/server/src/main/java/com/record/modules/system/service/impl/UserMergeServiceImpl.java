@@ -29,13 +29,10 @@ public class UserMergeServiceImpl implements UserMergeService {
     private static final List<String> SIMPLE_TABLES = List.of(
             "biz_diary",
             "biz_diary_comment",
-            "biz_ledger_book",
-            "biz_ledger_entry",
             "biz_checkin_task",
             "biz_checkin_record",
             "biz_memorial_day",
             "biz_recycle_bin",
-            "biz_ai_bill_analysis_record",
             "biz_ai_call_log",
             "biz_knowledge_base",
             "biz_knowledge_document",
@@ -50,10 +47,10 @@ public class UserMergeServiceImpl implements UserMergeService {
      * 含义：target 已有相同 key 时优先保留 target 的，丢掉 source 的。
      */
     private static final List<String> UK_CONFLICT_TABLES = List.of(
-            "biz_user_tag",          // UK (account_id, module_type, ledger_type, name)
+            "biz_user_tag",          // UK (account_id, module_type, ledger_type, name)：ledger_type 为历史列，仍参与唯一键
             "biz_diary_like",        // UK (diary_id, account_id)
             "biz_reminder_plan",     // UK (account_id, business_type, target_id)
-            "sys_user_role",         // UK (account_id, role_id)
+            "sys_account_menu",      // UK (account_id, menu_id)
             "sys_identity_binding"   // UK (account_id, provider) + UK (provider, provider_user_id)
     );
 

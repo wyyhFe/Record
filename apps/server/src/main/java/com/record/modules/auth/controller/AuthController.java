@@ -46,7 +46,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 认证接口（唯一契约源：docs/h5-refactor/02-认证契约.md）。
+ * 认证接口。
  *
  * <p>端×入口：web = 手机号+密码（主）+ OAuth（GitHub/Google）+ 找回密码；
  * admin = 用户名+密码；android 复用 phone-login。</p>
@@ -152,10 +152,11 @@ public class AuthController {
                 clientDevice, clientPlatform, clientDeviceName));
     }
 
-    @Operation(summary = "第三方绑定授权地址（返回 JSON 由前端自跳，state 意图 = BIND）")
+    @Operation(summary = "第三方绑定授权地址（返回 JSON 由前端自跳，state 意图 = BIND；client=ADMIN 时回调回跳管理后台）")
     @GetMapping("/{provider}/bind/authorize")
-    public ApiResponse<OAuthAuthorizeUrlVO> bindAuthorize(@PathVariable String provider) {
-        return ApiResponse.success(authService.buildBindAuthorizeUrl(provider, AccountContext.getAccountId()));
+    public ApiResponse<OAuthAuthorizeUrlVO> bindAuthorize(@PathVariable String provider,
+                                                          @RequestParam(defaultValue = "WEB") String client) {
+        return ApiResponse.success(authService.buildBindAuthorizeUrl(provider, AccountContext.getAccountId(), client));
     }
 
     @Operation(summary = "OAuth 回调（按 state 意图分流：登录 / 绑定 / 找回核验，结果 302 回前端）")
@@ -188,8 +189,7 @@ public class AuthController {
                             + "&expiresIn=" + token.getExpiresIn()
                             + "&accountId=" + encode(String.valueOf(token.getAccountId()))
                             + "&nickname=" + encode(token.getNickname())
-                            + "&roles=" + encode(token.getRoles() == null ? "" : String.join(",", token.getRoles()))
-                            + "&permissions=" + encode(token.getPermissions() == null ? "" : String.join(",", token.getPermissions()));
+                            + "&roles=" + encode(token.getRoles() == null ? "" : String.join(",", token.getRoles()));
                     // 发起端是管理后台时回跳 admin 的回调页，H5 默认走 frontend-callback-url
                     String loginCallbackUrl = context.getClient() == OAuthStateContext.Client.ADMIN
                             ? oauth.getFrontendAdminCallbackUrl()
@@ -199,7 +199,11 @@ public class AuthController {
                 case BIND -> {
                     authService.bindIdentity(context.getAccountId(), provider, code);
                     String query = "success=true&provider=" + encode(provider.toUpperCase());
-                    response.sendRedirect(oauth.getFrontendBindResultUrl() + "?" + query);
+                    // 发起端是管理后台时回跳 admin 的回调页（带 intent=bind，前端据此走绑定结果分支）
+                    String bindResultUrl = context.getClient() == OAuthStateContext.Client.ADMIN
+                            ? oauth.getFrontendAdminBindResultUrl() + "?intent=bind&"
+                            : oauth.getFrontendBindResultUrl() + "?";
+                    response.sendRedirect(bindResultUrl + query);
                 }
                 case RESET_PASSWORD -> {
                     String resetToken = authService.consumeForgotCallback(provider, context.getAccountId(), code);
@@ -257,7 +261,9 @@ public class AuthController {
             return oauth.getFrontendCallbackUrl();
         }
         return switch (context.getIntent()) {
-            case BIND -> oauth.getFrontendBindResultUrl();
+            case BIND -> context.getClient() == OAuthStateContext.Client.ADMIN
+                    ? oauth.getFrontendAdminBindResultUrl() + "?intent=bind"
+                    : oauth.getFrontendBindResultUrl();
             case RESET_PASSWORD -> oauth.getFrontendResetPasswordUrl();
             case LOGIN -> context.getClient() == OAuthStateContext.Client.ADMIN
                     ? oauth.getFrontendAdminCallbackUrl()

@@ -2,7 +2,6 @@ package com.record.modules.tag.model.entity;
 
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.record.common.enums.LedgerTagType;
 import com.record.common.enums.TagModuleType;
 import com.record.common.model.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -39,8 +38,4 @@ public class UserTag extends BaseEntity {
 
     @Schema(description = "所属模块", example = "DIARY")
     private TagModuleType moduleType;
-
-    /** 记账标签类型。记账已下线，仅保留字段用于历史数据过滤（新建标签恒为 null）。 */
-    @Schema(description = "记账标签类型（历史字段）", example = "EXPENSE")
-    private LedgerTagType ledgerType;
 }

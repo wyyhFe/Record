@@ -10,7 +10,6 @@ import lombok.Data;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 后台用户列表项：只暴露展示需要的字段，绝不带 passwordHash。
@@ -44,6 +43,6 @@ public class SystemUserVO {
     @JsonSerialize(using = ToStringSerializer.class)
     private Long mergedIntoAccountId;
 
-    @Schema(description = "角色名列表")
-    private List<String> roles;
+    @Schema(description = "是否系统管理员（前端据此展示标记与分配入口）")
+    private Boolean isAdmin;
 }

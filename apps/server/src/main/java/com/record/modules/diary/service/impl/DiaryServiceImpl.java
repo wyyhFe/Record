@@ -597,51 +597,6 @@ public class DiaryServiceImpl implements DiaryService {
     }
 
     @Override
-    public Page<DiaryVO> publicListByUser(Long userId, PageQuery pageQuery) {
-        LambdaQueryWrapper<Diary> wrapper = new LambdaQueryWrapper<Diary>()
-                .isNull(Diary::getDeletedAt)
-                .eq(Diary::getAccountId, userId)
-                .eq(Diary::getVisibility, VisibilityType.PUBLIC)
-                .orderByDesc(Diary::getRecordDate);
-        Page<Diary> page = diaryMapper.selectPage(pageQuery.toPage(), wrapper);
-
-        List<Diary> diaryList = page.getRecords();
-        if (diaryList.isEmpty()) {
-            return new Page<>(pageQuery.getCurrent(), pageQuery.getSize(), 0);
-        }
-
-        List<Long> diaryIds = diaryList.stream().map(Diary::getId).toList();
-
-        Map<Long, List<String>> mediaMap = diaryMediaMapper.selectList(
-                        new LambdaQueryWrapper<DiaryMedia>()
-                                .in(DiaryMedia::getDiaryId, diaryIds)
-                                .orderByAsc(DiaryMedia::getSortOrder))
-                .stream()
-                .collect(Collectors.groupingBy(
-                        DiaryMedia::getDiaryId,
-                        Collectors.mapping(DiaryMedia::getFilePath, Collectors.toList())
-                ));
-
-        Map<Long, List<Long>> tagMap = diaryTagRelMapper.selectList(
-                        new LambdaQueryWrapper<DiaryTagRel>()
-                                .in(DiaryTagRel::getDiaryId, diaryIds))
-                .stream()
-                .collect(Collectors.groupingBy(
-                        DiaryTagRel::getDiaryId,
-                        Collectors.mapping(DiaryTagRel::getTagId, Collectors.toList())
-                ));
-
-        List<DiaryVO> records = diaryList.stream()
-                .map(item -> buildVO(item, mediaMap.getOrDefault(item.getId(), List.of()),
-                        tagMap.getOrDefault(item.getId(), List.of())))
-                .toList();
-
-        Page<DiaryVO> result = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        result.setRecords(records);
-        return result;
-    }
-
-    @Override
     public DiaryVO publicDetail(Long diaryId) {
         Diary diary = diaryMapper.selectById(diaryId);
         if (diary == null || diary.getDeletedAt() != null) {
@@ -653,14 +608,6 @@ public class DiaryServiceImpl implements DiaryService {
         incrementViewCount(diary);
         // 公开详情可能游客浏览（AccountContext 无值）：viewerId 为 null 时 liked 置 false
         return buildVO(diary, dictionaryCache.getUserById(diary.getAccountId()), AccountContext.getAccountId());
-    }
-
-    @Override
-    public long countPublicByUser(Long userId) {
-        return diaryMapper.selectCount(new LambdaQueryWrapper<Diary>()
-                .eq(Diary::getAccountId, userId)
-                .eq(Diary::getVisibility, VisibilityType.PUBLIC)
-                .isNull(Diary::getDeletedAt));
     }
 
     @Override

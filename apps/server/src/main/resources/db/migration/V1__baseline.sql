@@ -2,8 +2,7 @@
 -- lifeRecord V1__baseline.sql
 -- 新库 recordlife 全量基底（全新部署，不迁数据）
 -- =====================================================================
--- 设计决策（与 docs/h5-refactor/01-改动清单.md §0 对应）：
---   D4/D6  全新库不迁数据；微信通道整体移除（无 openid / login_type / 公众号字段）
+-- 设计说明：
 --   账号模型  sys_account（纯档案，无任何登录凭证/平台字段）
 --             + sys_credential（登录标识：PHONE/EMAIL/USERNAME）
 --             + sys_identity_binding（第三方绑定：GITHUB/GOOGLE）
@@ -11,15 +10,14 @@
 --             + sys_account_claim_log（幽灵账号收养审计）
 --             密码为账号属性（password_hash，手机号/用户名登录共用），不占凭证行
 --   枚举    全部 TINYINT + 应用层 Java enum（MyBatis-Plus @EnumValue）；
---             统一枚举标准 D17：DB TINYINT = API JSON int = 查询参数 int，全链路一份 code
+--             统一枚举标准：DB TINYINT = API JSON int = 查询参数 int，全链路一份 code
 --             （CodeEnum 接口 + @JsonValue + @JsonCreator fromCode + WebMvcConfig 转换器）；
---             库内不加枚举 CHECK（MySQL 8 加值只能 DROP+ADD 重建）；
---             唯一保留 CHECK = chk_ledger_entry_amount（数值不变量）
---   提醒    拆 biz_reminder_plan（开关）/ biz_notification（站内信实体）
---             / biz_notification_delivery（通道投递记录，替代 biz_reminder_log）
---   回收站  resource_type 收窄为 DIARY / LEDGER_ENTRY（打卡/纪念日本就不进回收站）
---   菜单    sys_menu 最终态（meta JSON 承载 title/icon/rank/showLink/keepAlive/roles），
---             无 admin_only / platform 冗余列；权限口径 = meta.roles + sys_role_menu
+--             库内不加枚举 CHECK（MySQL 8 加值只能 DROP+ADD 重建）
+--   提醒    biz_reminder_plan（开关）/ biz_notification（站内信实体）
+--             / biz_notification_delivery（通道投递记录）
+--   回收站  resource_type 仅 DIARY（打卡任务/纪念日不进回收站，仅日记可回收）
+--   菜单    sys_menu（meta JSON 承载 title/icon/rank/showLink/keepAlive/layout）；
+--             权限口径 = sys_account.is_admin + sys_account_menu（按账号分配）
 --   菜单权限 provider 用 VARCHAR（GITHUB/GOOGLE 为外部稳定契约，不做内部枚举）
 --   外键    仅 sys_* 关系表与 notification→delivery 建 FK；biz_* 业务表沿用
 --             应用层完整性（规避软删/回收站流程与 FK 冲突）
@@ -27,16 +25,14 @@
 -- 枚举取值对照（B 阶段 Java enum 与此严格一致）：
 --   CommonStatus            1=ENABLED, 0=DISABLED
 --   GenderType              0=UNKNOWN, 1=MALE, 2=FEMALE
---   VisibilityType(日记)     1=PRIVATE, 2=SHARED, 3=PUBLIC
+--   VisibilityType(日记)     1=PRIVATE, 2=PUBLIC（共享已下线）
 --   KnowledgeVisibility     1=PRIVATE, 2=PUBLIC
---   LedgerType              1=INCOME, 2=EXPENSE
---   LedgerTagType           1=EXPENSE, 2=INCOME
---   TagModuleType           1=DIARY, 2=LEDGER
+--   TagModuleType           1=DIARY
 --   LocationSourceType      1=CURRENT, 2=MANUAL
 --   DiaryMediaType          1=IMAGE, 2=VIDEO, 3=AUDIO
 --   CheckinMediaType        1=IMAGE
---   ResourceType(回收站)     1=DIARY, 2=LEDGER_ENTRY
---   ReminderBusinessType    1=DIARY_DAILY, 2=LEDGER_DAILY, 3=LEDGER_MONTHLY, 4=MEMORIAL_DAY
+--   ResourceType(回收站)     1=DIARY
+--   ReminderBusinessType    1=DIARY_DAILY, 2=MEMORIAL_DAY
 --   NotificationChannel     1=INBOX, 2=EMAIL, 3=APP_PUSH
 --   DeliveryStatus          1=PENDING, 2=SUCCESS, 3=FAILED
 --   KnowledgeSourceType     1=UPLOAD, 2=URL, 3=MANUAL
@@ -81,6 +77,7 @@ CREATE TABLE `sys_account` (
   `timezone` VARCHAR(64) NOT NULL DEFAULT 'Asia/Shanghai' COMMENT '业务时区（用户手动设置，打卡/那年今日/提醒日期口径）',
   `display_tz` VARCHAR(64) DEFAULT NULL COMMENT '最近一次客户端展示时区（登录时探测更新，仅展示参考）',
   `merged_into_account_id` BIGINT DEFAULT NULL COMMENT '若账号被合并，此字段保存目标账号 ID（审计链路）',
+  `is_admin` TINYINT NOT NULL DEFAULT 0 COMMENT '是否系统管理员：1=管理员（全菜单+系统管理）0=普通用户（按 sys_account_menu 分配菜单）',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `created_by` BIGINT NOT NULL DEFAULT 0 COMMENT '创建人账号 ID，系统任务写 0',
@@ -168,25 +165,12 @@ CREATE TABLE `sys_device` (
 -- TTL = refreshTokenExpireDays），不落库。refresh/logout 必须携带 deviceId。
 
 -- =====================================================================
--- 二、系统权限（角色/菜单）
+-- 二、系统权限（菜单按账号分配；无角色表）
 -- =====================================================================
 
-CREATE TABLE `sys_role` (
-  `id` BIGINT NOT NULL COMMENT '角色 ID',
-  `name` VARCHAR(64) NOT NULL COMMENT '角色名（如 admin、editor）',
-  `label` VARCHAR(64) NOT NULL COMMENT '角色显示名（如 管理员、编辑者）',
-  `status` TINYINT NOT NULL DEFAULT 1 COMMENT '状态：1=ENABLED 0=DISABLED',
-  `remark` VARCHAR(256) DEFAULT NULL COMMENT '备注',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  `created_by` BIGINT DEFAULT NULL COMMENT '创建人账号 ID',
-  `updated_by` BIGINT DEFAULT NULL COMMENT '更新人账号 ID',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_sys_role_name` (`name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统角色表';
-
--- 菜单最终态：meta JSON 承载 title/icon/rank/showLink/keepAlive/frameSrc/roles
--- 权限口径：菜单 meta.roles + sys_role_menu；无 roles = 所有角色可见
+-- 菜单最终态：meta JSON 承载 title/icon/rank/showLink/keepAlive/layout
+-- 权限口径：sys_account.is_admin=1 直通全部；普通用户 C 端菜单全量可见，
+-- 管理台菜单按 sys_account_menu 逐账号分配（服务端自动补齐祖先目录）
 CREATE TABLE `sys_menu` (
   `id` BIGINT NOT NULL COMMENT '菜单 ID',
   `parent_id` BIGINT DEFAULT NULL COMMENT '父菜单 ID（NULL 为顶级）',
@@ -194,7 +178,7 @@ CREATE TABLE `sys_menu` (
   `path` VARCHAR(256) NOT NULL COMMENT '路由 path',
   `component` VARCHAR(256) DEFAULT NULL COMMENT '前端组件路径（如 business/diary/index）',
   `redirect` VARCHAR(256) DEFAULT NULL COMMENT '重定向路径',
-  `meta` JSON DEFAULT NULL COMMENT '路由元信息（JSON：title/icon/rank/showLink/keepAlive/frameSrc/roles）',
+  `meta` JSON DEFAULT NULL COMMENT '路由元信息（JSON：title/icon/rank/showLink/keepAlive/layout）',
   `menu_type` TINYINT NOT NULL DEFAULT 2 COMMENT '类型：1=DIRECTORY 2=PAGE 3=BUTTON',
   `status` TINYINT NOT NULL DEFAULT 1 COMMENT '状态：1=ENABLED 0=DISABLED',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -206,27 +190,17 @@ CREATE TABLE `sys_menu` (
   KEY `idx_sys_menu_parent_id` (`parent_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统菜单表';
 
-CREATE TABLE `sys_user_role` (
+-- 账号-菜单分配（普通用户进后台的可见管理台菜单；管理员不需要行，直通全部）
+CREATE TABLE `sys_account_menu` (
   `id` BIGINT NOT NULL COMMENT '主键 ID',
-  `account_id` BIGINT NOT NULL COMMENT '账号 ID',
-  `role_id` BIGINT NOT NULL COMMENT '角色 ID',
+  `account_id` BIGINT NOT NULL COMMENT '账号 ID（sys_account.id）',
+  `menu_id` BIGINT NOT NULL COMMENT '菜单 ID（sys_menu.id）',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_sys_user_role` (`account_id`, `role_id`),
-  KEY `idx_sys_user_role_role_id` (`role_id`),
-  CONSTRAINT `fk_user_role_account` FOREIGN KEY (`account_id`) REFERENCES `sys_account` (`id`),
-  CONSTRAINT `fk_user_role_role` FOREIGN KEY (`role_id`) REFERENCES `sys_role` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='账号-角色关联表';
-
-CREATE TABLE `sys_role_menu` (
-  `id` BIGINT NOT NULL COMMENT '主键 ID',
-  `role_id` BIGINT NOT NULL COMMENT '角色 ID',
-  `menu_id` BIGINT NOT NULL COMMENT '菜单 ID',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_sys_role_menu` (`role_id`, `menu_id`),
-  KEY `idx_sys_role_menu_menu_id` (`menu_id`),
-  CONSTRAINT `fk_role_menu_role` FOREIGN KEY (`role_id`) REFERENCES `sys_role` (`id`),
-  CONSTRAINT `fk_role_menu_menu` FOREIGN KEY (`menu_id`) REFERENCES `sys_menu` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色-菜单关联表';
+  UNIQUE KEY `uk_sys_account_menu` (`account_id`, `menu_id`),
+  KEY `idx_sys_account_menu_menu_id` (`menu_id`),
+  CONSTRAINT `fk_account_menu_account` FOREIGN KEY (`account_id`) REFERENCES `sys_account` (`id`),
+  CONSTRAINT `fk_account_menu_menu` FOREIGN KEY (`menu_id`) REFERENCES `sys_menu` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='账号-菜单分配表';
 
 -- 站点配置：后台可维护的非翻译类配置（备案号、开关等；品牌文案走前端 locales）
 CREATE TABLE IF NOT EXISTS `sys_app_config` (
@@ -247,50 +221,47 @@ CREATE TABLE IF NOT EXISTS `sys_app_config` (
   UNIQUE KEY `uk_config_key` (`config_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站点配置';
 
--- 种子：角色（admin/editor + user：H5 普通用户注册默认角色，不挂任何后台菜单）
-INSERT INTO `sys_role` (`id`, `name`, `label`, `remark`) VALUES
-(1, 'admin', '管理员', '拥有所有权限'),
-(2, 'editor', '编辑者', '可管理业务数据，不可管理系统配置'),
-(3, 'user', '用户', 'H5 注册默认角色，仅使用业务功能');
-
--- 种子：菜单（系统管理目录 + 业务目录 + 业务页面终态）
--- 说明：Home/Dashboard(id=1,2) 不入库（admin 前端 home.ts 静态提供）；无 admin_only/platform 列
--- 系统管理目录与子页（roles=admin）
+-- 种子：菜单（系统管理 + 业务 + 运营 + AI 配置 + C 端形态全量终态）
+-- 说明：Home/Dashboard(id=1,2) 不入库（admin 前端 home.ts 静态提供）。
+-- 权限口径：is_admin=1 直通全部；普通用户 C 端(layout=user)全量可见，
+-- 管理台菜单由 sys_account_menu 逐账号分配（后台用户管理页操作）。
+-- 系统管理员由 app.security.admin-phone 在启动时提权（如 16671101680）。
 INSERT INTO `sys_menu` (`id`, `parent_id`, `name`, `path`, `component`, `redirect`, `meta`, `menu_type`, `status`) VALUES
-(20, NULL, 'System',       '/system',      NULL,                   '/system/menu', '{"title":"系统管理","icon":"ep:setting","rank":99,"showLink":true,"roles":["admin"]}', 1, 1),
-(21, 20,   'MenuManage',   '/system/menu', '/system/menu/index',   NULL,           '{"title":"菜单管理","icon":"ep:menu","rank":1,"showLink":true,"roles":["admin"]}',     2, 1),
-(22, 20,   'RoleManage',   '/system/role', '/system/role/index',   NULL,           '{"title":"角色管理","icon":"ep:user","rank":2,"showLink":true,"roles":["admin"]}',     2, 1),
-(23, 20,   'UserManage',   '/system/user', '/system/user/index',   NULL,           '{"title":"用户管理","icon":"ep:avatar","rank":3,"showLink":true,"roles":["admin"]}',   2, 1);
-
--- 业务顶级目录（/diary /checkin /memorial /ledger /knowledge）
-INSERT INTO `sys_menu` (`id`, `parent_id`, `name`, `path`, `component`, `redirect`, `meta`, `menu_type`, `status`) VALUES
-(30, NULL, 'DiaryDir',     '/diary',     NULL, '/diary/list',     '{"title":"日记管理","icon":"ep:notebook","rank":10,"showLink":true,"roles":["admin","editor"]}', 1, 1),
-(31, NULL, 'CheckinDir',   '/checkin',   NULL, '/checkin/list',   '{"title":"打卡管理","icon":"ep:checked","rank":11,"showLink":true,"roles":["admin","editor"]}', 1, 1),
-(32, NULL, 'MemorialDir',  '/memorial',  NULL, '/memorial/list',  '{"title":"纪念日管理","icon":"ep:calendar","rank":12,"showLink":true,"roles":["admin","editor"]}', 1, 1),
-(33, NULL, 'LedgerDir',    '/ledger',    NULL, '/ledger/list',    '{"title":"记账管理","icon":"ep:wallet","rank":13,"showLink":true,"roles":["admin","editor"]}', 1, 1),
-(34, NULL, 'KnowledgeDir', '/knowledge', NULL, '/knowledge/list', '{"title":"知识库管理","icon":"ep:collection","rank":14,"showLink":true,"roles":["admin","editor"]}', 1, 1);
-
+-- 系统管理目录与子页
+(20, NULL, 'System',       '/system',      NULL,                   '/system/menu', '{"title":"系统管理","icon":"ep:setting","rank":99,"showLink":true}', 1, 1),
+(21, 20,   'MenuManage',   '/system/menu', '/system/menu/index',   NULL,           '{"title":"菜单管理","icon":"ep:menu","rank":1,"showLink":true}',     2, 1),
+(23, 20,   'UserManage',   '/system/user', '/system/user/index',   NULL,           '{"title":"用户管理","icon":"ep:avatar","rank":3,"showLink":true}',   2, 1),
+(110, 20,  'SiteConfig',    '/system/config', 'system/config/index', NULL,          '{"title":"站点配置","icon":"ep:setting","rank":9,"showLink":true,"showParent":true}', 2, 1),
+-- 业务顶级目录（/diary /checkin /memorial /knowledge）
+(30, NULL, 'DiaryDir',     '/diary',     NULL, '/diary/list',     '{"title":"日记管理","icon":"ep:notebook","rank":10,"showLink":true}', 1, 1),
+(31, NULL, 'CheckinDir',   '/checkin',   NULL, '/checkin/list',   '{"title":"打卡管理","icon":"ep:checked","rank":11,"showLink":true}', 1, 1),
+(32, NULL, 'MemorialDir',  '/memorial',  NULL, '/memorial/list',  '{"title":"纪念日管理","icon":"ep:calendar","rank":12,"showLink":true}', 1, 1),
+(34, NULL, 'KnowledgeDir', '/knowledge', NULL, '/knowledge/list', '{"title":"知识库管理","icon":"ep:collection","rank":14,"showLink":true}', 1, 1),
 -- 业务页面（component 无前导斜杠，与 admin 前端动态路由解析一致）
-INSERT INTO `sys_menu` (`id`, `parent_id`, `name`, `path`, `component`, `redirect`, `meta`, `menu_type`, `status`) VALUES
-(40, 30, 'DiaryList',        '/diary/list',        'business/diary/index',        NULL, '{"title":"日记列表","rank":1,"showLink":true,"showParent":true,"roles":["admin","editor"]}', 2, 1),
-(41, 31, 'CheckinList',      '/checkin/list',      'business/checkin/index',      NULL, '{"title":"打卡列表","rank":1,"showLink":true,"showParent":true,"roles":["admin","editor"]}', 2, 1),
-(42, 32, 'MemorialList',     '/memorial/list',     'business/memorial/index',     NULL, '{"title":"纪念日列表","rank":1,"showLink":true,"showParent":true,"roles":["admin","editor"]}', 2, 1),
-(43, 33, 'LedgerList',       '/ledger/list',       'business/ledger/index',       NULL, '{"title":"记账列表","rank":1,"showLink":true,"showParent":true,"roles":["admin","editor"]}', 2, 1),
-(44, 34, 'KnowledgeList',    '/knowledge/list',    'business/knowledge/index',    NULL, '{"title":"知识库列表","rank":1,"showLink":true,"showParent":true,"roles":["admin","editor"]}', 2, 1),
-(45, 34, 'KnowledgeRag',     '/knowledge/rag',     'business/knowledge/rag/index', NULL, '{"title":"RAG 分析","rank":2,"showLink":true,"showParent":true,"roles":["admin"]}', 2, 1),
-(46, 34, 'KnowledgeDetail',  '/knowledge/detail',  'business/knowledge/detail/index', NULL, '{"title":"文档管理","rank":99,"showLink":false,"roles":["admin","editor"]}', 2, 1),
-(47, 33, 'LedgerBooks',      '/ledger/books',      'business/ledger/books/index', NULL, '{"title":"账本管理","rank":2,"showLink":true,"showParent":true,"roles":["admin","editor"]}', 2, 1);
-
--- 种子：角色-菜单（admin = 全部菜单；editor 的 role_menu 行与 admin 相同集合，
--- RAG 分析(45) 行存在但 meta.roles=["admin"] 会在服务端过滤）
-INSERT INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES
--- admin = 全部菜单
-(120, 1, 20), (121, 1, 21), (122, 1, 22), (123, 1, 23),
-(130, 1, 30), (131, 1, 31), (132, 1, 32), (133, 1, 33), (134, 1, 34),
-(140, 1, 40), (141, 1, 41), (142, 1, 42), (143, 1, 43), (144, 1, 44), (145, 1, 45), (146, 1, 46), (147, 1, 47),
--- editor = 业务菜单
-(230, 2, 30), (231, 2, 31), (232, 2, 32), (233, 2, 33), (234, 2, 34),
-(240, 2, 40), (241, 2, 41), (242, 2, 42), (243, 2, 43), (244, 2, 44), (245, 2, 45), (246, 2, 46), (247, 2, 47);
+(40, 30, 'DiaryList',        '/diary/list',        'business/diary/index',        NULL, '{"title":"日记列表","rank":1,"showLink":true,"showParent":true}', 2, 1),
+(41, 31, 'CheckinList',      '/checkin/list',      'business/checkin/index',      NULL, '{"title":"打卡列表","rank":1,"showLink":true,"showParent":true}', 2, 1),
+(42, 32, 'MemorialList',     '/memorial/list',     'business/memorial/index',     NULL, '{"title":"纪念日列表","rank":1,"showLink":true,"showParent":true}', 2, 1),
+(44, 34, 'KnowledgeList',    '/knowledge/list',    'business/knowledge/index',    NULL, '{"title":"知识库列表","rank":1,"showLink":true,"showParent":true}', 2, 1),
+(45, 34, 'KnowledgeRag',     '/knowledge/rag',     'business/knowledge/rag/index', NULL, '{"title":"RAG 分析","rank":2,"showLink":true,"showParent":true}', 2, 1),
+(46, 34, 'KnowledgeDetail',  '/knowledge/detail',  'business/knowledge/detail/index', NULL, '{"title":"文档管理","rank":99,"showLink":false}', 2, 1),
+-- AI 配置
+(50, NULL, 'AiDir',          '/ai',         NULL,                   '/ai/providers', '{"title":"AI 配置","icon":"ep:cpu","rank":15,"showLink":true}', 1, 1),
+(51, 50,   'AiProviderList', '/ai/providers', 'business/ai-provider/index',     NULL,    '{"title":"模型供应商","icon":"ep:cpu","rank":1,"showLink":true,"showParent":true}', 2, 1),
+-- 运营（回收站 / 标签 / 提醒与通知）
+(60, NULL, 'OpsDir',         '/ops',        NULL,                   '/ops/recycle',  '{"title":"运营","icon":"ep:files","rank":16,"showLink":true}', 1, 1),
+(61, 60,   'RecycleBin',     '/ops/recycle', 'business/recycle/index',          NULL,    '{"title":"回收站","icon":"ep:delete","rank":1,"showLink":true,"showParent":true}', 2, 1),
+(62, 60,   'TagLibrary',     '/ops/tags',    'business/tags/index',             NULL,    '{"title":"标签库","icon":"ep:price-tag","rank":2,"showLink":true,"showParent":true}', 2, 1),
+(63, 60,   'ReminderCenter', '/ops/reminder','business/reminder/index',         NULL,    '{"title":"提醒与通知","icon":"ep:bell","rank":3,"showLink":true,"showParent":true}', 2, 1),
+-- C 端形态（普通用户自己的记录；meta.layout=user 由前端分壳层展示）
+(100, NULL, 'MeHome',         '/me/home',         'user-center/home/index',         NULL, '{"title":"今天","icon":"ep:sunny","rank":1,"showLink":true,"layout":"user"}', 2, 1),
+(101, NULL, 'MeDiary',        '/me/diary',        'user-center/diary/index',        NULL, '{"title":"日记","icon":"ep:notebook","rank":2,"showLink":true,"layout":"user"}', 2, 1),
+(103, NULL, 'MeCheckin',      '/me/checkin',       'user-center/checkin/index',      NULL, '{"title":"打卡","icon":"ep:checked","rank":4,"showLink":true,"layout":"user"}', 2, 1),
+(104, NULL, 'MeMemorial',     '/me/memorial',     'user-center/memorial/index',     NULL, '{"title":"纪念日","icon":"ep:calendar","rank":5,"showLink":true,"layout":"user"}', 2, 1),
+(105, NULL, 'MeKnowledge',    '/me/knowledge',    'user-center/knowledge/index',    NULL, '{"title":"知识库","icon":"ep:collection","rank":6,"showLink":true,"layout":"user"}', 2, 1),
+(107, NULL, 'MeAi',           '/me/ai',           'user-center/ai/index',           NULL, '{"title":"AI 助手","icon":"ep:magic-stick","rank":7,"showLink":true,"layout":"user"}', 2, 1),
+(108, NULL, 'MeFootprint',    '/me/footprint',    'user-center/footprint/index',    NULL, '{"title":"足迹","icon":"ep:location","rank":8,"showLink":true,"layout":"user"}', 2, 1),
+(109, NULL, 'MeNotifications','/me/notifications','user-center/notifications/index',NULL,'{"title":"消息中心","icon":"ep:bell","rank":9,"showLink":true,"layout":"user"}', 2, 1),
+(106, NULL, 'MeProfile',      '/me/profile',       'user-center/profile/index',     NULL, '{"title":"我的","icon":"ep:user","rank":10,"showLink":true,"layout":"user"}', 2, 1);
 
 -- =====================================================================
 -- 三、标签体系
@@ -301,8 +272,7 @@ CREATE TABLE `biz_tag_template` (
   `name` VARCHAR(64) NOT NULL COMMENT '模板名称',
   `color` VARCHAR(32) DEFAULT NULL COMMENT '模板颜色',
   `icon` VARCHAR(64) DEFAULT NULL COMMENT '模板图标',
-  `module_type` TINYINT NOT NULL COMMENT '所属模块：1=DIARY 2=LEDGER',
-  `ledger_type` TINYINT DEFAULT NULL COMMENT '记账标签类型：1=EXPENSE 2=INCOME，仅 LEDGER 模块使用',
+  `module_type` TINYINT NOT NULL COMMENT '所属模块：1=DIARY',
   `sort_order` INT NOT NULL DEFAULT 0 COMMENT '排序值',
   `status` TINYINT NOT NULL DEFAULT 1 COMMENT '状态：1=ENABLED 0=DISABLED',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -320,14 +290,13 @@ CREATE TABLE `biz_user_tag` (
   `name` VARCHAR(64) NOT NULL COMMENT '标签名称',
   `color` VARCHAR(32) DEFAULT NULL COMMENT '标签颜色',
   `icon` VARCHAR(64) DEFAULT NULL COMMENT '标签图标',
-  `module_type` TINYINT NOT NULL COMMENT '所属模块：1=DIARY 2=LEDGER',
-  `ledger_type` TINYINT DEFAULT NULL COMMENT '记账标签类型：1=EXPENSE 2=INCOME，仅 LEDGER 模块使用',
+  `module_type` TINYINT NOT NULL COMMENT '所属模块：1=DIARY',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `created_by` BIGINT NOT NULL DEFAULT 0 COMMENT '创建人账号 ID，系统任务写 0',
   `updated_by` BIGINT NOT NULL DEFAULT 0 COMMENT '更新人账号 ID，系统任务写 0',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_user_tag_account_module_ledger_name` (`account_id`, `module_type`, `ledger_type`, `name`),
+  UNIQUE KEY `uk_user_tag_account_module_name` (`account_id`, `module_type`, `name`),
   KEY `idx_user_tag_template` (`template_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='账号标签表';
 
@@ -343,7 +312,7 @@ CREATE TABLE `biz_diary` (
   `record_date` DATE NOT NULL COMMENT '记录日期（业务时区口径）',
   `weather` VARCHAR(32) DEFAULT NULL COMMENT '天气',
   `mood` VARCHAR(32) DEFAULT NULL COMMENT '心情',
-  `visibility` TINYINT NOT NULL DEFAULT 1 COMMENT '可见范围：1=PRIVATE 2=SHARED 3=PUBLIC',
+  `visibility` TINYINT NOT NULL DEFAULT 1 COMMENT '可见范围：1=PRIVATE 2=PUBLIC',
   `location_name` VARCHAR(128) DEFAULT NULL COMMENT '地点名称',
   `address` VARCHAR(255) DEFAULT NULL COMMENT '完整地址',
   `province` VARCHAR(64) DEFAULT NULL COMMENT '省份',
@@ -412,55 +381,7 @@ CREATE TABLE `biz_diary_like` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='日记点赞表';
 
 -- =====================================================================
--- 五、记账
--- =====================================================================
-
-CREATE TABLE `biz_ledger_book` (
-  `id` BIGINT NOT NULL COMMENT '账本 ID',
-  `account_id` BIGINT NOT NULL COMMENT '所属账号 ID',
-  `name` VARCHAR(64) NOT NULL COMMENT '账本名称',
-  `description` VARCHAR(255) DEFAULT NULL COMMENT '账本描述',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  `created_by` BIGINT NOT NULL DEFAULT 0 COMMENT '创建人账号 ID，系统任务写 0',
-  `updated_by` BIGINT NOT NULL DEFAULT 0 COMMENT '更新人账号 ID，系统任务写 0',
-  PRIMARY KEY (`id`),
-  KEY `idx_ledger_book_account` (`account_id`, `created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='账本表';
-
-CREATE TABLE `biz_ledger_entry` (
-  `id` BIGINT NOT NULL COMMENT '流水 ID',
-  `account_id` BIGINT NOT NULL COMMENT '所属账号 ID',
-  `book_id` BIGINT NOT NULL COMMENT '账本 ID',
-  `type` TINYINT NOT NULL COMMENT '流水类型：1=INCOME 2=EXPENSE',
-  `amount` DECIMAL(12, 2) NOT NULL COMMENT '金额，必须大于 0',
-  `entry_date` DATE NOT NULL COMMENT '记账日期（业务时区口径）',
-  `remark` VARCHAR(255) DEFAULT NULL COMMENT '备注',
-  `image_path` VARCHAR(255) DEFAULT NULL COMMENT '图片路径',
-  `deleted_at` DATETIME DEFAULT NULL COMMENT '软删除时间',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  `created_by` BIGINT NOT NULL DEFAULT 0 COMMENT '创建人账号 ID，系统任务写 0',
-  `updated_by` BIGINT NOT NULL DEFAULT 0 COMMENT '更新人账号 ID，系统任务写 0',
-  PRIMARY KEY (`id`),
-  KEY `idx_ledger_entry_account_date` (`account_id`, `entry_date`),
-  KEY `idx_ledger_entry_book_date` (`book_id`, `entry_date`),
-  KEY `idx_ledger_entry_account_deleted_at` (`account_id`, `deleted_at`),
-  -- 全库唯一保留的 CHECK：数值不变量（金额恒为正），非枚举约束
-  CONSTRAINT `chk_ledger_entry_amount` CHECK (`amount` > 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='记账流水表';
-
-CREATE TABLE `biz_ledger_entry_tag_rel` (
-  `id` BIGINT NOT NULL COMMENT '主键 ID',
-  `entry_id` BIGINT NOT NULL COMMENT '流水 ID',
-  `tag_id` BIGINT NOT NULL COMMENT '标签 ID',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_ledger_entry_tag_rel` (`entry_id`, `tag_id`),
-  KEY `idx_ledger_entry_tag_rel_tag` (`tag_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='流水与标签关联表';
-
--- =====================================================================
--- 六、打卡
+-- 五、打卡
 -- =====================================================================
 
 CREATE TABLE `biz_checkin_task` (
@@ -535,7 +456,7 @@ CREATE TABLE `biz_checkin_media` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='打卡附件表';
 
 -- =====================================================================
--- 七、纪念日 / 回收站
+-- 六、纪念日 / 回收站
 -- =====================================================================
 
 CREATE TABLE `biz_memorial_day` (
@@ -556,11 +477,11 @@ CREATE TABLE `biz_memorial_day` (
   KEY `idx_memorial_day_account_date` (`account_id`, `memorial_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='纪念日表';
 
--- resource_type 收窄：打卡任务/纪念日不进回收站（业务规则），仅日记与记账流水可回收
+-- resource_type：打卡任务/纪念日不进回收站（业务规则），仅日记可回收
 CREATE TABLE `biz_recycle_bin` (
   `id` BIGINT NOT NULL COMMENT '回收站记录 ID',
   `account_id` BIGINT NOT NULL COMMENT '所属账号 ID',
-  `resource_type` TINYINT NOT NULL COMMENT '资源类型：1=DIARY 2=LEDGER_ENTRY',
+  `resource_type` TINYINT NOT NULL COMMENT '资源类型：1=DIARY（打卡任务/纪念日不进回收站，仅日记可回收）',
   `resource_id` BIGINT NOT NULL COMMENT '资源 ID',
   `deleted_at` DATETIME NOT NULL COMMENT '删除时间',
   `expire_at` DATETIME NOT NULL COMMENT '过期时间（过期物理清理）',
@@ -573,14 +494,14 @@ CREATE TABLE `biz_recycle_bin` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='回收站表';
 
 -- =====================================================================
--- 八、提醒（三表拆分：plan 开关 / notification 站内信 / delivery 通道投递）
+-- 七、提醒（三表拆分：plan 开关 / notification 站内信 / delivery 通道投递）
 -- =====================================================================
 
 -- 提醒计划：某账号对某类业务（或某纪念日）的提醒开关
 CREATE TABLE `biz_reminder_plan` (
   `id` BIGINT NOT NULL COMMENT '主键 ID',
   `account_id` BIGINT NOT NULL COMMENT '所属账号 ID',
-  `business_type` TINYINT NOT NULL COMMENT '业务类型：1=DIARY_DAILY 2=LEDGER_DAILY 3=LEDGER_MONTHLY 4=MEMORIAL_DAY',
+  `business_type` TINYINT NOT NULL COMMENT '业务类型：1=DIARY_DAILY 2=MEMORIAL_DAY',
   `target_id` BIGINT NOT NULL DEFAULT 0 COMMENT '目标业务 ID（0=该类业务全局计划；纪念日提醒填纪念日 ID）',
   `enabled` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否启用：0-关 1-开',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -595,7 +516,7 @@ CREATE TABLE `biz_reminder_plan` (
 CREATE TABLE `biz_notification` (
   `id` BIGINT NOT NULL COMMENT '通知 ID',
   `account_id` BIGINT NOT NULL COMMENT '所属账号 ID',
-  `business_type` TINYINT NOT NULL COMMENT '业务类型：1=DIARY_DAILY 2=LEDGER_DAILY 3=LEDGER_MONTHLY 4=MEMORIAL_DAY',
+  `business_type` TINYINT NOT NULL COMMENT '业务类型：1=DIARY_DAILY 2=MEMORIAL_DAY',
   `business_date` DATE NOT NULL COMMENT '业务日期（业务时区口径）',
   `target_id` BIGINT NOT NULL DEFAULT 0 COMMENT '目标业务 ID（0=无关联实体）',
   `title` VARCHAR(128) NOT NULL COMMENT '通知标题',
@@ -629,50 +550,15 @@ CREATE TABLE `biz_notification_delivery` (
   CONSTRAINT `fk_delivery_notification` FOREIGN KEY (`notification_id`) REFERENCES `biz_notification` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通知通道投递表';
 
--- 用户提醒投递设置：IM 机器人 webhook（飞书/钉钉/企微/自定义），一个账号一行
--- 站内信（INBOX）始终投递，本表只控制额外的 IM 通道；webhook_type=0 表示关闭
-CREATE TABLE `biz_user_notify_setting` (
-  `id` BIGINT NOT NULL COMMENT '主键 ID',
-  `account_id` BIGINT NOT NULL COMMENT '所属账号 ID',
-  `webhook_type` TINYINT NOT NULL DEFAULT 0 COMMENT 'IM 机器人类型：0=OFF 1=FEISHU 2=DINGTALK 3=WECOM 4=CUSTOM',
-  `webhook_url` VARCHAR(512) DEFAULT NULL COMMENT '机器人 webhook 地址（含 token 的完整 URL）',
-  `enabled` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否启用：0-关 1-开',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  `created_by` BIGINT NOT NULL DEFAULT 0 COMMENT '创建人账号 ID，系统任务写 0',
-  `updated_by` BIGINT NOT NULL DEFAULT 0 COMMENT '更新人账号 ID，系统任务写 0',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_notify_setting_account` (`account_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户提醒投递设置表';
 
 -- =====================================================================
--- 九、AI
+-- 八、AI
 -- =====================================================================
-
-CREATE TABLE `biz_ai_bill_analysis_record` (
-  `id` BIGINT NOT NULL COMMENT '分析记录 ID',
-  `account_id` BIGINT NOT NULL COMMENT '所属账号 ID',
-  `book_id` BIGINT DEFAULT NULL COMMENT '账本 ID',
-  `book_name` VARCHAR(64) DEFAULT NULL COMMENT '账本名称',
-  `start_date` DATE NOT NULL COMMENT '分析开始日期',
-  `end_date` DATE NOT NULL COMMENT '分析结束日期',
-  `entry_count` INT NOT NULL DEFAULT 0 COMMENT '分析账单条数',
-  `question` VARCHAR(255) DEFAULT NULL COMMENT '补充分析问题',
-  `summary` VARCHAR(1000) DEFAULT NULL COMMENT '分析摘要',
-  `result_json` JSON DEFAULT NULL COMMENT '完整分析结果 JSON（BillAnalysisResponse camelCase），详情页用',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  `created_by` BIGINT NOT NULL DEFAULT 0 COMMENT '创建人账号 ID，系统任务写 0',
-  `updated_by` BIGINT NOT NULL DEFAULT 0 COMMENT '更新人账号 ID，系统任务写 0',
-  PRIMARY KEY (`id`),
-  KEY `idx_ai_bill_analysis_account_created` (`account_id`, `created_at`),
-  KEY `idx_ai_bill_analysis_account_range` (`account_id`, `start_date`, `end_date`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI 账单分析历史表';
 
 CREATE TABLE `biz_ai_call_log` (
   `id` BIGINT NOT NULL COMMENT '日志 ID',
   `account_id` BIGINT DEFAULT NULL COMMENT '所属账号 ID（匿名调用为空）',
-  `scene` VARCHAR(32) NOT NULL COMMENT '调用场景：CHAT / CHAT_STREAM / BILL_ANALYSIS',
+  `scene` VARCHAR(32) NOT NULL COMMENT '调用场景：CHAT / CHAT_STREAM',
   `provider` VARCHAR(32) DEFAULT NULL COMMENT '模型提供方（外部动态名，字符串存储）',
   `model` VARCHAR(64) DEFAULT NULL COMMENT '模型名称',
   `conversation_id` VARCHAR(64) DEFAULT NULL COMMENT '会话 ID',
@@ -735,7 +621,7 @@ CREATE TABLE `biz_ai_user_provider` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT 'AI 用户级模型供应商绑定';
 
 -- =====================================================================
--- 十、知识库（RAG）
+-- 九、知识库（RAG）
 -- =====================================================================
 
 CREATE TABLE `biz_knowledge_base` (
@@ -817,7 +703,7 @@ CREATE TABLE `biz_knowledge_chunk` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='知识库文档切片表';
 
 -- =====================================================================
--- 十一、勋章
+-- 十、勋章
 -- =====================================================================
 
 CREATE TABLE `biz_achievement_medal` (
@@ -889,6 +775,132 @@ INSERT INTO `biz_achievement_medal` (`id`, `code`, `name`, `description`, `icon`
 (10, 'all_done_day', '全勤日', '一天内完成所有任务', '⭐', 4, 2, 1, 10),
 (11, 'multi_task_5', '多面手', '同时拥有 5 个以上任务', '⭐', 4, 2, 5, 11),
 (12, 'comeback', '回归者', '断签后重新连续 7 天', '⭐', 4, 3, 7, 12);
+
+-- =====================================================================
+-- 六、文章（博客）
+-- 存量库补结构/补种走 docs/ops/article-module.sql（幂等，勿 DROP）。
+-- =====================================================================
+
+CREATE TABLE `biz_article` (
+  `id` BIGINT NOT NULL COMMENT '文章 ID',
+  `account_id` BIGINT NOT NULL COMMENT '作者账号 ID（后台发布账号）',
+  `category_id` BIGINT DEFAULT NULL COMMENT '分类 ID（biz_article_category.id）',
+  `title` VARCHAR(255) NOT NULL COMMENT '标题',
+  `summary` VARCHAR(512) DEFAULT NULL COMMENT '摘要（列表/SEO description）',
+  `content` LONGTEXT NOT NULL COMMENT '正文（富文本 HTML）',
+  `content_text` MEDIUMTEXT DEFAULT NULL COMMENT '正文纯文本（搜索/字数/摘要兜底）',
+  `cover_path` VARCHAR(512) DEFAULT NULL COMMENT '封面图路径',
+  `visibility` TINYINT NOT NULL DEFAULT 2 COMMENT '可见范围：1=PRIVATE 2=PUBLIC',
+  `published` TINYINT NOT NULL DEFAULT 0 COMMENT '发布状态：0=未发布 1=已发布',
+  `published_at` DATETIME DEFAULT NULL COMMENT '发布时间',
+  `allow_comment` TINYINT NOT NULL DEFAULT 1 COMMENT '是否允许评论：1=是 0=否',
+  `pinned` TINYINT NOT NULL DEFAULT 0 COMMENT '是否置顶：1=是 0=否',
+  `pinned_at` DATETIME DEFAULT NULL COMMENT '置顶时间',
+  `source_type` TINYINT NOT NULL DEFAULT 1 COMMENT '来源：1=原创 2=转载',
+  `is_ai_generated` TINYINT NOT NULL DEFAULT 0 COMMENT '是否 AI 辅助生成：1=是 0=否',
+  `word_count` INT NOT NULL DEFAULT 0 COMMENT '正文字数',
+  `read_duration` INT NOT NULL DEFAULT 0 COMMENT '预计阅读时长（分钟）',
+  `view_count` INT NOT NULL DEFAULT 0 COMMENT '浏览量（简单 +1）',
+  `like_count` INT NOT NULL DEFAULT 0 COMMENT '点赞数',
+  `comment_count` INT NOT NULL DEFAULT 0 COMMENT '评论数',
+  `share_count` INT NOT NULL DEFAULT 0 COMMENT '分享次数',
+  `hot_score` INT NOT NULL DEFAULT 0 COMMENT '热度分（view*1+like*3+comment*5+share*2）',
+  `deleted_at` DATETIME DEFAULT NULL COMMENT '软删除时间',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `created_by` BIGINT NOT NULL DEFAULT 0 COMMENT '创建人账号 ID',
+  `updated_by` BIGINT NOT NULL DEFAULT 0 COMMENT '更新人账号 ID',
+  PRIMARY KEY (`id`),
+  KEY `idx_article_publish` (`published`, `published_at`),
+  KEY `idx_article_category` (`category_id`),
+  KEY `idx_article_pinned` (`pinned`, `published_at`),
+  KEY `idx_article_author` (`account_id`),
+  KEY `idx_article_hot` (`published`, `hot_score`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='文章表';
+
+CREATE TABLE `biz_article_category` (
+  `id` BIGINT NOT NULL COMMENT '分类 ID',
+  `parent_id` BIGINT DEFAULT NULL COMMENT '父分类 ID，顶级为空',
+  `name` VARCHAR(64) NOT NULL COMMENT '分类名',
+  `slug` VARCHAR(64) DEFAULT NULL COMMENT 'URL 标识（小写字母数字连字符，唯一）',
+  `description` VARCHAR(255) DEFAULT NULL COMMENT '描述',
+  `icon_path` VARCHAR(512) DEFAULT NULL COMMENT '图标路径',
+  `cover_path` VARCHAR(512) DEFAULT NULL COMMENT '分类封面路径',
+  `sort_order` INT NOT NULL DEFAULT 0 COMMENT '排序值（小在前）',
+  `status` TINYINT NOT NULL DEFAULT 1 COMMENT '状态：1=启用 0=停用',
+  `article_count` INT NOT NULL DEFAULT 0 COMMENT '已发布文章数（冗余，增量维护）',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `created_by` BIGINT NOT NULL DEFAULT 0,
+  `updated_by` BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_article_category_slug` (`slug`),
+  KEY `idx_article_category_parent` (`parent_id`),
+  KEY `idx_article_category_sort` (`status`, `sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='文章分类表';
+
+CREATE TABLE `biz_article_tag_rel` (
+  `id` BIGINT NOT NULL COMMENT '主键 ID',
+  `article_id` BIGINT NOT NULL COMMENT '文章 ID',
+  `tag_id` BIGINT NOT NULL COMMENT '标签 ID（biz_user_tag.id）',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_article_tag_rel` (`article_id`, `tag_id`),
+  KEY `idx_article_tag_rel_tag` (`tag_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='文章与标签关联表';
+
+CREATE TABLE `biz_comment` (
+  `id` BIGINT NOT NULL COMMENT '评论 ID',
+  `target_type` TINYINT NOT NULL COMMENT '目标类型：1=DIARY 2=ARTICLE',
+  `target_id` BIGINT NOT NULL COMMENT '目标 ID',
+  `account_id` BIGINT NOT NULL COMMENT '评论账号 ID',
+  `parent_id` BIGINT DEFAULT NULL COMMENT '直接父评论 ID，顶级为空',
+  `root_id` BIGINT DEFAULT NULL COMMENT '楼层根评论 ID，顶级为空',
+  `reply_account_id` BIGINT DEFAULT NULL COMMENT '被回复账号 ID（展示 @某人）',
+  `content` TEXT NOT NULL COMMENT '评论内容',
+  `content_type` TINYINT NOT NULL DEFAULT 1 COMMENT '内容类型：1=TEXT 2=RICH_TEXT',
+  `like_count` INT NOT NULL DEFAULT 0 COMMENT '评论点赞数（预留）',
+  `ip` VARCHAR(64) DEFAULT NULL COMMENT '发布 IP',
+  `location_name` VARCHAR(128) DEFAULT NULL COMMENT '发布地点（逆地理地名）',
+  `platform` TINYINT DEFAULT NULL COMMENT '发布平台：1=WEB 2=ADMIN 3=ANDROID',
+  `device` VARCHAR(128) DEFAULT NULL COMMENT '发布设备/UA 摘要',
+  `status` TINYINT NOT NULL DEFAULT 1 COMMENT '状态：1=正常 0=隐藏',
+  `deleted_at` DATETIME DEFAULT NULL COMMENT '软删除时间',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '评论时间',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `created_by` BIGINT NOT NULL DEFAULT 0,
+  `updated_by` BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_comment_target` (`target_type`, `target_id`, `created_at`),
+  KEY `idx_comment_root` (`root_id`),
+  KEY `idx_comment_account` (`account_id`),
+  KEY `idx_comment_status` (`target_type`, `target_id`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通用评论表（日记/文章共用）';
+
+CREATE TABLE `biz_like` (
+  `id` BIGINT NOT NULL COMMENT '主键 ID',
+  `target_type` TINYINT NOT NULL COMMENT '目标类型：1=DIARY 2=ARTICLE',
+  `target_id` BIGINT NOT NULL COMMENT '目标 ID',
+  `account_id` BIGINT NOT NULL COMMENT '点赞账号 ID',
+  `ip` VARCHAR(64) DEFAULT NULL COMMENT '点赞 IP',
+  `platform` TINYINT DEFAULT NULL COMMENT '点赞平台：1=WEB 2=ADMIN 3=ANDROID',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '点赞时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_like_target_account` (`target_type`, `target_id`, `account_id`),
+  KEY `idx_like_account` (`account_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通用点赞表（日记/文章共用）';
+
+-- 文章菜单（存量库走 docs/ops/article-module.sql，新库在此全量种子）
+INSERT INTO `sys_menu` (`id`, `parent_id`, `name`, `path`, `component`, `redirect`, `meta`, `menu_type`, `status`) VALUES
+(33, NULL, 'ArticleDir', '/article', NULL, '/article/list', '{"title":"文章管理","icon":"ep:document","rank":13,"showLink":true}', 1, 1),
+(43, 33, 'ArticleList', '/article/list', 'business/article/index', NULL, '{"title":"文章列表","rank":1,"showLink":true,"showParent":true}', 2, 1),
+(47, 33, 'ArticleCategory', '/article/category', 'business/article-category/index', NULL, '{"title":"文章分类","rank":2,"showLink":true,"showParent":true}', 2, 1),
+(64, 60, 'CommentManage', '/ops/comment', 'business/comment/index', NULL, '{"title":"评论管理","rank":4,"showLink":true,"showParent":true}', 2, 1);
+
+-- 默认文章分类
+INSERT INTO `biz_article_category` (`id`, `parent_id`, `name`, `slug`, `description`, `sort_order`, `status`, `created_by`, `updated_by`) VALUES
+(1001, NULL, '随笔', 'essay', '生活随想、日常记录', 1, 1, 0, 0),
+(1002, NULL, '技术', 'tech', '技术分享与总结', 2, 1, 0, 0),
+(1003, NULL, '生活', 'life', '旅行、美食、生活方式', 3, 1, 0, 0);
 
 
 SET FOREIGN_KEY_CHECKS = 1;

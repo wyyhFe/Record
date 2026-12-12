@@ -27,7 +27,7 @@ public class Notification extends BaseEntity {
     @Schema(description = "所属账号 ID", example = "10001")
     private Long accountId;
 
-    @Schema(description = "业务类型：1=DIARY_DAILY 2=LEDGER_DAILY 3=LEDGER_MONTHLY 4=MEMORIAL_DAY")
+    @Schema(description = "业务类型：1=DIARY_DAILY 2=MEMORIAL_DAY")
     private ReminderBusinessType businessType;
 
     @Schema(description = "业务日期（业务时区口径）", example = "2026-11-07")

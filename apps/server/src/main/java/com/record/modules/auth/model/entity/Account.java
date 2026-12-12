@@ -13,7 +13,7 @@ import java.time.LocalDate;
 
 /**
  * 账号实体（sys_account）：纯档案 + 登录密码属性。
- * 平台身份在 sys_identity_binding，登录标识在 sys_credential（D1 账号模型重构）。
+ * 平台身份在 sys_identity_binding，登录标识在 sys_credential。
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -54,4 +54,7 @@ public class Account extends BaseEntity {
 
     @Schema(description = "若已被合并，指向目标账号 ID；否则为 null")
     private Long mergedIntoAccountId;
+
+    @Schema(description = "是否系统管理员：1=管理员（全菜单+系统管理），0=普通用户（按 sys_account_menu 分配菜单）")
+    private Boolean isAdmin;
 }

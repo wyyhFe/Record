@@ -3,14 +3,16 @@ package com.record.modules.system.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.record.common.enums.CommonStatus;
 import com.record.common.enums.MenuType;
+import com.record.modules.auth.mapper.AccountMapper;
+import com.record.modules.auth.model.entity.Account;
+import com.record.modules.system.mapper.AccountMenuMapper;
 import com.record.modules.system.mapper.MenuMapper;
-import com.record.modules.system.mapper.RoleMenuMapper;
+import com.record.modules.system.model.entity.AccountMenu;
 import com.record.modules.system.model.entity.Menu;
-import com.record.modules.system.model.entity.RoleMenu;
 import com.record.modules.system.model.vo.AsyncRouteVO;
 import com.record.modules.system.service.MenuService;
-import com.record.modules.system.service.RoleService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -26,22 +28,22 @@ import java.util.stream.Collectors;
 /**
  * 菜单服务实现。
  *
- * <p>路由可见性以 {@code sys_role_menu} 为准（admin 角色直通全部）；
- * {@code meta.roles} 仅作为历史数据保留，不再参与过滤——否则新建角色永远看不到菜单。</p>
+ * <p>可见性口径（无角色表版本）：sys_account.is_admin=1 直通全部菜单；
+ * 普通用户默认可见全部 C 端菜单（meta.layout=user），管理台菜单按 sys_account_menu 逐账号分配，
+ * 分配集合自动补齐祖先目录。meta.roles 仅作历史数据保留，不参与过滤。</p>
  */
 @Service
 public class MenuServiceImpl implements MenuService {
 
-    private static final String ADMIN_ROLE = "admin";
-
     private final MenuMapper menuMapper;
-    private final RoleMenuMapper roleMenuMapper;
-    private final RoleService roleService;
+    private final AccountMenuMapper accountMenuMapper;
+    private final AccountMapper accountMapper;
 
-    public MenuServiceImpl(MenuMapper menuMapper, RoleMenuMapper roleMenuMapper, RoleService roleService) {
+    public MenuServiceImpl(MenuMapper menuMapper, AccountMenuMapper accountMenuMapper,
+                           AccountMapper accountMapper) {
         this.menuMapper = menuMapper;
-        this.roleMenuMapper = roleMenuMapper;
-        this.roleService = roleService;
+        this.accountMenuMapper = accountMenuMapper;
+        this.accountMapper = accountMapper;
     }
 
     @Override
@@ -49,8 +51,8 @@ public class MenuServiceImpl implements MenuService {
         if (userId == null) {
             return List.of();
         }
-        List<String> roleNames = roleService.getRoleNamesByAccountId(userId);
-        if (roleNames.isEmpty()) {
+        Account account = accountMapper.selectById(userId);
+        if (account == null || (account.getStatus() != null && account.getStatus() != CommonStatus.ENABLED)) {
             return List.of();
         }
 
@@ -61,33 +63,37 @@ public class MenuServiceImpl implements MenuService {
                         .orderByAsc(Menu::getId));
 
         List<Menu> visibleMenus;
-        if (roleNames.contains(ADMIN_ROLE)) {
-            // 管理员：管理台菜单 + C 端菜单都下发（前端按 meta.layout 分壳层展示），
-            // 这样管理员可在两种排版间切换。
+        if (Boolean.TRUE.equals(account.getIsAdmin())) {
+            // 系统管理员：管理台菜单 + C 端菜单都下发（前端按 meta.layout 分壳层展示）
             visibleMenus = allRouteMenus;
         } else {
-            List<Long> roleIds = roleService.getRoleIdsByAccountId(userId);
-            if (roleIds.isEmpty()) {
-                return List.of();
-            }
-            Set<Long> menuIds = roleMenuMapper.selectList(
-                            new LambdaQueryWrapper<RoleMenu>().in(RoleMenu::getRoleId, roleIds))
-                    .stream().map(RoleMenu::getMenuId).collect(Collectors.toSet());
+            // 普通用户：C 端菜单全量 + sys_account_menu 分配的管理台菜单（含祖先目录）
+            Set<Long> assignedIds = accountMenuMapper.selectList(
+                            new LambdaQueryWrapper<AccountMenu>().eq(AccountMenu::getAccountId, userId))
+                    .stream().map(AccountMenu::getMenuId).collect(Collectors.toSet());
             visibleMenus = new ArrayList<>();
-            if (!menuIds.isEmpty()) {
+            if (!assignedIds.isEmpty()) {
                 Map<Long, Menu> byId = allRouteMenus.stream()
                         .collect(Collectors.toMap(Menu::getId, m -> m, (a, b) -> a));
                 Set<Long> withAncestors = new HashSet<>();
-                for (Long menuId : menuIds) {
+                for (Long menuId : assignedIds) {
                     Menu current = byId.get(menuId);
                     int guard = 0;
                     while (current != null && guard++ < 16 && withAncestors.add(current.getId())) {
                         current = current.getParentId() == null ? null : byId.get(current.getParentId());
                     }
                 }
+                // 只补祖先到 assigned 集合；C 端菜单另行全量并入
+                Set<Long> assignedWithAncestors = withAncestors;
                 visibleMenus = allRouteMenus.stream()
-                        .filter(m -> withAncestors.contains(m.getId()))
+                        .filter(m -> assignedWithAncestors.contains(m.getId()))
                         .collect(Collectors.toList());
+            }
+            Set<Long> visible = visibleMenus.stream().map(Menu::getId).collect(Collectors.toSet());
+            for (Menu menu : allRouteMenus) {
+                if ("user".equals(metaLayout(menu)) && !visible.contains(menu.getId())) {
+                    visibleMenus.add(menu);
+                }
             }
         }
         return buildRouteTree(visibleMenus, null);
@@ -112,10 +118,41 @@ public class MenuServiceImpl implements MenuService {
     }
 
     @Override
+    @Transactional
     public void deleteMenu(Long menuId) {
-        // 先删角色关联，避免外键约束报错；子菜单需先由调用方处理
-        roleMenuMapper.delete(new LambdaQueryWrapper<RoleMenu>().eq(RoleMenu::getMenuId, menuId));
+        // 先删账号分配，避免外键约束报错；子菜单需先由调用方处理
+        accountMenuMapper.delete(new LambdaQueryWrapper<AccountMenu>().eq(AccountMenu::getMenuId, menuId));
         menuMapper.deleteById(menuId);
+    }
+
+    @Override
+    @Transactional
+    public void assignAccountMenus(Long accountId, List<Long> menuIds) {
+        accountMenuMapper.delete(new LambdaQueryWrapper<AccountMenu>().eq(AccountMenu::getAccountId, accountId));
+        if (menuIds == null) {
+            return;
+        }
+        for (Long menuId : menuIds.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList())) {
+            AccountMenu link = new AccountMenu();
+            link.setAccountId(accountId);
+            link.setMenuId(menuId);
+            accountMenuMapper.insert(link);
+        }
+    }
+
+    @Override
+    public List<Long> getAssignedMenuIds(Long accountId) {
+        return accountMenuMapper.selectList(
+                        new LambdaQueryWrapper<AccountMenu>().eq(AccountMenu::getAccountId, accountId))
+                .stream().map(AccountMenu::getMenuId).collect(Collectors.toList());
+    }
+
+    private String metaLayout(Menu menu) {
+        if (menu.getMeta() == null) {
+            return null;
+        }
+        Object value = menu.getMeta().get("layout");
+        return value == null ? null : value.toString();
     }
 
     // ============ 辅助方法，安全地从 Map 中获取值 ============
@@ -206,8 +243,7 @@ public class MenuServiceImpl implements MenuService {
                 metaBuilder.auths(getStringList(metaMap, "auths"));
                 metaBuilder.layout(getString(metaMap, "layout"));
             }
-            // 注意：不再下发 meta.roles。前端以服务端过滤结果为准，
-            // 否则新建角色（meta.roles 未列出）会被前端二次过滤掉。
+            // 注意：不下发 meta.roles。前端以服务端过滤结果为准。
             AsyncRouteVO.MetaVO meta = metaBuilder.build();
             if (meta.getTitle() == null && menu.getTitle() != null) {
                 metaBuilder.title(menu.getTitle());

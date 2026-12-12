@@ -1,14 +1,14 @@
 package com.record.security.filter;
 
 import com.record.common.context.AccountContext;
-import com.record.modules.system.service.RoleService;
+import com.record.modules.auth.mapper.AccountMapper;
+import com.record.modules.auth.model.entity.Account;
 import com.record.security.service.JwtTokenProvider;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -26,13 +26,16 @@ import java.util.List;
  * 会话有效性（sid + refreshToken 轮换）只在 refresh / logout 时由 SessionService 校验。
  * refreshToken 打到业务端点时不建立认证（视为未登录）。</p>
  *
- * <p>认证主体为 accountId（Long），权限为 sys_user_role 关联的角色名（admin / editor / user）。</p>
+ * <p>认证主体为 accountId（Long），权限来自 sys_account.is_admin：
+ * 1=ROLE_admin（系统管理员，全菜单），0=ROLE_user（普通用户，按 sys_account_menu 分配菜单）。</p>
  */
 @Slf4j
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final SimpleGrantedAuthority AUTHORITY_ADMIN = new SimpleGrantedAuthority("ROLE_admin");
+    private static final SimpleGrantedAuthority AUTHORITY_USER = new SimpleGrantedAuthority("ROLE_user");
 
     /**
      * 允许用 {@code ?token=} 传递 accessToken 的路径。
@@ -44,11 +47,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     };
 
     private final JwtTokenProvider jwtTokenProvider;
-    private final RoleService roleService;
+    private final AccountMapper accountMapper;
 
-    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, @Lazy RoleService roleService) {
+    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, AccountMapper accountMapper) {
         this.jwtTokenProvider = jwtTokenProvider;
-        this.roleService = roleService;
+        this.accountMapper = accountMapper;
     }
 
     /**
@@ -77,13 +80,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
                 if (payload != null && payload.isAccess()) {
                     AccountContext.set(payload.getAccountId(), payload.getDeviceId(), payload.getSessionId());
-                    List<SimpleGrantedAuthority> authorities = roleService
-                            .getRoleNamesByAccountId(payload.getAccountId())
-                            .stream()
-                            .map(name -> new SimpleGrantedAuthority(name.startsWith("ROLE_") ? name : "ROLE_" + name))
-                            .toList();
+                    Account account = accountMapper.selectById(payload.getAccountId());
+                    boolean admin = account != null && Boolean.TRUE.equals(account.getIsAdmin());
                     UsernamePasswordAuthenticationToken authentication =
-                            new UsernamePasswordAuthenticationToken(payload.getAccountId(), null, authorities);
+                            new UsernamePasswordAuthenticationToken(payload.getAccountId(), null,
+                                    List.of(admin ? AUTHORITY_ADMIN : AUTHORITY_USER));
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                 }
             }

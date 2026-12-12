@@ -51,4 +51,18 @@ public class MenuController {
         menuService.deleteMenu(id);
         return ApiResponse.success();
     }
+
+    @Operation(summary = "获取账号已分配的管理台菜单 ID 列表")
+    @GetMapping("/account-menu-ids")
+    public ApiResponse<List<Long>> getAccountMenuIds(@RequestParam Long accountId) {
+        return ApiResponse.success(menuService.getAssignedMenuIds(accountId));
+    }
+
+    @Operation(summary = "全量替换账号的管理台菜单分配")
+    @PostMapping("/assign-account-menus")
+    public ApiResponse<Void> assignAccountMenus(@RequestParam Long accountId,
+                                                 @RequestBody List<Long> menuIds) {
+        menuService.assignAccountMenus(accountId, menuIds);
+        return ApiResponse.success();
+    }
 }

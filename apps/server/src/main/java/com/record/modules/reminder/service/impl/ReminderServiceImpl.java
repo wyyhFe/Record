@@ -5,10 +5,8 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.record.common.enums.DeliveryStatus;
 import com.record.common.enums.NotificationChannel;
 import com.record.common.enums.ReminderBusinessType;
-import com.record.common.enums.WebhookType;
 import com.record.common.exception.BusinessException;
 import com.record.common.exception.ErrorCode;
-import com.record.integration.notify.WebhookNotifyEvent;
 import com.record.modules.diary.mapper.DiaryMapper;
 import com.record.modules.diary.model.entity.Diary;
 import com.record.modules.memorial.mapper.MemorialDayMapper;
@@ -16,19 +14,16 @@ import com.record.modules.memorial.model.entity.MemorialDay;
 import com.record.modules.reminder.mapper.NotificationDeliveryMapper;
 import com.record.modules.reminder.mapper.NotificationMapper;
 import com.record.modules.reminder.mapper.ReminderPlanMapper;
-import com.record.modules.reminder.mapper.UserNotifySettingMapper;
 import com.record.modules.reminder.model.dto.ReminderSettingRequest;
 import com.record.modules.reminder.model.entity.Notification;
 import com.record.modules.reminder.model.entity.NotificationDelivery;
 import com.record.modules.reminder.model.entity.ReminderPlan;
-import com.record.modules.reminder.model.entity.UserNotifySetting;
 import com.record.modules.reminder.model.vo.NotificationVO;
 import com.record.modules.reminder.model.vo.ReminderSettingVO;
 import com.record.modules.reminder.service.NotificationStreamService;
 import com.record.modules.reminder.service.ReminderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,13 +32,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 提醒服务实现（提醒中心 v2）。
+ * 提醒服务实现。
  *
- * <p>微信订阅消息/公众号模板消息通道已随 D6 下线；新模型 = 提醒计划（biz_reminder_plan）
- * → 站内通知（biz_notification，H5 消息中心直接消费）→ 通道投递（biz_notification_delivery，
- * 一期只投 INBOX，后续可扩 EMAIL/APP_PUSH）。</p>
+ * <p>提醒计划（biz_reminder_plan）→ 站内通知（biz_notification，H5 通知中心直接消费）
+ * → 通道投递（biz_notification_delivery，当前只投 INBOX，后续可扩 EMAIL/APP_PUSH）。</p>
  *
- * <p>三类提醒的固定时点由 ReminderScheduler 调度：
+ * <p>两类提醒的固定时点由 ReminderScheduler 调度：
  * 日记 22:00 / 纪念日 08:05。
  * 本实现幂等：同一 账号×业务类型×业务日期×目标 的通知只会创建一次。</p>
  */
@@ -59,10 +53,8 @@ public class ReminderServiceImpl implements ReminderService {
     private final ReminderPlanMapper reminderPlanMapper;
     private final NotificationMapper notificationMapper;
     private final NotificationDeliveryMapper notificationDeliveryMapper;
-    private final UserNotifySettingMapper userNotifySettingMapper;
     private final DiaryMapper diaryMapper;
     private final MemorialDayMapper memorialDayMapper;
-    private final ApplicationEventPublisher eventPublisher;
     private final NotificationStreamService notificationStreamService;
 
     // ==================== 设置 ====================
@@ -283,41 +275,6 @@ public class ReminderServiceImpl implements ReminderService {
         notificationDeliveryMapper.insert(delivery);
         log.info("[notification] account={} type={} target={} 已创建站内通知",
                 accountId, businessType, targetId);
-
-        // IM 通道：账号配置了 webhook 才追加一条投递记录，事务提交后异步发送
-        dispatchWebhook(accountId, notification);
-    }
-
-    /**
-     * 若账号启用了 IM 机器人通道，写一条 PENDING 投递记录并发布事件。
-     * <p>发送在事务提交后异步进行（{@code WebhookNotifyListener}）；
-     * 发送失败只回写该投递记录状态，不影响站内信主链路。</p>
-     */
-    private void dispatchWebhook(Long accountId, Notification notification) {
-        UserNotifySetting setting = userNotifySettingMapper.selectOne(
-                new LambdaQueryWrapper<UserNotifySetting>().eq(UserNotifySetting::getAccountId, accountId));
-        if (setting == null
-                || !Boolean.TRUE.equals(setting.getEnabled())
-                || setting.getWebhookType() == null
-                || setting.getWebhookType() == WebhookType.OFF
-                || setting.getWebhookUrl() == null
-                || setting.getWebhookUrl().isBlank()) {
-            return;
-        }
-
-        NotificationDelivery webhookDelivery = new NotificationDelivery();
-        webhookDelivery.setNotificationId(notification.getId());
-        webhookDelivery.setChannel(NotificationChannel.WEBHOOK);
-        webhookDelivery.setStatus(DeliveryStatus.PENDING);
-        webhookDelivery.setAttemptCount(0);
-        notificationDeliveryMapper.insert(webhookDelivery);
-
-        eventPublisher.publishEvent(new WebhookNotifyEvent(
-                webhookDelivery.getId(),
-                setting.getWebhookType(),
-                setting.getWebhookUrl(),
-                notification.getTitle(),
-                notification.getContent()));
     }
 
     private List<ReminderPlan> listEnabledPlans(ReminderBusinessType type) {

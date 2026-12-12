@@ -384,9 +384,8 @@ select {
   display: flex;
   gap: 10px;
   align-items: center;
-  height: 64px;
+  height: 60px;
   padding: 0 18px;
-  border-bottom: 1px solid var(--lr-rail-line);
   overflow: hidden;
 }
 
@@ -543,7 +542,8 @@ select {
   align-items: center;
   height: 60px;
   padding: 0 20px;
-  background: var(--lr-glass);
+  /* 与侧栏/页签同一纸面色 */
+  background: var(--lr-rail-bg);
   border-bottom: 1px solid var(--lr-line);
   backdrop-filter: blur(12px);
 }
@@ -645,6 +645,8 @@ select {
   color: var(--lr-ink-2);
   white-space: nowrap;
   cursor: pointer;
+  background: var(--lr-surface);
+  border: 1px solid var(--lr-line);
   border-radius: 7px;
 }
 
@@ -656,6 +658,7 @@ select {
   font-weight: 500;
   color: var(--lr-primary);
   background: var(--lr-primary-soft);
+  border-color: var(--lr-primary);
 }
 
 .lr-tag-close {

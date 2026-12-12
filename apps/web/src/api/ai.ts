@@ -1,15 +1,11 @@
 import { agentRequest } from '@/api/request';
 import { AGENT_BASE_URL } from '@/config/env';
-import { ossUrl } from '@/utils/oss';
 import type { Pagination } from '@/types/api';
 import type {
   AiCardFrame,
   AiConversationMessage,
   AiConversationSummary,
   AiToolFrame,
-  BillAnalysisHistoryItem,
-  BillAnalysisPayload,
-  BillAnalysisResult,
   Id,
   LifeReportHistoryItem,
   LifeReportPayload,
@@ -50,34 +46,6 @@ export function renameAiConversation(conversationId: string, title: string) {
     url: `/ai/conversations/${conversationId}`,
     method: 'PUT',
     data: { title },
-  });
-}
-
-// ==================== 账单分析 ====================
-
-/** 发起账单分析（同步接口，3~10s，调用方需 loading 态） */
-export function requestBillAnalysis(payload: BillAnalysisPayload) {
-  return agentRequest<BillAnalysisResult>({
-    url: '/ai/bill-analysis',
-    method: 'POST',
-    data: payload,
-  });
-}
-
-/** 账单分析历史（倒序分页） */
-export function fetchBillAnalysisHistory(params?: { current?: number; size?: number }) {
-  const query = `current=${params?.current ?? 1}&size=${params?.size ?? 10}`;
-  return agentRequest<Pagination<BillAnalysisHistoryItem>>({
-    url: `/ai/bill-analysis/history?${query}`,
-    method: 'GET',
-  });
-}
-
-/** 账单分析历史详情（按 id，返回完整分析结果） */
-export function fetchBillAnalysisDetail(id: Id) {
-  return agentRequest<BillAnalysisResult>({
-    url: `/ai/bill-analysis/${id}`,
-    method: 'GET',
   });
 }
 
@@ -274,7 +242,7 @@ export function streamAiChat(options: StreamAiChatOptions): StreamController {
           if (event === 'ai_card') {
             try {
               const card = JSON.parse(dataText) as AiCardFrame;
-              if (card && (card.kind === 'bill' || card.kind === 'diary')) {
+              if (card && card.kind === 'diary') {
                 options.onAiCard?.(card);
               }
             } catch {
@@ -393,7 +361,7 @@ export function streamAiRewrite(options: StreamAiRewriteOptions): StreamControll
 
 /** AI 推荐标签载荷 */
 export interface AiTagSuggestPayload {
-  /** 1=日记 2=记账（对齐 TagModule） */
+  /** 1=日记（对齐 TagModule） */
   moduleType: number;
   /** 用户已有标签，AI 会避开重复 */
   existingTags?: string[];
@@ -510,26 +478,4 @@ export function testAiProvider(params: {
     reply: string | null;
     error: string | null;
   }>({ url: '/ai/providers/test', method: 'POST', data: params });
-}
-
-// ==================== 拍照 OCR 记账 ====================
-
-export interface AiBillVisionResult {
-  ok: boolean;
-  amount?: number | null;
-  direction?: 'expense' | 'income' | null;
-  categoryName?: string | null;
-  entryDateHint?: string | null;
-  remark?: string | null;
-  ambiguities?: string[];
-}
-
-/** 拍照识别账单：传 OSS 相对路径（内部拼完整 URL 发给 agent） */
-export function parseBillImage(imagePath: string) {
-  const imageUrl = /^https?:\/\//.test(imagePath) ? imagePath : ossUrl(imagePath);
-  return agentRequest<AiBillVisionResult>({
-    url: '/ai/vision/parse-bill',
-    method: 'POST',
-    data: { imageUrl },
-  });
 }

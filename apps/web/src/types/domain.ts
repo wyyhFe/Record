@@ -193,65 +193,9 @@ export interface DiaryComment {
   createdAt: string;
 }
 
-// ==================== 记账 ====================
-
-/** 账本 */
-export interface LedgerBook {
-  id: Id;
-  name: string;
-  description?: string;
-  /** 累计笔数（账本管理页统计） */
-  entryCount?: number;
-  /** 本月支出金额（账本管理页统计） */
-  monthExpense?: number;
-}
-
-/** 记账流水（type：1=收入 2=支出） */
-export interface LedgerEntry {
-  id: Id;
-  bookId?: Id;
-  type: number;
-  amount: number;
-  entryDate: string;
-  remark?: string;
-  imagePath?: string;
-  tagIds?: Id[];
-  tags?: Array<{ id: Id; name: string; color?: string }>;
-}
-
-/** 记账流水请求体 */
-export interface LedgerEntryPayload {
-  bookId: Id;
-  type: number;
-  amount: number;
-  entryDate: string;
-  remark?: string;
-  imagePath?: string;
-  tagIds?: Id[];
-}
-
-/** 区间统计（周/月/年共用） */
-export interface PeriodStatistics {
-  startDate: string;
-  endDate: string;
-  type: number;
-  totalAmount: number;
-  dailyAverage: number;
-  previousTotal: number;
-  balance: number;
-  dailyTrend: Array<{ date: string; amount: number }>;
-  categories: Array<{ tagId?: Id; tagName: string; amount: number; ratio: number }>;
-}
-
-/** 年度标签统计 */
-export interface LedgerYearStatistics {
-  year: number;
-  items: Array<{ tagId: Id; tagName?: string; amount: number; ratio: number }>;
-}
-
 // ==================== 标签 ====================
 
-/** 用户标签（moduleType：1=日记 2=记账；ledgerType：1=支出 2=收入） */
+/** 用户标签（moduleType：1=日记） */
 export interface TagItem {
   id: Id;
   templateId?: Id;
@@ -259,7 +203,6 @@ export interface TagItem {
   color?: string;
   icon?: string;
   moduleType: number;
-  ledgerType?: number;
 }
 
 // ==================== 打卡 ====================
@@ -414,7 +357,7 @@ export interface CalendarDayDetail {
 
 export interface RecycleBinItem {
   id: Id;
-  /** 1=日记 2=记账流水 */
+  /** 1=日记 */
   resourceType: number;
   resourceId: Id;
   deletedAt: string;
@@ -425,11 +368,9 @@ export interface RecycleBinItem {
 
 // ==================== 提醒 ====================
 
-/** 提醒设置（四开关，v2） */
+/** 提醒设置（两开关，v2） */
 export interface ReminderSetting {
   diaryReminderEnabled: boolean;
-  ledgerDailyReminderEnabled: boolean;
-  ledgerMonthlyReminderEnabled: boolean;
   memorialReminderEnabled: boolean;
 }
 
@@ -485,9 +426,9 @@ export interface AiToolFrame {
 
 /** AI 确认卡载荷帧（契约 §6.1.2 两段式：解析型工具 → 前端确认卡 → 用户确认走 REST） */
 export interface AiCardFrame {
-  /** 卡种类：bill=记账意图确认卡 / diary=日记草稿卡 */
-  kind: 'bill' | 'diary';
-  /** 卡载荷：bill 对齐 AiBillIntent / diary 对齐 AiDiaryDraft（@/types/ai） */
+  /** 卡种类：diary=日记草稿卡 */
+  kind: 'diary';
+  /** 卡载荷：diary 对齐 AiDiaryDraft（@/types/ai） */
   payload: Record<string, unknown>;
 }
 
@@ -503,13 +444,6 @@ export interface StreamAiChatOptions {
   onAiCard?: (frame: AiCardFrame) => void;
   onDone?: () => void;
   onError?: (message: string) => void;
-}
-
-/** 账单分析 */
-export interface BillAnalysisPayload {
-  year?: number;
-  month?: number;
-  bookId?: Id;
 }
 
 // ==================== 生活周报 / 月报 ====================
@@ -534,7 +468,6 @@ export interface LifeReportResult {
   summary: string;
   highlights?: string[];
   moodTrend?: string;
-  spendingInsight?: string;
   checkinInsight?: string;
   nextAdvice?: string;
   diaryCount?: number;
@@ -553,37 +486,4 @@ export interface LifeReportHistoryItem {
   title: string;
   summary: string;
   createdAt?: string;
-}
-
-export interface BillAnalysisCategory {
-  name: string;
-  amount: number;
-  ratio?: number;
-}
-
-export interface BillAnalysisResult {
-  id?: Id;
-  startDate?: string;
-  endDate?: string;
-  bookId?: Id;
-  bookName?: string;
-  entryCount?: number;
-  totalIncome?: number;
-  totalExpense?: number;
-  balance?: number;
-  expenseCategories?: BillAnalysisCategory[];
-  incomeCategories?: BillAnalysisCategory[];
-  summary: string;
-  observations?: string[];
-  risks?: string[];
-  suggestions?: string[];
-  createdAt?: string;
-}
-
-export interface BillAnalysisHistoryItem {
-  id: Id;
-  summary: string;
-  /** 补充问题（后端 BillAnalysisHistoryVO.question） */
-  question?: string;
-  createdAt: string;
 }

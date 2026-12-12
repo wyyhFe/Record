@@ -15,7 +15,6 @@
   "summary": "一段 80-150 字的总体回顾",
   "highlights": ["2-4 条这段时间值得记住的具体片段，每条 20-40 字"],
   "moodTrend": "情绪观察，30-60 字；数据不足可为 null",
-  "spendingInsight": "消费/记账观察，30-60 字；无数据为 null",
   "checkinInsight": "打卡坚持情况观察，30-60 字；无数据为 null",
   "nextAdvice": "接下来的一条具体建议，30-60 字"
 }

@@ -238,13 +238,17 @@ class ToolResult:
     data: dict            # 结构化结果，供 LLM 组织最终回答
 ```
 
+
+> **2026-12-12 更新**：记账功能已下线，`query_bill_summary` / `parse_bill_intent` 两个工具及其 Java 内部接口
+> （`/internal/ledger/*`）已随功能移除，下表对应行仅作历史契约留档；当前工具仅保留 `draft_diary`。
+
 | 工具名               | 批次 | 类型 | 入参 schema                                                                                                                      | 出参（ToolResult.data）                                                                                                                |
 | -------------------- | ---- | ---- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `query_bill_summary` | B2   | 只读 | `{userId: int, startDate: "YYYY-MM-DD", endDate: "YYYY-MM-DD", categoryId?: int, keyword?: string, limit?: int(默认50,最大200)}` | `{totalIncome, totalExpense, entries: [{id, entryDate, amount, direction, categoryId, categoryName, remark}], count}`                  |
 | `parse_bill_intent`  | B3   | 解析 | `{text: str}`（用户原话，如"午饭花了 32"）                                                                                       | `{ok, amount?, direction? ("expense"/"income"), categoryName?, entryDateHint? ("YYYY-MM-DD"或相对描述), remark?, ambiguities?: [str]}` |
 | `draft_diary`        | B3   | 解析 | `{text: str}`（用户口语，如"和朋友爬山，累但开心"）                                                                              | `{title, body, suggestedTags?: [str], moodHint?: str}`                                                                                 |
 
-实现依据（现状，勿另起炉灶）：
+实现依据（历史留档；ledger 相关已于 2026-12-12 随记账下线移除，现仅剩 `draft_diary` 走本地规则解析）：
 
 - 查账走 Java 内部接口 `GET /internal/ledger/range-entries`（`apps/server/.../internal/InternalLedgerController.java:37`，
   参数 `userId/bookId?/startDate/endDate/limit?`，返回 `List<LedgerEntryVO>`）；

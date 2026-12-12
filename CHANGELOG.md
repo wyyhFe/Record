@@ -2,32 +2,6 @@
 
 All notable changes to lifeRecord are documented in this file.
 
-# [v1.4.0](https://github.com/wyyhFe/Record/compare/v1.3.0...v1.4.0) (2026-12-12)
-
-## ✨ New Features
-- [`b173b64`](https://github.com/wyyhFe/Record/commit/b173b64)  feat(web): 接入 PWA、vueuse 轮子库与公开主页免登链路 
-- [`bc01d7a`](https://github.com/wyyhFe/Record/commit/bc01d7a)  feat(web): 搭建 Capacitor Android 壳工程与平台抽象层 
-- [`4771a76`](https://github.com/wyyhFe/Record/commit/4771a76)  feat(weather): 写日记定位后自动填充当前天气 
-- [`d519c85`](https://github.com/wyyhFe/Record/commit/d519c85)  feat(reminder): 提醒送达 IM 机器人 webhook + App 本地通知 
-- [`09175f8`](https://github.com/wyyhFe/Record/commit/09175f8)  feat(diary): 足迹地图 —— 按日记坐标在地图聚合展示 
-- [`15335ca`](https://github.com/wyyhFe/Record/commit/15335ca)  feat(report): 生活周报/月报 —— 跨模块聚合 + AI 生成 
-- [`bf20acd`](https://github.com/wyyhFe/Record/commit/bf20acd)  feat(ai): 语音输入 + 拍照 OCR 记账 
-- [`ab2575a`](https://github.com/wyyhFe/Record/commit/ab2575a)  feat(admin): 双形态后台重构、站点配置与菜单搜索 
-- [`c16315d`](https://github.com/wyyhFe/Record/commit/c16315d)  feat(admin): 样式优化，表格高度约束 + 页签文案修复 
-- [`2aa6bb3`](https://github.com/wyyhFe/Record/commit/2aa6bb3)  feat(admin): 站内通知改为 SSE 推送，断线自动退回轮询 
-- [`2fa6be5`](https://github.com/wyyhFe/Record/commit/2fa6be5)  feat(admin): 日记改用 Markdown 编辑与渲染 
-- [`b075675`](https://github.com/wyyhFe/Record/commit/b075675)  feat(admin): 抽出 LrTable 统一表格块并清掉页面说明文案 
-- [`b18f198`](https://github.com/wyyhFe/Record/commit/b18f198)  feat(admin): 日记编写改成独立页面，C 端与管理台共用 
-- [`b1eff55`](https://github.com/wyyhFe/Record/commit/b1eff55)  feat(admin): 打卡/记账/纪念日改成独立编辑页 
-- [`322f6b4`](https://github.com/wyyhFe/Record/commit/322f6b4)  feat(admin): C 端补齐 AI 对话 / 足迹地图 / 消息中心 
-- [`acb27c7`](https://github.com/wyyhFe/Record/commit/acb27c7)  feat: 重构 C 端足迹地图并优化前台外壳与阅读体验 
-- [`aac02c9`](https://github.com/wyyhFe/Record/commit/aac02c9)  feat: 个人信息改头像下拉弹窗，登录设备补齐设备标识与 IP/UA 溯源 
-- [`91120d0`](https://github.com/wyyhFe/Record/commit/91120d0)  feat: 时间线光束、登录设备溯源与 Markdown 编辑器接入 kit 
-
-## 🐛 Bug Fixes
-- [`2b267bf`](https://github.com/wyyhFe/Record/commit/2b267bf)  fix(admin): 足迹地图初始化崩溃 
-- [`78332e2`](https://github.com/wyyhFe/Record/commit/78332e2)  fix(web): 修账号绑定入口跳转并替换安全页假数据
-
 # [v1.3.0](https://github.com/wyyhFe/Record/compare/v1.2.0...v1.3.0) (2026-12-07)
 
 ## ✨ New Features

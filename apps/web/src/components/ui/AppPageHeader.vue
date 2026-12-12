@@ -4,7 +4,7 @@ import LineIcon from '@/components/ui/LineIcon.vue'
 /**
  * 页面顶部标题栏（统一形态）：
  * 左标题 + 可选副标题，右侧动作区（默认插槽）。
- * 用于所有 tab 页（首页/日记/打卡/记账/我的）与二级页（可带返回）。
+ * 用于所有 tab 页（首页/日记/打卡/我的）与二级页（可带返回）。
  */
 defineProps<{
   title: string

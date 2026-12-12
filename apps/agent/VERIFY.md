@@ -13,7 +13,7 @@
 ```dotenv
 # 解密已有 biz_ai_* 供应商密钥（AES-256-GCM，与 Java 侧字节兼容）
 APP_AI_PROVIDER_KEK=<任意 ≥32 字节随机串>
-# Java ↔ Python 内部账本接口鉴权（内部账单分析跨域读取用）
+# Java ↔ Python 内部报表接口鉴权（生活报告跨域读取用）
 INTERNAL_TOKEN=<任意随机串>
 ```
 
@@ -44,15 +44,6 @@ OpenAPI：`http://localhost:18100/agent/docs`（应含 /agent/ai/_、/agent/know
 - [ ] 发送消息 → SSE 流式返回（增量渲染）
 - [ ] 切换会话后上下文记忆连贯（Redis 会话记忆，TTL 7 天）
 - [ ] 日记润写三档：润色 / 扩写 / 缩写
-
----
-
-## 3. 账单分析（顺手回归月份选择器 bug）
-
-- [ ] 选一个**有账单数据的月份**跑分析 → 支出/收入分类占比 + AI 总结正常返回
-- [ ] **重点回归**：月份选择器现在真正生效（原 Java 只认 startDate/endDate，`{year,month}` 被忽略；
-      Python 版两者都收，year/month 优先）
-- [ ] 历史分析记录可翻页查看
 
 ---
 

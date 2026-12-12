@@ -39,7 +39,6 @@ class LifeReportResponse(BaseModel):
     summary: str
     highlights: list[str] = []
     mood_trend: str | None = Field(default=None, alias="moodTrend")
-    spending_insight: str | None = Field(default=None, alias="spendingInsight")
     checkin_insight: str | None = Field(default=None, alias="checkinInsight")
     next_advice: str | None = Field(default=None, alias="nextAdvice")
     diary_count: int = Field(default=0, alias="diaryCount")

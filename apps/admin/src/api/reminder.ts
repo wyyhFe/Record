@@ -14,8 +14,6 @@ export type NotificationVO = {
 
 export type ReminderSettingsVO = {
   diaryReminderEnabled?: boolean;
-  ledgerDailyReminderEnabled?: boolean;
-  ledgerMonthlyReminderEnabled?: boolean;
   memorialReminderEnabled?: boolean;
 };
 
@@ -73,7 +71,7 @@ export const saveReminderSettings = (data: ReminderSettingsVO) => {
 };
 
 export const triggerMyReminder = (
-  scene: "diary" | "ledger" | "monthly" | "memorial"
+  scene: "diary" | "memorial"
 ) => {
   return http.request<ApiResult<any>>("post", `/reminders/trigger/${scene}`);
 };

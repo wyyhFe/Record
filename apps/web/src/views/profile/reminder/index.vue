@@ -18,8 +18,6 @@ import type { NotifySetting, ReminderSetting } from '@/types/domain'
 
 const settings = reactive<ReminderSetting>({
   diaryReminderEnabled: true,
-  ledgerDailyReminderEnabled: true,
-  ledgerMonthlyReminderEnabled: true,
   memorialReminderEnabled: true
 })
 
@@ -35,8 +33,6 @@ const testing = ref(false)
 
 const items = [
   { key: 'diaryReminderEnabled', label: '每日日记提醒', desc: '每晚 22:00，当天没写日记时提醒' },
-  { key: 'ledgerDailyReminderEnabled', label: '每日记账提醒', desc: '每晚 20:30，当天没记账时提醒' },
-  { key: 'ledgerMonthlyReminderEnabled', label: '月度账单提醒', desc: '每月末 21:00，按账本生成月报' },
   { key: 'memorialReminderEnabled', label: '纪念日提醒', desc: '当天 08:05 提醒重要日子' }
 ] as const
 

@@ -30,9 +30,6 @@ const error = ref("");
 const diaryCount = computed(
   () => rows.value.filter(row => Number(row.resourceType) === 1).length
 );
-const ledgerCount = computed(
-  () => rows.value.filter(row => Number(row.resourceType) === 2).length
-);
 
 async function load() {
   if (!accountId.value) {
@@ -107,7 +104,7 @@ onMounted(load);
           <LrAccountSelect v-model="accountId" />
           <span class="lr-toolbar-spacer" />
           <span class="lr-muted lr-num" style="font-size: 12px">
-            日记 {{ diaryCount }} · 流水 {{ ledgerCount }}
+            日记 {{ diaryCount }}
           </span>
           <el-button :icon="Refresh" :loading="loading" @click="load">
             刷新
@@ -117,7 +114,7 @@ onMounted(load);
         <template #empty>
           <LrEmpty
             title="回收站是空的"
-            description="被删除的日记与流水会先来到这里，再决定恢复还是彻底删除。"
+            description="被删除的日记会先来到这里，再决定恢复还是彻底删除。"
           />
         </template>
         <el-table-column label="类型" width="100">
@@ -125,12 +122,8 @@ onMounted(load);
             <span
               class="lr-chip"
               :style="{
-                '--chip-color':
-                  Number(row.resourceType) === 1 ? '#4f46e5' : '#10b981',
-                '--chip-bg':
-                  Number(row.resourceType) === 1
-                    ? 'rgb(79 70 229 / 10%)'
-                    : 'rgb(16 185 129 / 10%)'
+                '--chip-color': '#4f46e5',
+                '--chip-bg': 'rgb(79 70 229 / 10%)'
               }"
             >
               {{ resourceLabel(row.resourceType) }}

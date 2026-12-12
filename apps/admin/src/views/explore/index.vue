@@ -20,7 +20,7 @@ const userStore = useUserStoreHook();
 const welcome = "Hello 👋 我是";
 const exploreTitle = "把日子过成可以回看的样子。";
 const exploreSubtitle =
-  "日记、记账、打卡、纪念日与知识库，一处归档，长期可查。记录不是为了证明什么，只是让时间有迹可循。";
+  "日记、打卡、纪念日与知识库，一处归档，长期可查。记录不是为了证明什么，只是让时间有迹可循。";
 const exploreQuote = "岁月漫长，然而值得等待。";
 const exploreFooterMeta = "Life Record · 个人生活记录系统";
 
@@ -110,12 +110,6 @@ const MODULES = [
     icon: "ep:notebook",
     color: "#4f46e5",
     desc: "文字、图片、心情与足迹，按日期归档。"
-  },
-  {
-    name: "记账",
-    icon: "ep:wallet",
-    color: "#10b981",
-    desc: "多账本、标签与月度统计，看清钱去了哪里。"
   },
   {
     name: "打卡",

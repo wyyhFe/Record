@@ -1,7 +1,6 @@
 /** 模块色：与 H5 设计 token 对齐，管理台只把它当细标识使用。 */
 export const MODULE_COLORS: Record<string, string> = {
   diary: "#4f46e5",
-  ledger: "#10b981",
   checkin: "#f59e0b",
   memorial: "#ec4899",
   knowledge: "#0ea5e9",
@@ -13,7 +12,6 @@ export const MODULE_COLORS: Record<string, string> = {
 
 export const MODULE_LABELS: Record<string, string> = {
   diary: "日记",
-  ledger: "记账",
   checkin: "打卡",
   memorial: "纪念日",
   knowledge: "知识库",
@@ -27,7 +25,6 @@ export const MODULE_LABELS: Record<string, string> = {
 export function moduleKeyOf(path?: string): string {
   if (!path) return "home";
   if (path.startsWith("/diary")) return "diary";
-  if (path.startsWith("/ledger")) return "ledger";
   if (path.startsWith("/checkin")) return "checkin";
   if (path.startsWith("/memorial")) return "memorial";
   if (path.startsWith("/knowledge")) return "knowledge";

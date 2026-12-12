@@ -189,7 +189,7 @@ public class SystemMenuBootstrap implements ApplicationRunner {
             return false;
         }
         return menuName.startsWith("Diary") || menuName.startsWith("Checkin")
-                || menuName.startsWith("Memorial") || menuName.startsWith("Ledger")
+                || menuName.startsWith("Memorial")
                 || (menuName.startsWith("Knowledge") && !"KnowledgeRag".equals(menuName));
     }
 
@@ -249,8 +249,6 @@ public class SystemMenuBootstrap implements ApplicationRunner {
                 "今天", "ep:sunny", 1, "user", "user"));
         DEFINITIONS.add(page(101, "MeDiary", null, "/me/diary", "user-center/diary/index",
                 "日记", "ep:notebook", 2, "user", "user"));
-        DEFINITIONS.add(page(102, "MeLedger", null, "/me/ledger", "user-center/ledger/index",
-                "记账", "ep:wallet", 3, "user", "user"));
         DEFINITIONS.add(page(103, "MeCheckin", null, "/me/checkin", "user-center/checkin/index",
                 "打卡", "ep:checked", 4, "user", "user"));
         DEFINITIONS.add(page(104, "MeMemorial", null, "/me/memorial", "user-center/memorial/index",
@@ -300,12 +298,6 @@ public class SystemMenuBootstrap implements ApplicationRunner {
         DEFINITIONS.add(button(73, "memorial:create", "MemorialList", "新建纪念日", 1, "admin", "editor"));
         DEFINITIONS.add(button(74, "memorial:update", "MemorialList", "编辑纪念日", 2, "admin", "editor"));
         DEFINITIONS.add(button(75, "memorial:delete", "MemorialList", "删除纪念日", 3, "admin", "editor"));
-
-        // ===== 按钮权限：记账 =====
-        DEFINITIONS.add(button(76, "ledger:entry:create", "LedgerList", "新建流水", 1, "admin", "editor"));
-        DEFINITIONS.add(button(77, "ledger:entry:update", "LedgerList", "编辑流水", 2, "admin", "editor"));
-        DEFINITIONS.add(button(78, "ledger:entry:delete", "LedgerList", "删除流水", 3, "admin", "editor"));
-        DEFINITIONS.add(button(79, "ledger:book:create", "LedgerBooks", "新建账本", 1, "admin", "editor"));
 
         // ===== 按钮权限：知识库 =====
         DEFINITIONS.add(button(80, "knowledge:base:create", "KnowledgeList", "新建知识库", 1, "admin", "editor"));

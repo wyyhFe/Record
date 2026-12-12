@@ -1,6 +1,6 @@
 # apps/web — H5 用户端
 
-> Vue 3.5 · Vite 7 · Vant 4 · TypeScript。移动端 H5（记账/日记/打卡/纪念日/AI 助手/知识库）。
+> Vue 3.5 · Vite 7 · Vant 4 · TypeScript。移动端 H5（日记/打卡/纪念日/AI 助手/知识库）。
 
 ## 快速开始
 
@@ -20,12 +20,11 @@ apps/web/src/
 ├── api/               # 请求封装层（request.ts 封装 + 每域一个模块）
 │   ├── request.ts     # axios 实例 / token 注入 / 统一错误
 │   ├── ai.ts          # AI（streamAiChat + parseSseBuffer SSE 解析）
-│   └── diary.ts / ledger.ts / checkin.ts / memorial.ts / tag.ts / …（每域一个）
+│   └── diary.ts / checkin.ts / memorial.ts / tag.ts / …（每域一个）
 ├── views/             # 页面（按业务域分包）
 │   ├── home/          # 首页（自己的 header）
-│   ├── ai/            # AI 助手（聊天/会话抽屉/模型设置/账单分析详情）
+│   ├── ai/            # AI 助手（聊天/会话抽屉/模型设置）
 │   ├── diary/         # 日记（列表/编辑/详情）
-│   ├── ledger/        # 账本（月度/账单）
 │   ├── checkin/       # 打卡
 │   ├── memorial/      # 纪念日
 │   ├── memory/        # 那年今日
@@ -34,8 +33,8 @@ apps/web/src/
 │   ├── profile/       # 我的（资料/编辑/标签/名片/回收站/提醒/绑定/设备）
 │   ├── account/       # 账号安全
 │   └── auth/          # 登录（手机号/GitHub OAuth 回调）
-├── components/        # 组件（ai/ ledger/ ui/ 三个域）
-├── composables/       # useAsyncTask / useDailyInfo / useGreeting / useLedgerSheet / usePaging
+├── components/        # 组件（ai/ ui/ 两个域）
+├── composables/       # useAsyncTask / useDailyInfo / useGreeting / usePaging
 ├── stores/            # Pinia（auth.ts）
 ├── router/            # 路由
 ├── styles/            # 设计 token（app.css：--tint-indigo 等色板/圆角/阴影）

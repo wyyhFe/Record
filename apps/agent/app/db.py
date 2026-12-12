@@ -1,6 +1,6 @@
 """SQLAlchemy 引擎与会话（AI 域表）。
 
-agent 只管 AI 域表（ai_* / knowledge_*）；业务表（ledger 等）归 Java 写，
+agent 只管 AI 域表（ai_* / knowledge_*）；业务表（diary/checkin 等）归 Java 写，
 agent 如需写业务表必须走 Java internal 接口，绝不直插。
 """
 

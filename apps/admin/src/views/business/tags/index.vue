@@ -30,8 +30,7 @@ const userTags = ref<TagVO[]>([]);
 const templates = ref<TagVO[]>([]);
 const loading = ref(false);
 
-const MODULE_LABELS: Record<number, string> = { 1: "日记", 2: "记账" };
-const LEDGER_LABELS: Record<number, string> = { 1: "支出", 2: "收入" };
+const MODULE_LABELS: Record<number, string> = { 1: "日记" };
 
 const visibleTemplates = computed(() =>
   templates.value.filter(
@@ -68,8 +67,7 @@ const form = reactive({
   id: "" as string | number,
   name: "",
   color: "#4f46e5",
-  moduleType: 1 as number,
-  ledgerType: 1 as number
+  moduleType: 1 as number
 });
 
 function openCreate() {
@@ -78,7 +76,6 @@ function openCreate() {
   form.name = "";
   form.color = "#4f46e5";
   form.moduleType = 1;
-  form.ledgerType = 1;
   dialogVisible.value = true;
 }
 
@@ -88,7 +85,6 @@ function openEdit(tag: any) {
   form.name = tag.name;
   form.color = tag.color || "#4f46e5";
   form.moduleType = tag.moduleType ?? 1;
-  form.ledgerType = tag.ledgerType ?? 1;
   dialogVisible.value = true;
 }
 
@@ -102,14 +98,12 @@ async function save() {
     const res = isEdit.value
       ? await updateAdminTag(accountId.value, form.id, {
           name: form.name.trim(),
-          color: form.color,
-          ledgerType: form.moduleType === 2 ? form.ledgerType : undefined
+          color: form.color
         })
       : await createAdminTag(accountId.value, {
           name: form.name.trim(),
           color: form.color,
-          moduleType: form.moduleType,
-          ledgerType: form.moduleType === 2 ? form.ledgerType : undefined
+          moduleType: form.moduleType
         });
     if (res.code === 0) {
       message(isEdit.value ? "标签已更新" : "标签已创建", { type: "success" });
@@ -157,11 +151,7 @@ async function remove(tag: any) {
 }
 
 function moduleText(tag: any) {
-  const module = MODULE_LABELS[tag.moduleType ?? 1] ?? "—";
-  if (tag.moduleType === 2) {
-    return `${module} · ${LEDGER_LABELS[tag.ledgerType ?? 1] ?? "支出"}`;
-  }
-  return module;
+  return MODULE_LABELS[tag.moduleType ?? 1] ?? "—";
 }
 </script>
 
@@ -181,7 +171,6 @@ function moduleText(tag: any) {
           style="width: 130px"
         >
           <el-option label="日记" :value="1" />
-          <el-option label="记账" :value="2" />
         </el-select>
         <span class="lr-toolbar-spacer" />
         <el-button
@@ -306,13 +295,6 @@ function moduleText(tag: any) {
               style="width: 100%"
             >
               <el-option label="日记" :value="1" />
-              <el-option label="记账" :value="2" />
-            </el-select>
-          </el-form-item>
-          <el-form-item v-if="form.moduleType === 2" label="收支">
-            <el-select v-model="form.ledgerType" style="width: 100%">
-              <el-option label="支出" :value="1" />
-              <el-option label="收入" :value="2" />
             </el-select>
           </el-form-item>
         </div>

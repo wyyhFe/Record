@@ -92,7 +92,6 @@ public class AuthServiceImpl implements AuthService {
     /** 幽灵收养前统计业务写入的表（D12；表随 V1 建于新库，列名 account_id）。 */
     private static final List<String> BUSINESS_WRITE_TABLES = List.of(
             "biz_diary",
-            "biz_ledger_entry",
             "biz_checkin_record",
             "biz_memorial_day",
             "biz_knowledge_base"

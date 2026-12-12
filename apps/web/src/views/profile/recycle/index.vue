@@ -74,7 +74,7 @@ onMounted(load)
       v-else-if="items.length === 0"
       emoji="🗑️"
       title="回收站是空的"
-      description="日记和记账流水删除后会在这里保留一段时间"
+      description="日记删除后会在这里保留一段时间"
     />
 
     <div v-else class="mt-3 flex flex-col gap-3 pb-8">

@@ -40,6 +40,7 @@ public class UserTag extends BaseEntity {
     @Schema(description = "所属模块", example = "DIARY")
     private TagModuleType moduleType;
 
-    @Schema(description = "记账标签类型，仅 LEDGER 模块使用", example = "EXPENSE")
+    /** 记账标签类型。记账已下线，仅保留字段用于历史数据过滤（新建标签恒为 null）。 */
+    @Schema(description = "记账标签类型（历史字段）", example = "EXPENSE")
     private LedgerTagType ledgerType;
 }

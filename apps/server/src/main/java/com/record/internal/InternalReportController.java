@@ -20,7 +20,7 @@ import java.util.List;
 /**
  * 服务间内部只读接口：生活周报/月报的数据源（供 Python agent 调用）。
  *
- * <p>与 {@link InternalLedgerController} 同一套安全模型：/internal/** 由
+ * <p>与 {@link InternalTokenInterceptor} 同一套安全模型：/internal/** 由
  * {@link InternalTokenInterceptor} 用 X-Internal-Token 守护，绕过用户 JWT。</p>
  */
 @Tag(name = "Internal", description = "服务间内部只读接口")

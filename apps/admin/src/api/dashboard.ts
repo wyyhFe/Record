@@ -11,19 +11,16 @@ export type DailyActivityVO = {
   date: string;
   diaryCount: number;
   checkinCount: number;
-  ledgerCount: number;
 };
 
 export type DashboardStatsVO = {
   userCount: number;
   diaryCount: number;
   checkinCount: number;
-  ledgerCount: number;
   memorialCount: number;
   knowledgeCount: number;
   todayDiaryCount: number;
   todayCheckinCount: number;
-  todayLedgerCount: number;
   dailyActivity: DailyActivityVO[];
 };
 

@@ -14,15 +14,9 @@ import {
 import AppButton from '@/components/ui/AppButton.vue'
 import AppNavbar from '@/components/ui/AppNavbar.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import SegTabs from '@/components/ui/SegTabs.vue'
 import { TagModule } from '@/constants/enums'
 import type { TagItem } from '@/types/domain'
 import { confirmAction } from '@/utils/dialog'
-
-const moduleOptions = [
-  { label: '日记标签', value: TagModule.DIARY },
-  { label: '记账标签', value: TagModule.LEDGER }
-] as const
 
 const moduleType = ref<number>(TagModule.DIARY)
 const myTags = ref<TagItem[]>([])
@@ -30,8 +24,6 @@ const templates = ref<TagItem[]>([])
 const loading = ref(false)
 const creating = ref(false)
 const newName = ref('')
-/** 记账标签必选收支方向（TagItem.ledgerType 约定：1=支出 2=收入） */
-const newLedgerType = ref<number | null>(null)
 
 // AI 推荐标签
 const aiTags = ref<string[]>([])
@@ -97,21 +89,14 @@ async function onCreate(): Promise<void> {
     showFailToast('请输入标签名')
     return
   }
-  // 记账标签必须指定收支方向（后端 validateLedgerType 强校验）
-  if (moduleType.value === TagModule.LEDGER && newLedgerType.value === null) {
-    showFailToast('请选择收入或支出类型')
-    return
-  }
   try {
     await createTag({
       name: newName.value.trim(),
-      moduleType: moduleType.value,
-      ledgerType: newLedgerType.value ?? undefined
+      moduleType: moduleType.value
     })
     showSuccessToast('已创建')
     creating.value = false
     newName.value = ''
-    newLedgerType.value = null
     await load()
   } catch (error) {
     showFailToast(error instanceof ApiError ? error.message : '创建失败')
@@ -121,7 +106,7 @@ async function onCreate(): Promise<void> {
 async function onDelete(id: string): Promise<void> {
   const ok = await confirmAction({
     title: '删除标签',
-    message: '删除后日记/流水上的该标签也会移除',
+    message: '删除后日记上的该标签也会移除',
     confirmText: '删除',
     danger: true
   })
@@ -135,14 +120,6 @@ async function onDelete(id: string): Promise<void> {
   } catch (error) {
     showFailToast(error instanceof ApiError ? error.message : '删除失败')
   }
-}
-
-function onChangeModule(value: number): void {
-  moduleType.value = value
-  aiTags.value = []
-  // 默认进入/切换模块时自动生成一批推荐标签
-  void load()
-  void onGenerateAiTags()
 }
 
 onMounted(async () => {
@@ -159,8 +136,6 @@ onMounted(async () => {
         <AppButton variant="soft" size="small" @click="creating = true">+ 新建</AppButton>
       </template>
     </AppNavbar>
-
-    <SegTabs :model-value="moduleType" :options="[...moduleOptions]" @update:model-value="onChangeModule" />
 
     <div v-if="loading" class="py-16 text-center text-caption text-ink-3">加载中…</div>
 
@@ -245,28 +220,6 @@ onMounted(async () => {
           maxlength="12"
           placeholder="如：旅行"
         />
-        <!-- 记账标签必选收支方向 -->
-        <div v-if="moduleType === TagModule.LEDGER" class="mt-3">
-          <p class="mb-2 text-caption text-ink-2">类型（必选）</p>
-          <div class="flex gap-2">
-            <button
-              type="button"
-              class="ledger-type-btn"
-              :class="{ 'ledger-type-btn--on': newLedgerType === 1 }"
-              @click="newLedgerType = 1"
-            >
-              支出
-            </button>
-            <button
-              type="button"
-              class="ledger-type-btn"
-              :class="{ 'ledger-type-btn--on': newLedgerType === 2 }"
-              @click="newLedgerType = 2"
-            >
-              收入
-            </button>
-          </div>
-        </div>
         <div class="mt-4 flex gap-3">
           <AppButton variant="ghost" block @click="creating = false">取消</AppButton>
           <AppButton block @click="onCreate">创建</AppButton>
@@ -290,25 +243,5 @@ onMounted(async () => {
 
 .field-input::placeholder {
   color: var(--color-ink-4);
-}
-
-/* 收支方向选择：两个胶囊，选中高亮 */
-.ledger-type-btn {
-  flex: 1;
-  padding: 10px 0;
-  font-size: 14px;
-  color: var(--color-ink-2);
-  background: var(--color-surface-soft);
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
-  outline: none;
-  cursor: pointer;
-}
-
-.ledger-type-btn--on {
-  color: var(--color-primary);
-  font-weight: 600;
-  background: var(--color-surface);
-  border-color: var(--color-primary);
 }
 </style>

@@ -107,7 +107,7 @@ export default [
       }
     ]
   },
-  // 打卡 / 记账 / 纪念日的编写页：同样整页、同样 C 端与管理台共用
+  // 打卡 / 纪念日的编写页：同样整页、同样 C 端与管理台共用
   {
     path: "/entry-page",
     component: Layout,
@@ -127,18 +127,6 @@ export default [
         name: "AdminCheckinEdit",
         component: () => import("@/views/checkin-editor/index.vue"),
         meta: { title: "打卡任务", showLink: false, layout: "admin" }
-      },
-      {
-        path: "/me/ledger/edit",
-        name: "MeLedgerEdit",
-        component: () => import("@/views/ledger-editor/index.vue"),
-        meta: { title: "记一笔", showLink: false, layout: "user" }
-      },
-      {
-        path: "/ledger/edit",
-        name: "AdminLedgerEdit",
-        component: () => import("@/views/ledger-editor/index.vue"),
-        meta: { title: "记一笔", showLink: false, layout: "admin" }
       },
       {
         path: "/me/memorial/edit",

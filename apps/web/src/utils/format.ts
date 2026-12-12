@@ -16,12 +16,6 @@ export function formatAmount(value: number | string | null | undefined, thousand
   return `${int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${dot}`
 }
 
-/** 记账带符号金额：收入 +、支出 - */
-export function formatSignedAmount(value: number | string | null | undefined, type: number): string {
-  const text = formatAmount(value)
-  return type === 1 ? `+${text}` : `-${text}`
-}
-
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** Date → 'YYYY-MM-DD' */

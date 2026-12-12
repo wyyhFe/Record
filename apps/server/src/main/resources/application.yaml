@@ -121,7 +121,6 @@ app:
       - m4v
     allowed-path-prefixes:
       - diary/
-      - ledger/
       - avatar/
 
 alioss:

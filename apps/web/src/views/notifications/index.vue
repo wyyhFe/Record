@@ -19,22 +19,16 @@ import { formatShortDateTime } from '@/utils/format'
 
 const BUSINESS_LABELS: Record<number, string> = {
   [NotificationBusiness.DIARY_DAILY]: '日记提醒',
-  [NotificationBusiness.LEDGER_DAILY]: '记账提醒',
-  [NotificationBusiness.LEDGER_MONTHLY]: '月度账单',
   [NotificationBusiness.MEMORIAL_DAY]: '纪念日'
 }
 
 const BUSINESS_ICONS: Record<number, string> = {
   [NotificationBusiness.DIARY_DAILY]: 'book',
-  [NotificationBusiness.LEDGER_DAILY]: 'card',
-  [NotificationBusiness.LEDGER_MONTHLY]: 'chart',
   [NotificationBusiness.MEMORIAL_DAY]: 'heart'
 }
 
 const BUSINESS_TONES: Record<number, string> = {
   [NotificationBusiness.DIARY_DAILY]: 'indigo',
-  [NotificationBusiness.LEDGER_DAILY]: 'green',
-  [NotificationBusiness.LEDGER_MONTHLY]: 'amber',
   [NotificationBusiness.MEMORIAL_DAY]: 'rose'
 }
 

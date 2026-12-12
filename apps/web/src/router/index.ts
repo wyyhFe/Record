@@ -10,7 +10,7 @@ import { tokenStorage } from '@/utils/token-storage'
  *   /auth/callback /auth/reset-password —— OAuth 回跳 / 找回密码重置（后端 302 落点）
  *   /account/*                          —— 已登录账号管理（绑定/设备/安全）
  *   / + /diary + /checkin + /profile    —— tabBar 四页
- *   其余业务页                           —— 日记/记账/打卡/纪念/回忆/大厅/通知/AI
+ *   其余业务页                           —— 日记/打卡/纪念/回忆/大厅/通知/AI
  *
  * 页面迁移进度：组件仍指向 wip.vue 的路由 = 待开发（C 阶段逐页落盘时替换 import）。
  */
@@ -102,26 +102,6 @@ const routes: RouteRecordRaw[] = [
     name: 'diary-detail',
     component: () => import('@/views/diary/detail/index.vue'),
     meta: { title: '日记详情' }
-  },
-
-  // ==================== 记账 ====================
-  {
-    path: '/ledger',
-    name: 'ledger',
-    component: () => import('@/views/ledger/index.vue'),
-    meta: { title: '记账' }
-  },
-  {
-    path: '/ledger/books',
-    name: 'ledger-books',
-    component: () => import('@/views/ledger/books/index.vue'),
-    meta: { title: '账本管理' }
-  },
-  {
-    path: '/ledger/monthly',
-    name: 'ledger-monthly',
-    component: () => import('@/views/ledger/monthly/index.vue'),
-    meta: { title: '月度账单' }
   },
 
   // ==================== 打卡 ====================
@@ -231,18 +211,6 @@ const routes: RouteRecordRaw[] = [
     name: 'ai',
     component: () => import('@/views/ai/index.vue'),
     meta: { title: 'AI 助手' }
-  },
-  {
-    path: '/ai/bill-analysis',
-    name: 'ai-bill-analysis',
-    component: () => import('@/views/ai/bill-analysis/index.vue'),
-    meta: { title: 'AI 账单分析' }
-  },
-  {
-    path: '/ai/bill-analysis/detail/:id',
-    name: 'ai-bill-analysis-detail',
-    component: () => import('@/views/ai/bill-analysis/detail.vue'),
-    meta: { title: '分析详情' }
   },
   {
     path: '/ai/life-report',

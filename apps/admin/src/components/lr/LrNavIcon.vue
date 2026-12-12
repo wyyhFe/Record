@@ -89,7 +89,6 @@ const PATH_RULES: Array<[RegExp, Component]> = [
   [/\/memorial/, CalendarHeart],
   [/\/knowledge/, LibraryBig],
   [/\/ai(\/|$)/, Sparkles],
-  [/\/ledger/, Wallet],
   [/\/recycle/, Trash2],
   [/\/reminder/, Bell],
   [/\/tags?/, Tag],

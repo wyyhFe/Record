@@ -3,7 +3,6 @@ package com.record.modules.reminder.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.record.common.enums.DeliveryStatus;
-import com.record.common.enums.LedgerType;
 import com.record.common.enums.NotificationChannel;
 import com.record.common.enums.ReminderBusinessType;
 import com.record.common.enums.WebhookType;
@@ -12,10 +11,6 @@ import com.record.common.exception.ErrorCode;
 import com.record.integration.notify.WebhookNotifyEvent;
 import com.record.modules.diary.mapper.DiaryMapper;
 import com.record.modules.diary.model.entity.Diary;
-import com.record.modules.ledger.mapper.LedgerBookMapper;
-import com.record.modules.ledger.mapper.LedgerEntryMapper;
-import com.record.modules.ledger.model.entity.LedgerBook;
-import com.record.modules.ledger.model.entity.LedgerEntry;
 import com.record.modules.memorial.mapper.MemorialDayMapper;
 import com.record.modules.memorial.model.entity.MemorialDay;
 import com.record.modules.reminder.mapper.NotificationDeliveryMapper;
@@ -37,12 +32,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -52,8 +43,8 @@ import java.util.List;
  * → 站内通知（biz_notification，H5 消息中心直接消费）→ 通道投递（biz_notification_delivery，
  * 一期只投 INBOX，后续可扩 EMAIL/APP_PUSH）。</p>
  *
- * <p>四类提醒的固定时点由 ReminderScheduler 调度：
- * 日记 22:00 / 记账日报 20:30 / 记账月报 每月末 21:00 / 纪念日 08:05。
+ * <p>三类提醒的固定时点由 ReminderScheduler 调度：
+ * 日记 22:00 / 纪念日 08:05。
  * 本实现幂等：同一 账号×业务类型×业务日期×目标 的通知只会创建一次。</p>
  */
 @Slf4j
@@ -70,8 +61,6 @@ public class ReminderServiceImpl implements ReminderService {
     private final NotificationDeliveryMapper notificationDeliveryMapper;
     private final UserNotifySettingMapper userNotifySettingMapper;
     private final DiaryMapper diaryMapper;
-    private final LedgerEntryMapper ledgerEntryMapper;
-    private final LedgerBookMapper ledgerBookMapper;
     private final MemorialDayMapper memorialDayMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final NotificationStreamService notificationStreamService;
@@ -85,8 +74,6 @@ public class ReminderServiceImpl implements ReminderService {
                 .eq(ReminderPlan::getTargetId, 0L));
         return ReminderSettingVO.builder()
                 .diaryReminderEnabled(findEnabled(plans, ReminderBusinessType.DIARY_DAILY))
-                .ledgerDailyReminderEnabled(findEnabled(plans, ReminderBusinessType.LEDGER_DAILY))
-                .ledgerMonthlyReminderEnabled(findEnabled(plans, ReminderBusinessType.LEDGER_MONTHLY))
                 .memorialReminderEnabled(findEnabled(plans, ReminderBusinessType.MEMORIAL_DAY))
                 .build();
     }
@@ -103,8 +90,6 @@ public class ReminderServiceImpl implements ReminderService {
     @Transactional
     public ReminderSettingVO saveSetting(Long accountId, ReminderSettingRequest request) {
         upsertPlan(accountId, ReminderBusinessType.DIARY_DAILY, request.getDiaryReminderEnabled());
-        upsertPlan(accountId, ReminderBusinessType.LEDGER_DAILY, request.getLedgerDailyReminderEnabled());
-        upsertPlan(accountId, ReminderBusinessType.LEDGER_MONTHLY, request.getLedgerMonthlyReminderEnabled());
         upsertPlan(accountId, ReminderBusinessType.MEMORIAL_DAY, request.getMemorialReminderEnabled());
         return getSetting(accountId);
     }
@@ -154,70 +139,6 @@ public class ReminderServiceImpl implements ReminderService {
                 success++;
             } catch (Exception ex) {
                 log.error("[dispatchDiaryReminders] account={} 推送失败", plan.getAccountId(), ex);
-                failed++;
-            }
-        }
-        return new DispatchResult(success, failed);
-    }
-
-    @Override
-    public DispatchResult dispatchDailyLedgerReminders() {
-        LocalDate today = LocalDate.now();
-        int success = 0;
-        int failed = 0;
-        List<ReminderPlan> plans = listEnabledPlans(ReminderBusinessType.LEDGER_DAILY);
-        log.info("[dispatchDailyLedgerReminders] plans={}", plans.size());
-        for (ReminderPlan plan : plans) {
-            try {
-                if (hasSent(plan.getAccountId(), ReminderBusinessType.LEDGER_DAILY, today, 0L)) {
-                    continue;
-                }
-                boolean hasEntryToday = ledgerEntryMapper.selectCount(new LambdaQueryWrapper<LedgerEntry>()
-                        .eq(LedgerEntry::getAccountId, plan.getAccountId())
-                        .eq(LedgerEntry::getEntryDate, today)
-                        .isNull(LedgerEntry::getDeletedAt)) > 0;
-                if (!hasEntryToday) {
-                    createInboxNotification(plan.getAccountId(), ReminderBusinessType.LEDGER_DAILY,
-                            today, 0L, "今日账单还未记录", "今天还没有记账，快去记一笔吧");
-                }
-                success++;
-            } catch (Exception ex) {
-                log.error("[dispatchDailyLedgerReminders] account={} 推送失败", plan.getAccountId(), ex);
-                failed++;
-            }
-        }
-        return new DispatchResult(success, failed);
-    }
-
-    @Override
-    public DispatchResult dispatchMonthlyLedgerReminders() {
-        LocalDate today = LocalDate.now();
-        YearMonth month = YearMonth.now();
-        int success = 0;
-        int failed = 0;
-        List<ReminderPlan> plans = listEnabledPlans(ReminderBusinessType.LEDGER_MONTHLY);
-        log.info("[dispatchMonthlyLedgerReminders] plans={}", plans.size());
-        for (ReminderPlan plan : plans) {
-            try {
-                List<LedgerBook> books = ledgerBookMapper.selectList(new LambdaQueryWrapper<LedgerBook>()
-                        .eq(LedgerBook::getAccountId, plan.getAccountId()));
-                for (LedgerBook book : books) {
-                    if (hasSent(plan.getAccountId(), ReminderBusinessType.LEDGER_MONTHLY, today, book.getId())) {
-                        continue;
-                    }
-                    LedgerMonthlySummary summary = calculateMonthlyLedgerSummary(
-                            plan.getAccountId(), book.getId(), month);
-                    String title = book.getName() + " 月报";
-                    String content = month.format(DateTimeFormatter.ofPattern("yyyy-MM"))
-                            + " 收入 " + summary.income().toPlainString()
-                            + " 元，支出 " + summary.expense().toPlainString()
-                            + " 元，进入账本查看详情";
-                    createInboxNotification(plan.getAccountId(), ReminderBusinessType.LEDGER_MONTHLY,
-                            today, book.getId(), title, content);
-                }
-                success++;
-            } catch (Exception ex) {
-                log.error("[dispatchMonthlyLedgerReminders] account={} 推送失败", plan.getAccountId(), ex);
                 failed++;
             }
         }
@@ -403,44 +324,5 @@ public class ReminderServiceImpl implements ReminderService {
         return reminderPlanMapper.selectList(new LambdaQueryWrapper<ReminderPlan>()
                 .eq(ReminderPlan::getBusinessType, type)
                 .eq(ReminderPlan::getEnabled, true));
-    }
-
-    // ==================== 月报汇总 ====================
-
-    /** 月度账单汇总（单账本口径）。 */
-    protected record LedgerMonthlySummary(String month, BigDecimal income, BigDecimal expense) {
-    }
-
-    /**
-     * 统计某账号某账本某月的收入/支出总额（金额两位小数 HALF_UP）。
-     */
-    protected LedgerMonthlySummary calculateMonthlyLedgerSummary(Long accountId, Long bookId, YearMonth month) {
-        LocalDate start = month.atDay(1);
-        LocalDate end = month.atEndOfMonth();
-        List<LedgerEntry> entries = ledgerEntryMapper.selectList(new LambdaQueryWrapper<LedgerEntry>()
-                .eq(LedgerEntry::getAccountId, accountId)
-                .eq(LedgerEntry::getBookId, bookId)
-                .ge(LedgerEntry::getEntryDate, start)
-                .le(LedgerEntry::getEntryDate, end)
-                .isNull(LedgerEntry::getDeletedAt));
-        BigDecimal income = BigDecimal.ZERO;
-        BigDecimal expense = BigDecimal.ZERO;
-        for (LedgerEntry entry : entries) {
-            if (entry.getAmount() == null) {
-                continue;
-            }
-            if (entry.getType() == LedgerType.INCOME) {
-                income = income.add(entry.getAmount());
-            } else if (entry.getType() == LedgerType.EXPENSE) {
-                expense = expense.add(entry.getAmount());
-            }
-        }
-        return new LedgerMonthlySummary(
-                month.format(DateTimeFormatter.ofPattern("yyyy-MM")),
-                safeAmount(income), safeAmount(expense));
-    }
-
-    private BigDecimal safeAmount(BigDecimal amount) {
-        return amount.setScale(2, RoundingMode.HALF_UP);
     }
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * AI 确认卡通用外壳：标题 + 说明行 + 内容插槽 + 取消/确认按钮。
- * 由 AiBillConfirmCard / AiDiaryDraftCard 复用，不直接对外使用。
+ * 由 AiDiaryDraftCard 复用，不直接对外使用。
  */
 withDefaults(
   defineProps<{

@@ -13,22 +13,18 @@ import {
 } from '@/api/ai';
 import { ApiError } from '@/api/request';
 import { showSuccessToast } from 'vant';
-import { createLedgerEntry } from '@/api/ledger-form';
-import { fetchBooks } from '@/api/books';
 import { createDiary } from '@/api/diary';
 import { createTag, fetchUserTags } from '@/api/tag';
 import { TagModule, Visibility } from '@/constants/enums';
 import { formatDate } from '@/utils/format';
-import AiBillConfirmCard from '@/components/ai/AiBillConfirmCard.vue';
 import AiDiaryDraftCard from '@/components/ai/AiDiaryDraftCard.vue';
 import AiMarkdown from '@/components/ai/AiMarkdown.vue';
-import type { AiBillIntent, AiDiaryDraft } from '@/types/ai';
+import type { AiDiaryDraft } from '@/types/ai';
 import AppButton from '@/components/ui/AppButton.vue';
 import LineIcon from '@/components/ui/LineIcon.vue';
 import type { AiConversationSummary, StreamController } from '@/types/domain';
-import { ossThumb, uploadToOss } from '@/utils/oss';
-import { startSpeechRecognition, takePhoto } from '@/platform';
-import { parseBillImage } from '@/api/ai';
+import { ossThumb } from '@/utils/oss';
+import { startSpeechRecognition } from '@/platform';
 import { useAuthStore } from '@/stores/auth';
 import ConversationDrawer from './component/ConversationDrawer.vue';
 
@@ -38,9 +34,9 @@ interface ToolFrameItem {
   ok: boolean;
 }
 
-/** 确认卡条目：解析型工具下发的结构化载荷（bill=记账卡 / diary=日记卡） */
+/** 确认卡条目：解析型工具下发的结构化载荷（diary=日记卡） */
 interface AiCardItem {
-  kind: 'bill' | 'diary';
+  kind: 'diary';
   payload: Record<string, unknown>;
 }
 
@@ -331,12 +327,6 @@ const chatInputEl = ref<HTMLTextAreaElement | null>(null);
 const inputOverflow = ref(false);
 const showExpandEditor = ref(false);
 const expandDraft = ref('');
-const showPlusSheet = ref(false);
-const billFileEl = ref<HTMLInputElement | null>(null);
-const plusActions = [
-  { name: '拍照记账', subname: '拍小票/账单截图，AI 识别后确认入账' },
-  { name: '导入账单文件', subname: '支持 csv / excel，AI 解析后自动入账（即将上线）' }
-];
 
 /** 输入框 autosize：随内容增高至 4 行封顶（超出内部滚动），并检测是否需要展开按钮 */
 function onChatInput(): void {
@@ -391,75 +381,10 @@ function onExpandConfirm(): void {
   nextTick(() => onChatInput());
 }
 
-function onPlusSelect(action: { name: string }): void {
-  showPlusSheet.value = false;
-  if (action.name === '拍照记账') {
-    void onPhotoBill();
-    return;
-  }
-  billFileEl.value?.click();
-}
-
-/** 拍照记账：拍照 → OSS 上传 → 视觉模型解析 → 复用记账确认卡 */
-const recognizingBill = ref(false);
-
-async function onPhotoBill(): Promise<void> {
-  if (recognizingBill.value) {
-    return;
-  }
-  const photo = await takePhoto('camera');
-  if (!photo) {
-    return;
-  }
-  recognizingBill.value = true;
-  try {
-    const imagePath = await uploadToOss(photo.file, 'vision');
-    const result = await parseBillImage(imagePath);
-    if (!result.ok) {
-      showFailToast(result.ambiguities?.[0] || '没认出账单信息，换张清晰的图试试');
-      return;
-    }
-    appendBillCard({ ...result });
-  } catch (error) {
-    showFailToast(error instanceof ApiError ? error.message : '图片识别失败');
-  } finally {
-    recognizingBill.value = false;
-    if (photo.previewUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(photo.previewUrl);
-    }
-  }
-}
-
-/** 账单文件选择：后端解析导入接口就绪前先校验并提示 */
-function onBillFilePicked(event: Event): void {
-  const target = event.target as HTMLInputElement;
-  const file = target.files?.[0];
-  target.value = '';
-  if (!file) return;
-  showFailToast('账单解析导入功能即将上线，敬请期待');
-}
-
 /** 卡片弹窗状态：当前展示的卡与所属行（确认/取消后从行里移除） */
 const showCardPopup = ref(false);
 const activeCard = ref<AiCardItem | null>(null);
 let activeCardLine: ChatLine | null = null;
-
-/** 入口条点击：弹出对应卡片 */
-/** 拍照识别的结果直接落成一张 assistant 行 + 记账卡并弹窗（复用确认卡链路） */
-function appendBillCard(payload: Record<string, unknown>): void {
-  const line: ChatLine = reactive({
-    role: 'assistant',
-    content: '已识别这张图片，请确认账单信息：',
-    pending: false,
-    aiCards: [{ kind: 'bill', payload }]
-  }) as ChatLine;
-  lines.value.push(line);
-  const card = line.aiCards?.[line.aiCards.length - 1];
-  if (card) {
-    openCard(line, card);
-  }
-  void scrollToBottom();
-}
 
 function openCard(line: ChatLine, card: AiCardItem): void {
   activeCardLine = line;
@@ -481,39 +406,6 @@ function removeActiveCard(): void {
     activeCardLine.aiCards = activeCardLine.aiCards?.filter((c) => c !== target);
   }
   closeCardPopup();
-}
-
-/** 记账确认卡：核对后的载荷走普通 REST 建单（agent 永不写库），成功后移除卡 */
-async function onBillConfirm(
-  payload: { type: number; amount: number; entryDate: string; remark?: string },
-): Promise<void> {
-  let bookId: string;
-  try {
-    const page = await fetchBooks();
-    const first = page.list?.[0];
-    if (!first) {
-      showFailToast('未找到账本，请先在记账页创建');
-      return;
-    }
-    bookId = first.id;
-  } catch {
-    showFailToast('账本加载失败');
-    return;
-  }
-  try {
-    await createLedgerEntry({
-      bookId,
-      type: payload.type,
-      amount: payload.amount,
-      entryDate: payload.entryDate,
-      remark: payload.remark,
-      tagIds: [],
-    });
-    showSuccessToast('记账成功');
-    removeActiveCard();
-  } catch (error) {
-    showFailToast(error instanceof ApiError ? error.message : '保存失败');
-  }
 }
 
 /** 日记草稿一键写入：不再跳编辑页，对话页直接落库（今天/私密可见） */
@@ -659,8 +551,6 @@ function diaryParts(line: ChatLine): { lead: string; body: string; tail: string 
 
 /** 工具名 → 中文提示（与 agent 工具名对齐） */
 const TOOL_LABELS: Record<string, string> = {
-  query_bill_summary: '查询账单汇总',
-  parse_bill_intent: '解析记账意图',
   draft_diary: '生成日记草稿',
 };
 
@@ -688,15 +578,6 @@ onMounted(initChat);
           </button>
         </div>
       </template>
-      <template #right>
-        <!-- 设置入口已移入侧边栏底部 -->
-        <AppButton size="small" variant="soft" @click="router.push('/ai/bill-analysis')">
-          <template #icon>
-            <LineIcon name="chart" :size="15" />
-          </template>
-          账单分析
-        </AppButton>
-      </template>
     </van-nav-bar>
 
     <div
@@ -708,11 +589,8 @@ onMounted(initChat);
 
       <div v-else class="flex flex-col gap-4 pt-3">
         <div v-if="lines.length === 0" class="mt-10 text-center">
-          <p class="text-caption text-ink-3">和 AI 聊聊你的生活记录、心情或理财想法</p>
+          <p class="text-caption text-ink-3">和 AI 聊聊你的生活记录、心情或日记</p>
           <div class="mt-5 flex justify-center gap-3">
-            <AppButton size="small" variant="soft" @click="router.push('/ai/bill-analysis')">
-              账单分析
-            </AppButton>
             <AppButton size="small" variant="soft" @click="router.push('/ai/life-report')">
               生活周报
             </AppButton>
@@ -823,9 +701,9 @@ onMounted(initChat);
                 class="pressable mb-1.5 flex w-full items-center gap-1.5 rounded-small border border-line bg-surface-soft px-2.5 py-2 text-caption text-ink-2"
                 @click="openCard(line, card)"
               >
-                <span class="text-base leading-none">{{ card.kind === 'bill' ? '🧾' : '📝' }}</span>
+                <span class="text-base leading-none">📝</span>
                 <span class="min-w-0 flex-1 truncate text-left">
-                  {{ card.kind === 'bill' ? 'AI 生成了记账确认单，点击核对保存' : 'AI 生成了日记草稿，点击查看编辑' }}
+                  AI 生成了日记草稿，点击查看编辑
                 </span>
                 <span class="text-ink-4">›</span>
               </button>
@@ -843,7 +721,7 @@ onMounted(initChat);
       </div>
     </div>
 
-    <!-- 确认卡弹窗：账单核对 / 日记草稿，确认后走 REST 落库（agent 永不写库） -->
+    <!-- 确认卡弹窗：日记草稿，确认后走 REST 落库（agent 永不写库） -->
     <van-popup
       v-model:show="showCardPopup"
       position="bottom"
@@ -851,14 +729,7 @@ onMounted(initChat);
       :style="{ maxHeight: '82vh', overflowY: 'auto' }"
     >
       <div v-if="activeCard" class="p-3">
-        <AiBillConfirmCard
-          v-if="activeCard.kind === 'bill'"
-          :intent="activeCard.payload as unknown as AiBillIntent"
-          @confirm="onBillConfirm"
-          @cancel="closeCardPopup"
-        />
         <AiDiaryDraftCard
-          v-else
           :draft="activeCard.payload as unknown as AiDiaryDraft"
           @confirm="onDiaryConfirm"
           @cancel="closeCardPopup"
@@ -916,15 +787,6 @@ onMounted(initChat);
         </div>
 
         <button
-          type="button"
-          class="pressable mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-hover text-ink-2"
-          aria-label="更多功能"
-          @click="showPlusSheet = true"
-        >
-          <span class="text-[20px] leading-none">＋</span>
-        </button>
-
-        <button
           v-if="streaming"
           class="pressable mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-hover text-danger"
           type="button"
@@ -943,21 +805,6 @@ onMounted(initChat);
         </button>
       </div>
     </div>
-
-    <!-- + 功能面板：账单文件解析导入（后端接口就绪后接入） -->
-    <van-action-sheet
-      v-model:show="showPlusSheet"
-      :actions="plusActions"
-      cancel-text="取消"
-      @select="onPlusSelect"
-    />
-    <input
-      ref="billFileEl"
-      type="file"
-      accept=".csv,.xlsx,.xls"
-      class="hidden"
-      @change="onBillFilePicked"
-    />
 
     <!-- 大输入模式：长文本近全屏编辑，确认后回填输入框 -->
     <van-popup v-model:show="showExpandEditor" position="bottom" :style="{ height: '72vh' }">

@@ -34,9 +34,9 @@ class RenameConversationRequest(BaseModel):
 
 
 class TagSuggestRequest(BaseModel):
-    """AI 推荐标签请求。module_type 1=日记 2=记账（对齐前端 TagModule）。"""
+    """AI 推荐标签请求。module_type 1=日记（对齐前端 TagModule）。"""
 
-    module_type: int = Field(..., alias="moduleType", description="1=日记 2=记账")
+    module_type: int = Field(..., alias="moduleType", description="1=日记")
     existing_tags: list[str] = Field(default_factory=list, alias="existingTags")
     context: str | None = Field(default=None, max_length=1500, description="可选的最近记录内容参考")
     provider_id: int | None = Field(default=None, alias="providerId")

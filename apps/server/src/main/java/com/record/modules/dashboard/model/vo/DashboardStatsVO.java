@@ -23,9 +23,6 @@ public class DashboardStatsVO {
     @Schema(description = "打卡记录总数")
     private Long checkinCount;
 
-    @Schema(description = "记账条目总数")
-    private Long ledgerCount;
-
     @Schema(description = "纪念日总数")
     private Long memorialCount;
 
@@ -37,9 +34,6 @@ public class DashboardStatsVO {
 
     @Schema(description = "今日打卡")
     private Long todayCheckinCount;
-
-    @Schema(description = "今日记账")
-    private Long todayLedgerCount;
 
     @Schema(description = "近 14 天活动（按天聚合，缺失日期补 0）")
     private List<DailyActivityVO> dailyActivity;
@@ -53,6 +47,5 @@ public class DashboardStatsVO {
         private LocalDate date;
         private long diaryCount;
         private long checkinCount;
-        private long ledgerCount;
     }
 }

@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.record.common.enums.CommonStatus;
-import com.record.common.enums.LedgerTagType;
 import com.record.common.enums.TagModuleType;
 import com.record.common.enums.VisibilityType;
 import com.record.common.model.ApiResponse;
@@ -18,12 +17,6 @@ import com.record.modules.diary.model.dto.CreateDiaryRequest;
 import com.record.modules.diary.model.dto.UpdateDiaryRequest;
 import com.record.modules.diary.model.vo.DiaryVO;
 import com.record.modules.diary.service.DiaryService;
-import com.record.modules.ledger.model.dto.CreateBookRequest;
-import com.record.modules.ledger.model.dto.CreateLedgerEntryRequest;
-import com.record.modules.ledger.model.dto.UpdateLedgerEntryRequest;
-import com.record.modules.ledger.model.vo.LedgerBookVO;
-import com.record.modules.ledger.model.vo.LedgerEntryVO;
-import com.record.modules.ledger.service.LedgerService;
 import com.record.modules.memorial.model.dto.CreateMemorialDayRequest;
 import com.record.modules.memorial.model.dto.UpdateMemorialDayRequest;
 import com.record.modules.memorial.model.vo.MemorialDayVO;
@@ -73,7 +66,6 @@ public class AdminDataController {
     private final UserMapper userMapper;
     private final DiaryService diaryService;
     private final CheckinService checkinService;
-    private final LedgerService ledgerService;
     private final MemorialDayService memorialDayService;
     private final RecycleBinService recycleBinService;
     private final TagService tagService;
@@ -82,7 +74,6 @@ public class AdminDataController {
     public AdminDataController(UserMapper userMapper,
                                DiaryService diaryService,
                                CheckinService checkinService,
-                               LedgerService ledgerService,
                                MemorialDayService memorialDayService,
                                RecycleBinService recycleBinService,
                                TagService tagService,
@@ -90,7 +81,6 @@ public class AdminDataController {
         this.userMapper = userMapper;
         this.diaryService = diaryService;
         this.checkinService = checkinService;
-        this.ledgerService = ledgerService;
         this.memorialDayService = memorialDayService;
         this.recycleBinService = recycleBinService;
         this.tagService = tagService;
@@ -221,58 +211,6 @@ public class AdminDataController {
                 checkinService.listRecords(accountId, pageQuery, taskName, checkinDate)));
     }
 
-    // ==================== 记账 ====================
-
-    @Operation(summary = "按账号分页查询账本")
-    @GetMapping("/ledger/books")
-    public ApiResponse<PageResult<LedgerBookVO>> ledgerBooks(
-            @RequestParam Long accountId, PageQuery pageQuery) {
-        return ApiResponse.success(PageResult.from(
-                ledgerService.listBooks(accountId, pageQuery)));
-    }
-
-    @Operation(summary = "为账号创建账本")
-    @PostMapping("/ledger/books")
-    public ApiResponse<LedgerBookVO> createLedgerBook(
-            @RequestParam Long accountId,
-            @Valid @RequestBody CreateBookRequest request) {
-        return ApiResponse.success(ledgerService.createBook(accountId, request));
-    }
-
-    @Operation(summary = "按账号分页查询某年/某月流水")
-    @GetMapping("/ledger/entries")
-    public ApiResponse<PageResult<LedgerEntryVO>> ledgerEntries(
-            @RequestParam Long accountId, PageQuery pageQuery,
-            @RequestParam Integer year,
-            @RequestParam(required = false) Integer month,
-            @RequestParam(required = false) Long bookId) {
-        return ApiResponse.success(PageResult.from(
-                ledgerService.monthEntries(accountId, pageQuery, year, month, bookId)));
-    }
-
-    @Operation(summary = "为账号创建流水")
-    @PostMapping("/ledger/entries")
-    public ApiResponse<LedgerEntryVO> createLedgerEntry(
-            @RequestParam Long accountId,
-            @Valid @RequestBody CreateLedgerEntryRequest request) {
-        return ApiResponse.success(ledgerService.createEntry(accountId, request));
-    }
-
-    @Operation(summary = "更新账号流水")
-    @PutMapping("/ledger/entries/{id}")
-    public ApiResponse<LedgerEntryVO> updateLedgerEntry(
-            @RequestParam Long accountId, @PathVariable Long id,
-            @Valid @RequestBody UpdateLedgerEntryRequest request) {
-        return ApiResponse.success(ledgerService.updateEntry(accountId, id, request));
-    }
-
-    @Operation(summary = "删除账号流水")
-    @DeleteMapping("/ledger/entries/{id}")
-    public ApiResponse<Void> deleteLedgerEntry(@RequestParam Long accountId, @PathVariable Long id) {
-        ledgerService.deleteEntry(accountId, id);
-        return ApiResponse.success();
-    }
-
     // ==================== 纪念日 ====================
 
     @Operation(summary = "按账号分页查询纪念日")
@@ -334,17 +272,15 @@ public class AdminDataController {
     @GetMapping("/tags")
     public ApiResponse<List<TagVO>> tags(
             @RequestParam Long accountId,
-            @RequestParam(required = false) TagModuleType moduleType,
-            @RequestParam(required = false) LedgerTagType ledgerType) {
-        return ApiResponse.success(tagService.listUserTags(accountId, moduleType, ledgerType));
+            @RequestParam(required = false) TagModuleType moduleType) {
+        return ApiResponse.success(tagService.listUserTags(accountId, moduleType));
     }
 
     @Operation(summary = "标签模板列表")
     @GetMapping("/tag-templates")
     public ApiResponse<List<TagVO>> tagTemplates(
-            @RequestParam(required = false) TagModuleType moduleType,
-            @RequestParam(required = false) LedgerTagType ledgerType) {
-        return ApiResponse.success(tagService.listTemplates(moduleType, ledgerType));
+            @RequestParam(required = false) TagModuleType moduleType) {
+        return ApiResponse.success(tagService.listTemplates(moduleType));
     }
 
     @Operation(summary = "为账号创建标签")
@@ -417,8 +353,6 @@ public class AdminDataController {
     public ApiResponse<ReminderService.DispatchResult> trigger(@PathVariable String scene) {
         ReminderService.DispatchResult result = switch (scene) {
             case "diary" -> reminderService.dispatchDiaryReminders();
-            case "ledger" -> reminderService.dispatchDailyLedgerReminders();
-            case "monthly" -> reminderService.dispatchMonthlyLedgerReminders();
             case "memorial" -> reminderService.dispatchMemorialReminders();
             default -> throw new IllegalArgumentException("未知提醒场景: " + scene);
         };

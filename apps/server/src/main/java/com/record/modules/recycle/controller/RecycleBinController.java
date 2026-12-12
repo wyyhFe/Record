@@ -4,7 +4,6 @@ import com.record.common.context.UserContext;
 import com.record.common.enums.ResourceType;
 import com.record.common.model.ApiResponse;
 import com.record.modules.diary.service.DiaryService;
-import com.record.modules.ledger.service.LedgerService;
 import com.record.modules.recycle.model.entity.RecycleBinRecord;
 import com.record.modules.recycle.model.vo.RecycleBinItemVO;
 import com.record.modules.recycle.service.RecycleBinService;
@@ -27,14 +26,11 @@ public class RecycleBinController {
 
     private final RecycleBinService recycleBinService;
     private final DiaryService diaryService;
-    private final LedgerService ledgerService;
 
     public RecycleBinController(RecycleBinService recycleBinService,
-                                DiaryService diaryService,
-                                LedgerService ledgerService) {
+                                DiaryService diaryService) {
         this.recycleBinService = recycleBinService;
         this.diaryService = diaryService;
-        this.ledgerService = ledgerService;
     }
 
     @Operation(summary = "查询回收站列表")
@@ -53,8 +49,6 @@ public class RecycleBinController {
 
         if (record.getResourceType() == ResourceType.DIARY) {
             diaryService.restore(UserContext.getUserId(), resourceId);
-        } else if (record.getResourceType() == ResourceType.LEDGER_ENTRY) {
-            ledgerService.restoreEntry(UserContext.getUserId(), resourceId);
         } else {
             return ApiResponse.failure(-1, "当前资源暂不支持恢复");
         }
@@ -72,8 +66,6 @@ public class RecycleBinController {
 
         if (record.getResourceType() == ResourceType.DIARY) {
             diaryService.forceDelete(UserContext.getUserId(), resourceId);
-        } else if (record.getResourceType() == ResourceType.LEDGER_ENTRY) {
-            ledgerService.forceDeleteEntry(UserContext.getUserId(), resourceId);
         } else {
             return ApiResponse.failure(-1, "当前资源暂不支持彻底删除");
         }

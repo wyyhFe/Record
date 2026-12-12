@@ -337,7 +337,7 @@ onMounted(loadProviders)
             </option>
           </select>
 
-          <label class="form-label">视觉模型（可选，拍照记账用）</label>
+          <label class="form-label">视觉模型（可选）</label>
           <input
             v-model="form.visionModel"
             class="form-input"

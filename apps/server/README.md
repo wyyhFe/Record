@@ -22,7 +22,6 @@ apps/server/
 │   │   ├── auth/              # 认证（手机号验证码 / GitHub OAuth / JWT 签发）
 │   │   ├── user/              # 用户资料 / 账号绑定 / 登录设备
 │   │   ├── diary/             # 日记（正文/媒体/点赞/评论）
-│   │   ├── ledger/            # 账本（账本/流水/分类）
 │   │   ├── calendar/          # 日历
 │   │   ├── checkin/           # 打卡（任务/记录/奖牌）
 │   │   ├── memorial/          # 纪念日
@@ -37,7 +36,7 @@ apps/server/
 │   ├── common/                # 横切层：aspect/cache/config/constant/context/enums/
 │   │                          # exception/filter/interceptor/model/util
 │   ├── integration/           # 外部集成：map（地图服务）、oauth（GitHub OAuth 参数化）
-│   ├── internal/              # 内部接口：InternalLedgerController（agent 专用只读端点）
+│   ├── internal/              # 内部接口：InternalReportController（agent 专用只读端点）
 │   │                          # + InternalTokenInterceptor（INTERNAL_TOKEN 鉴权）
 │   ├── scheduler/             # 定时任务
 │   └── security/              # 认证拦截/账号上下文（AccountContext）

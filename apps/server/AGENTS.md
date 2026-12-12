@@ -12,8 +12,8 @@
 
 ## internal 接口（给 agent 用）
 
-- 位置 `com/record/internal/`：`InternalLedgerController`（账单区间流水只读）+ `InternalTokenInterceptor`（`INTERNAL_TOKEN` 头校验）。
-- 新增 internal 端点：保持只读、参数化 env、过同一拦截器；agent 侧对应封装在 `apps/agent/app/ai/ledger_client.py`。
+- 位置 `com/record/internal/`：`InternalReportController`（日记/打卡/纪念日只读）+ `InternalTokenInterceptor`（`INTERNAL_TOKEN` 头校验）。
+- 新增 internal 端点：保持只读、参数化 env、过同一拦截器；agent 侧对应封装在 `apps/agent/app/ai/report_client.py`。
 
 ## OAuth（GitHub）
 

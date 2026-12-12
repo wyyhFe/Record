@@ -1,11 +1,6 @@
 package com.record.modules.dashboard.service.impl;
 
-import com.record.modules.checkin.mapper.CheckinRecordMapper;
 import com.record.modules.dashboard.model.vo.DashboardStatsVO;
-import com.record.modules.diary.mapper.DiaryMapper;
-import com.record.modules.ledger.mapper.LedgerEntryMapper;
-import com.record.modules.memorial.mapper.MemorialDayMapper;
-import com.record.modules.user.mapper.UserMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +10,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -22,38 +18,40 @@ import static org.mockito.Mockito.when;
 class DashboardServiceImplTest {
 
     @Mock
-    private UserMapper userMapper;
-    @Mock
-    private DiaryMapper diaryMapper;
-    @Mock
-    private CheckinRecordMapper checkinRecordMapper;
-    @Mock
-    private LedgerEntryMapper ledgerEntryMapper;
-    @Mock
-    private MemorialDayMapper memorialDayMapper;
-    @Mock
     private JdbcTemplate jdbcTemplate;
 
     @InjectMocks
     private DashboardServiceImpl dashboardService;
 
+    /** getStats 的站点级计数全部走 count()（jdbcTemplate.queryForObject）。 */
+    private void stubCounts(long user, long diary, long checkin, long memorial, long knowledge) {
+        when(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM sys_account WHERE merged_into_account_id IS NULL", Long.class))
+                .thenReturn(user);
+        when(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM biz_diary WHERE deleted_at IS NULL", Long.class))
+                .thenReturn(diary);
+        when(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM biz_checkin_record", Long.class))
+                .thenReturn(checkin);
+        when(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM biz_memorial_day", Long.class))
+                .thenReturn(memorial);
+        when(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM biz_knowledge_base", Long.class))
+                .thenReturn(knowledge);
+    }
+
     @Test
     @DisplayName("返回各模块的正确统计数据")
     void getStats_returnsCorrectCounts() {
-        when(userMapper.selectCount(null)).thenReturn(10L);
-        when(diaryMapper.selectCount(null)).thenReturn(23L);
-        when(checkinRecordMapper.selectCount(null)).thenReturn(100L);
-        when(ledgerEntryMapper.selectCount(null)).thenReturn(50L);
-        when(memorialDayMapper.selectCount(null)).thenReturn(5L);
-        when(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM biz_knowledge_base", Long.class))
-                .thenReturn(3L);
+        stubCounts(10L, 23L, 100L, 5L, 3L);
 
         DashboardStatsVO stats = dashboardService.getStats();
 
         assertEquals(10L, stats.getUserCount());
         assertEquals(23L, stats.getDiaryCount());
         assertEquals(100L, stats.getCheckinCount());
-        assertEquals(50L, stats.getLedgerCount());
         assertEquals(5L, stats.getMemorialCount());
         assertEquals(3L, stats.getKnowledgeCount());
     }
@@ -61,20 +59,13 @@ class DashboardServiceImplTest {
     @Test
     @DisplayName("各模块为空时返回零")
     void getStats_emptyReturnsZeros() {
-        when(userMapper.selectCount(null)).thenReturn(0L);
-        when(diaryMapper.selectCount(null)).thenReturn(0L);
-        when(checkinRecordMapper.selectCount(null)).thenReturn(0L);
-        when(ledgerEntryMapper.selectCount(null)).thenReturn(0L);
-        when(memorialDayMapper.selectCount(null)).thenReturn(0L);
-        when(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM biz_knowledge_base", Long.class))
-                .thenReturn(0L);
+        stubCounts(0L, 0L, 0L, 0L, 0L);
 
         DashboardStatsVO stats = dashboardService.getStats();
 
         assertEquals(0L, stats.getUserCount());
         assertEquals(0L, stats.getDiaryCount());
         assertEquals(0L, stats.getCheckinCount());
-        assertEquals(0L, stats.getLedgerCount());
         assertEquals(0L, stats.getMemorialCount());
         assertEquals(0L, stats.getKnowledgeCount());
     }

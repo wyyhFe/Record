@@ -77,7 +77,6 @@ export const SEMANTIC_COLORS = {
 /** 模块标识色（固定，各模块彼此区分，不纳入主题切换）。 */
 export const MODULE_COLORS = {
   diary: "#4F46E5",
-  ledger: "#10B981",
   checkin: "#F59E0B",
   memorial: "#EC4899",
   knowledge: "#0EA5E9",

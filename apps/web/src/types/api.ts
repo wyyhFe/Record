@@ -78,7 +78,7 @@ export interface DeviceItem {
 /** 通知中心（/notifications） */
 export interface NotificationItem {
   id: string
-  /** 1=日记提醒 2=记账提醒 3=月报 4=纪念日 */
+  /** 1=日记提醒 4=纪念日 */
   businessType: number
   businessDate: string
   targetId: string

@@ -108,7 +108,7 @@ def stream_chat(
                 yield format_sse(kind, text)
                 try:
                     card = json.loads(text)
-                    if isinstance(card, dict) and card.get("kind") in ("bill", "diary"):
+                    if isinstance(card, dict) and card.get("kind") == "diary":
                         ai_card_payloads.append(card)
                 except json.JSONDecodeError:
                     logger.warning("ai_card 帧载荷非法，跳过持久化: %s", text[:200])
@@ -337,7 +337,7 @@ def suggest_tags(
     context: str | None,
     request_model: str | None,
 ) -> list[str]:
-    """按模块（1=日记 2=记账）生成推荐标签，排除用户已有标签。非流式，返回标签名列表。"""
+    """按模块（1=日记）生成推荐标签，排除用户已有标签。非流式，返回标签名列表。"""
     gateway = get_gateway()
     session_factory = _session_factory()
     start = time.monotonic()

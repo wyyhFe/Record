@@ -1,6 +1,6 @@
 """雪花 ID 生成器 —— 对齐 Java MyBatis-Plus ASSIGN_ID，用于应用侧生成 BIGINT 主键。
 
-biz_ai_call_log / biz_ai_bill_analysis_record 等表的主键无 AUTO_INCREMENT，
+biz_ai_call_log 等表的主键无 AUTO_INCREMENT，
 由应用生成雪花 ID（Java 侧 MyBatis-Plus 自动填充）；Python agent 写这两张表时
 需自行生成同量级 BIGINT 主键。
 """

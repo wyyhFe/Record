@@ -1,6 +1,6 @@
 """Java 内部只读接口客户端：周报/月报的数据源（日记 / 打卡 / 纪念日）。
 
-边界：业务数据归 Java，agent 只读；鉴权走 X-Internal-Token（与 ledger_client 同源）。
+边界：业务数据归 Java，agent 只读；鉴权走 X-Internal-Token（与 Java internal 同一套鉴权）。
 
 Java 侧接口（apps/server/.../internal/InternalReportController）：
 - GET /api/internal/report/diaries?userId&startDate&endDate&limit

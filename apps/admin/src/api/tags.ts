@@ -4,26 +4,22 @@ import type { ApiResult } from "./diary";
 export type { TagVO };
 
 export type TagModuleType = 1 | 2;
-export type LedgerTagType = 1 | 2;
 export type TagCreateRequest = {
   name: string;
   color?: string;
   icon?: string;
   moduleType: TagModuleType;
-  ledgerType?: LedgerTagType;
 };
 
 /** 当前账号标签 */
 export const getTagList = (params?: {
   moduleType?: TagModuleType;
-  ledgerType?: LedgerTagType;
 }) => {
   return http.request<ApiResult<TagVO[]>>("get", "/tags/list", { params });
 };
 
 export const getTagTemplates = (params?: {
   moduleType?: TagModuleType;
-  ledgerType?: LedgerTagType;
 }) => {
   return http.request<ApiResult<TagVO[]>>("get", "/tag-templates/list", {
     params
@@ -51,7 +47,6 @@ export const updateTag = (
     name?: string;
     color?: string;
     icon?: string;
-    ledgerType?: LedgerTagType;
   }
 ) => {
   return http.request<ApiResult<TagVO>>("put", `/tags/update/${id}`, { data });

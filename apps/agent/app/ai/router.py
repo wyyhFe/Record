@@ -144,7 +144,7 @@ def rewrite_stream(account_id: AccountId, req: AiRewriteRequest) -> StreamingRes
 # ── AI 推荐标签 ──
 @router.post("/tags/suggest")
 def tags_suggest(account_id: AccountId, req: TagSuggestRequest) -> dict[str, Any]:
-    """按模块（1=日记 2=记账）生成推荐标签。非流式，返回标签名列表。"""
+    """按模块（1=日记）生成推荐标签。非流式，返回标签名列表。"""
     provider, model = service.resolve_for_request(
         get_registry(), get_gateway(), account_id, req.provider_id, req.model
     )

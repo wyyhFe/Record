@@ -52,26 +52,6 @@ public class ReminderController {
         return ApiResponse.success(result);
     }
 
-    @Operation(summary = "手动触发每日记账提醒")
-    @PostMapping("/trigger/ledger")
-    public ApiResponse<ReminderService.DispatchResult> triggerLedger() {
-        ReminderService.DispatchResult result = reminderService.dispatchDailyLedgerReminders();
-        if (result.isAllFailed()) {
-            return ApiResponse.failure(500, "记账提醒全部发送失败: success=" + result.success() + ", failed=" + result.failed());
-        }
-        return ApiResponse.success(result);
-    }
-
-    @Operation(summary = "手动触发记账月报提醒")
-    @PostMapping("/trigger/monthly")
-    public ApiResponse<ReminderService.DispatchResult> triggerMonthly() {
-        ReminderService.DispatchResult result = reminderService.dispatchMonthlyLedgerReminders();
-        if (result.isAllFailed()) {
-            return ApiResponse.failure(500, "记账月报全部发送失败: success=" + result.success() + ", failed=" + result.failed());
-        }
-        return ApiResponse.success(result);
-    }
-
     @Operation(summary = "手动触发纪念日提醒")
     @PostMapping("/trigger/memorial")
     public ApiResponse<ReminderService.DispatchResult> triggerMemorial() {

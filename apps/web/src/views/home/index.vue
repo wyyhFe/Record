@@ -1,24 +1,20 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { fetchCalendarSummaryRecent, fetchYearlyDiaryCount } from '@/api/calendar'
 import { fetchCheckinHeatmap } from '@/api/checkin'
-import { fetchPeriodStatistics } from '@/api/ledger'
 import { fetchMemorialDays } from '@/api/memorial'
 import { useDailyInfo } from '@/composables/useDailyInfo'
 import { useGreeting } from '@/composables/useGreeting'
-import { useLedgerSheet } from '@/composables/useLedgerSheet'
-import { LedgerType } from '@/constants/enums'
 import { useAuthStore } from '@/stores/auth'
 import type { DaySummary, MemorialDay } from '@/types/domain'
-import { formatAmount, formatMonthDay, formatRelativeDate, formatWeekday, formatYearMonth } from '@/utils/format'
+import { formatMonthDay, formatRelativeDate, formatWeekday } from '@/utils/format'
 import { currentPosition } from '@/utils/geolocation'
 
 const router = useRouter()
 const authStore = useAuthStore()
 const { text: greeting } = useGreeting()
-const { openLedgerSheet } = useLedgerSheet()
 
 const displayName = computed(() => authStore.nickname ?? '朋友')
 
@@ -38,11 +34,8 @@ async function loadWeatherByLocation(): Promise<void> {
 const today = new Date()
 const todayISO = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
 const dateLabel = computed(() => `${formatMonthDay(todayISO)} ${formatWeekday(todayISO)}`)
-const monthLabel = computed(() => formatYearMonth(today))
 
 const diaryDays = ref(0)
-const monthIncome = ref(0)
-const monthExpense = ref(0)
 const checkinStreak = ref(0)
 const recentDays = ref<DaySummary[]>([])
 const memorials = ref<MemorialDay[]>([])
@@ -87,12 +80,6 @@ const upcoming = computed(() =>
 
 const quickEntries = [
   { label: '写日记', path: '/diary/edit', tint: 'tint--indigo', icon: 'M4 6h16M4 12h16M4 18h10' },
-  {
-    label: '记一笔',
-    path: '__ledger_sheet__',
-    tint: 'tint--green',
-    icon: 'M4 7h16v12H4zM4 11h16M9 4v6M17 4v6'
-  },
   { label: '打卡', path: '/checkin', tint: 'tint--amber', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12.5l2.5 2.5L16 9.5' },
   {
     label: '勋章',
@@ -102,45 +89,29 @@ const quickEntries = [
   }
 ] as const
 
-/** 快捷入口点击：记一笔在当前页弹出全局记账弹窗，其余跳转路由 */
+/** 快捷入口点击：跳转路由 */
 function onQuickEntry(path: string): void {
-  if (path === '__ledger_sheet__') {
-    openLedgerSheet()
-    return
-  }
   void router.push(path)
 }
 
 async function load(): Promise<void> {
   void authStore.loadProfile()
   loadWeatherByLocation() // 加载每日短句 + 天气（不阻塞主体）
-  const monthStart = `${monthLabel.value}-01`
-  const monthEnd = `${monthLabel.value}-${String(new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()).padStart(2, '0')}`
 
-  const [days, income, expense, heatmap, summary, memorialPage] = await Promise.allSettled([
+  const [days, heatmap, summary, memorialPage] = await Promise.allSettled([
     fetchYearlyDiaryCount(),
-    fetchPeriodStatistics({ startDate: monthStart, endDate: monthEnd, type: LedgerType.INCOME }),
-    fetchPeriodStatistics({ startDate: monthStart, endDate: monthEnd, type: LedgerType.EXPENSE }),
     fetchCheckinHeatmap(today.getFullYear(), today.getMonth() + 1),
     fetchCalendarSummaryRecent(7),
     fetchMemorialDays(1, 50)
   ])
 
   if (days.status === 'fulfilled') diaryDays.value = days.value
-  if (income.status === 'fulfilled') monthIncome.value = income.value.totalAmount
-  if (expense.status === 'fulfilled') monthExpense.value = expense.value.totalAmount
   if (heatmap.status === 'fulfilled') checkinStreak.value = heatmap.value.currentStreak
   if (summary.status === 'fulfilled') recentDays.value = summary.value.days
   if (memorialPage.status === 'fulfilled') memorials.value = memorialPage.value.list ?? []
 }
 
 onMounted(load)
-
-// 记账弹窗保存后刷新本月收支统计
-const { savedTick } = useLedgerSheet()
-watch(savedTick, () => {
-  void load()
-})
 </script>
 
 <template>
@@ -245,26 +216,6 @@ watch(savedTick, () => {
         </span>
         <span class="shrink-0 text-meta text-ink-4">{{ record.label }}</span>
       </button>
-    </section>
-
-    <!-- 本月记账 -->
-    <section class="card mb-3.5 px-4 py-4">
-      <div class="mb-3 flex items-center justify-between">
-        <h3 class="text-headline font-bold text-ink">本月记账</h3>
-        <button type="button" class="text-caption font-semibold text-primary" @click="router.push('/ledger')">
-          明细 ›
-        </button>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <p class="text-meta text-ink-3">收入</p>
-          <p class="mt-1 text-title font-bold text-success">{{ formatAmount(monthIncome) }}</p>
-        </div>
-        <div>
-          <p class="text-meta text-ink-3">支出</p>
-          <p class="mt-1 text-title font-bold text-ink">{{ formatAmount(monthExpense) }}</p>
-        </div>
-      </div>
     </section>
 
     <!-- 即将到来 -->

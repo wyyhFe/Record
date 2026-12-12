@@ -3,7 +3,7 @@
 链路：Java 内部只读接口拉三类数据（report_client）→ 拼 prompt → 模型出 JSON →
 解析（失败降级 fallback）→ 写 biz_ai_life_report 历史 + biz_ai_call_log。
 
-与 bill_analysis_service 同一形态：确定性任务走独立 service，不进 LangGraph
+确定性任务走独立 service，不进 LangGraph
 （不需要 LLM 自主选工具），也复用它的降级策略——模型失败不给前端裸异常。
 """
 
@@ -188,7 +188,6 @@ class LifeReportService:
             if isinstance(highlights, list)
             else [],
             mood_trend=self._str(payload.get("moodTrend")),
-            spending_insight=self._str(payload.get("spendingInsight")),
             checkin_insight=self._str(payload.get("checkinInsight")),
             next_advice=self._str(payload.get("nextAdvice")),
             diary_count=len(data.diaries),

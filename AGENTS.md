@@ -5,7 +5,7 @@
 
 ## 1. 项目是什么
 
-**lifeRecord**：单仓四端的个人生活记录系统（记账、日历、日记、纪念日、知识库、AI 助手）。
+**lifeRecord**：单仓四端的个人生活记录系统（日历、日记、纪念日、知识库、AI 助手）。
 
 | 端                 | 目录          | 技术栈                                            | 端口（dev）            | 细则                              |
 | ------------------ | ------------- | ------------------------------------------------- | ---------------------- | --------------------------------- |
@@ -40,7 +40,7 @@ lifeRecord-multi/
 1. **生产库严禁 DROP**：`123.207.210.150:3306/recordlife`。Flyway 全量基线 = `V1__baseline.sql` 唯一文件，禁止新增 V2+ 折叠历史。
 2. **禁直接改 main**：fix/feat 分支 → push → 用户服务器验证 → `merge --ff-only` → push main（release bot 自动发版，gitmoji 决定版本号）。一个批次一个提交。
 3. **skip-worktree 3 文件永不提交**：admin/web 登录预填、server `application.yaml`（本地预填凭据）。
-4. **请求必须走封装层**：web 一律经 `src/api/*` + `request.ts`；agent 调 Java 走 `ledger_client`/`INTERNAL_TOKEN`；禁止散落裸 fetch/httpx。
+4. **请求必须走封装层**：web 一律经 `src/api/*` + `request.ts`；agent 调 Java 走 `report_client`/`INTERNAL_TOKEN`；禁止散落裸 fetch/httpx。
 5. **雪花 id**：无自增主键的表（如 `biz_ai_call_log`）由 `apps/agent/app/common/id_gen.py` 的 `next_id()` 生成，对齐 Java MyBatis-Plus ASSIGN_ID。
 6. **SSE 帧协议是前后端契约**：`message / reasoning / tool_call / tool_result / error`，改协议先改 `docs/specs/agent-integration-plan.md` 契约节。
 7. **env 改动必须 `up -d`**（重建容器），`restart` 不生效。
@@ -80,7 +80,7 @@ H5 (views/ai/index.vue, reactive ChatLine + parseSseBuffer)
   → gateway.py httpx 直连 LLM 供应商（anthropic/openai 两种 payload）
   → provider_registry：DB 路由，is_default 优先，API Key AES-256-GCM（crypto.py，KEK=APP_AI_PROVIDER_KEK）
   → LangGraph 图（app/ai/graph/）：state/nodes/tools/builder
-  → 工具 → Java internal 只读接口（ledger_client）
+  → 工具 → Java internal 只读接口（report_client）
 ```
 
 供应商默认 sensenova + DeepSeek；会话历史/思考过程存 Redis（conversation_store）；调用日志 `call_log.py`（scene 区分场景）。

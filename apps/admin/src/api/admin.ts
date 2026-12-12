@@ -7,7 +7,6 @@ import type {
   TagRef
 } from "./diary";
 import type { CheckinRecordVO, CheckinTaskVO } from "./checkin";
-import type { LedgerBookVO, LedgerEntryVO } from "./ledger";
 import type { MemorialVO } from "./memorial";
 
 export type AccountOption = {
@@ -21,12 +20,11 @@ export type TagVO = TagRef & {
   templateId?: string;
   icon?: string;
   moduleType?: number;
-  ledgerType?: number;
 };
 
 export type RecycleItemVO = {
   id: number | string;
-  /** 1=日记 2=记账流水 */
+  /** 1=日记 */
   resourceType: number;
   resourceId: number | string;
   deletedAt?: string;
@@ -167,89 +165,6 @@ export const getAdminCheckinRecords = (
   );
 };
 
-// ==================== 记账 ====================
-
-export const getAdminLedgerBooks = (
-  params: PageQuery & { accountId: string | number }
-) => {
-  return http.request<PageResult<LedgerBookVO>>("get", "/admin/ledger/books", {
-    params
-  });
-};
-
-export const createAdminLedgerBook = (
-  accountId: string | number,
-  data: { name: string; description?: string }
-) => {
-  return http.request<ApiResult<LedgerBookVO>>("post", "/admin/ledger/books", {
-    params: { accountId },
-    data
-  });
-};
-
-export const getAdminLedgerEntries = (
-  params: PageQuery & {
-    accountId: string | number;
-    year: number;
-    month?: number;
-    bookId?: string | number;
-  }
-) => {
-  return http.request<PageResult<LedgerEntryVO>>(
-    "get",
-    "/admin/ledger/entries",
-    { params }
-  );
-};
-
-export const createAdminLedgerEntry = (
-  accountId: string | number,
-  data: {
-    bookId: string | number;
-    type: 1 | 2;
-    amount: number;
-    entryDate: string;
-    remark?: string;
-    tagIds?: Array<string | number>;
-  }
-) => {
-  return http.request<ApiResult<LedgerEntryVO>>(
-    "post",
-    "/admin/ledger/entries",
-    { params: { accountId }, data }
-  );
-};
-
-export const updateAdminLedgerEntry = (
-  accountId: string | number,
-  id: string | number,
-  data: {
-    bookId: string | number;
-    type: 1 | 2;
-    amount: number;
-    entryDate: string;
-    remark?: string;
-    tagIds?: Array<string | number>;
-  }
-) => {
-  return http.request<ApiResult<LedgerEntryVO>>(
-    "put",
-    `/admin/ledger/entries/${id}`,
-    { params: { accountId }, data }
-  );
-};
-
-export const deleteAdminLedgerEntry = (
-  accountId: string | number,
-  id: string | number
-) => {
-  return http.request<ApiResult<void>>(
-    "delete",
-    `/admin/ledger/entries/${id}`,
-    { params: { accountId } }
-  );
-};
-
 // ==================== 纪念日 ====================
 
 export const getAdminMemorials = (
@@ -337,14 +252,12 @@ export const forceDeleteAdminRecycle = (
 export const getAdminTags = (params: {
   accountId: string | number;
   moduleType?: number;
-  ledgerType?: number;
 }) => {
   return http.request<ApiResult<TagVO[]>>("get", "/admin/tags", { params });
 };
 
 export const getAdminTagTemplates = (params?: {
   moduleType?: number;
-  ledgerType?: number;
 }) => {
   return http.request<ApiResult<TagVO[]>>("get", "/admin/tag-templates", {
     params
@@ -358,7 +271,6 @@ export const createAdminTag = (
     color?: string;
     icon?: string;
     moduleType: number;
-    ledgerType?: number;
   }
 ) => {
   return http.request<ApiResult<TagVO>>("post", "/admin/tags", {
@@ -385,7 +297,7 @@ export const createAdminTagFromTemplate = (
 export const updateAdminTag = (
   accountId: string | number,
   id: string | number,
-  data: { name?: string; color?: string; icon?: string; ledgerType?: number }
+  data: { name?: string; color?: string; icon?: string }
 ) => {
   return http.request<ApiResult<TagVO>>("put", `/admin/tags/${id}`, {
     params: { accountId },
@@ -406,8 +318,6 @@ export const deleteAdminTag = (
 
 export type ReminderSettingsVO = {
   diaryReminderEnabled?: boolean;
-  ledgerDailyReminderEnabled?: boolean;
-  ledgerMonthlyReminderEnabled?: boolean;
   memorialReminderEnabled?: boolean;
 };
 
@@ -471,7 +381,7 @@ export const markAllAdminNotificationsRead = (accountId: string | number) => {
 };
 
 export const triggerReminder = (
-  scene: "diary" | "ledger" | "monthly" | "memorial"
+  scene: "diary" | "memorial"
 ) => {
   return http.request<
     ApiResult<{ success: number; failed: number; total: number }>

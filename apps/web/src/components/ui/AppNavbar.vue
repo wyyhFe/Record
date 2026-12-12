@@ -44,7 +44,7 @@ function onBack() {
  *   改为外层容器 position: sticky 留在文档流实现吸顶，无需占位块 → 不闪。
  * - margin 负值抵消 .page-shell / .page-shell--flat 的 px-5 pt-4：
  *   横向 -1.25rem 让导航条满幅铺到屏幕边缘；纵向 -1rem 让它紧贴顶部不留灰边。
- * - 右侧 #right 插槽透传给 van-nav-bar，按钮（如「账单分析」）渲染在原生位置。
+ * - 右侧 #right 插槽透传给 van-nav-bar，按钮渲染在原生位置。
  * - --scrolled: 内容滑入导航下方时加 hairline + 投影，视觉分离（见 script 注释）。
  */
 .app-navbar {

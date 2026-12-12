@@ -6,13 +6,14 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
  * 回收站资源类型。
- * 按实际业务收窄为 DIARY / LEDGER_ENTRY（打卡任务、纪念日不进回收站）。
+ * 按实际业务收窄为 DIARY（记账已下线，LEDGER_ENTRY 仅保留用于历史回收站行反序列化）。
  * 统一枚举标准（D17）：DB TINYINT（@EnumValue）= API JSON int（@JsonValue），全链路同一份 code。
  */
 public enum ResourceType implements CodeEnum {
     /** 日记。 */
     DIARY(1),
-    /** 记账流水。 */
+    /** 记账流水。记账功能已下线，保留常量仅用于历史数据（biz_recycle_bin 存量行）反序列化。 */
+    @Deprecated
     LEDGER_ENTRY(2);
 
     @EnumValue

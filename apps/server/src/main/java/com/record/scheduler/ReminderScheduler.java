@@ -30,28 +30,6 @@ public class ReminderScheduler {
     }
 
     /**
-     * 每天晚上 20:30 发送每日记账提醒。
-     * 只有当天还没有记账的用户才会收到提醒。
-     * `0 30 20 * * ?` 表示每天 20:30:00 执行一次。
-     */
-    @Scheduled(cron = "0 30 20 * * ?")
-    public void dailyLedgerReminder() {
-        reminderService.dispatchDailyLedgerReminders();
-    }
-
-    /**
-     * 每月最后一天晚上 21:00 发送记账月报。
-     * 先按每天 21:00 进入方法，再判断当天是否为当月最后一天。
-     */
-    @Scheduled(cron = "0 0 21 * * ?")
-    public void monthlyLedgerReminder() {
-        LocalDate today = LocalDate.now();
-        if (today.equals(today.withDayOfMonth(today.lengthOfMonth()))) {
-            reminderService.dispatchMonthlyLedgerReminders();
-        }
-    }
-
-    /**
      * 每天早上 08:05 检查纪念日提醒。
      * `0 5 8 * * ?` 表示每天 08:05:00 执行一次。
      */

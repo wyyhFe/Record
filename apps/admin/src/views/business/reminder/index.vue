@@ -32,8 +32,6 @@ const saving = ref(false);
 
 const settings = reactive<ReminderSettingsVO>({
   diaryReminderEnabled: true,
-  ledgerDailyReminderEnabled: true,
-  ledgerMonthlyReminderEnabled: true,
   memorialReminderEnabled: true
 });
 
@@ -50,16 +48,6 @@ const SETTING_ROWS = [
     desc: "当天还没有写日记时，在设定时间提醒账号。"
   },
   {
-    key: "ledgerDailyReminderEnabled" as const,
-    title: "每日记账提醒",
-    desc: "每天固定时间提醒账号记录当日收支。"
-  },
-  {
-    key: "ledgerMonthlyReminderEnabled" as const,
-    title: "记账月报提醒",
-    desc: "每月结束时提醒查看当月账目。"
-  },
-  {
     key: "memorialReminderEnabled" as const,
     title: "纪念日提醒",
     desc: "纪念日到来前提醒账号。"
@@ -73,10 +61,6 @@ async function loadSettings() {
     const { code, data } = await getAdminReminderSettings(accountId.value);
     if (code === 0 && data) {
       settings.diaryReminderEnabled = data.diaryReminderEnabled !== false;
-      settings.ledgerDailyReminderEnabled =
-        data.ledgerDailyReminderEnabled !== false;
-      settings.ledgerMonthlyReminderEnabled =
-        data.ledgerMonthlyReminderEnabled !== false;
       settings.memorialReminderEnabled = data.memorialReminderEnabled !== false;
     }
   } finally {
@@ -125,13 +109,11 @@ async function saveSettings() {
 
 const TRIGGERS = [
   { scene: "diary" as const, label: "触发日记提醒" },
-  { scene: "ledger" as const, label: "触发每日记账提醒" },
-  { scene: "monthly" as const, label: "触发记账月报" },
   { scene: "memorial" as const, label: "触发纪念日提醒" }
 ];
 
 async function trigger(
-  scene: "diary" | "ledger" | "monthly" | "memorial",
+  scene: "diary" | "memorial",
   label: string
 ) {
   const ok = await confirmAction(

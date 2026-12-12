@@ -100,11 +100,6 @@ onMounted(load)
         <p class="mt-2 text-body leading-relaxed text-ink-2">{{ report.checkinInsight }}</p>
       </section>
 
-      <section v-if="report.spendingInsight" class="mx-4 mt-6">
-        <h2 class="text-section font-semibold text-ink">花钱</h2>
-        <p class="mt-2 text-body leading-relaxed text-ink-2">{{ report.spendingInsight }}</p>
-      </section>
-
       <section v-if="report.nextAdvice" class="mx-4 mt-6 rounded-large bg-surface-soft p-4">
         <h2 class="text-section font-semibold text-ink">接下来</h2>
         <p class="mt-2 text-body leading-relaxed text-ink-2">{{ report.nextAdvice }}</p>

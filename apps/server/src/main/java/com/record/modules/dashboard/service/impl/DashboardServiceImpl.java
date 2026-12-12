@@ -42,10 +42,6 @@ public class DashboardServiceImpl implements DashboardService {
                 "SELECT checkin_date, COUNT(*) FROM biz_checkin_record"
                         + " WHERE checkin_date BETWEEN ? AND ?"
                         + " GROUP BY checkin_date", start, today);
-        Map<LocalDate, Long> ledgerByDay = dailyCount(
-                "SELECT entry_date, COUNT(*) FROM biz_ledger_entry"
-                        + " WHERE deleted_at IS NULL AND entry_date BETWEEN ? AND ?"
-                        + " GROUP BY entry_date", start, today);
 
         List<DashboardStatsVO.DailyActivityVO> activity = new ArrayList<>(ACTIVITY_DAYS);
         for (int i = 0; i < ACTIVITY_DAYS; i++) {
@@ -54,7 +50,6 @@ public class DashboardServiceImpl implements DashboardService {
                     .date(date)
                     .diaryCount(diaryByDay.getOrDefault(date, 0L))
                     .checkinCount(checkinByDay.getOrDefault(date, 0L))
-                    .ledgerCount(ledgerByDay.getOrDefault(date, 0L))
                     .build());
         }
 
@@ -62,12 +57,10 @@ public class DashboardServiceImpl implements DashboardService {
                 .userCount(count("SELECT COUNT(*) FROM sys_account WHERE merged_into_account_id IS NULL"))
                 .diaryCount(count("SELECT COUNT(*) FROM biz_diary WHERE deleted_at IS NULL"))
                 .checkinCount(count("SELECT COUNT(*) FROM biz_checkin_record"))
-                .ledgerCount(count("SELECT COUNT(*) FROM biz_ledger_entry WHERE deleted_at IS NULL"))
                 .memorialCount(count("SELECT COUNT(*) FROM biz_memorial_day"))
                 .knowledgeCount(count("SELECT COUNT(*) FROM biz_knowledge_base"))
                 .todayDiaryCount(diaryByDay.getOrDefault(today, 0L))
                 .todayCheckinCount(checkinByDay.getOrDefault(today, 0L))
-                .todayLedgerCount(ledgerByDay.getOrDefault(today, 0L))
                 .dailyActivity(activity)
                 .build();
     }

@@ -4,7 +4,6 @@ import { useRouter } from "vue-router";
 import dayjs from "dayjs";
 import { useUserStoreHook } from "@/store/modules/user";
 import { getDiaryList, type DiaryVO } from "@/api/diary";
-import { getLedgerEntryList, type LedgerEntryVO } from "@/api/ledger";
 import {
   getCheckinHeatmap,
   getCheckinRecordList,
@@ -15,7 +14,6 @@ import { getMemorialList, type MemorialVO } from "@/api/memorial";
 import {
   daysUntil,
   formatDate,
-  formatMoney,
   formatMonthDay
 } from "@/utils/format";
 import LrIcon from "@/components/lr/LrIcon.vue";
@@ -27,7 +25,6 @@ const userStore = useUserStoreHook();
 const loading = ref(true);
 
 const recentDiaries = ref<DiaryVO[]>([]);
-const monthEntries = ref<LedgerEntryVO[]>([]);
 const heatmap = ref<HeatmapVO | null>(null);
 const recentRecords = ref<CheckinRecordVO[]>([]);
 const memorials = ref<MemorialVO[]>([]);
@@ -46,18 +43,6 @@ const todayText = computed(() => {
   const weekday = ["日", "一", "二", "三", "四", "五", "六"][now.day()];
   return `${now.format("YYYY 年 M 月 D 日")} · 周${weekday}`;
 });
-
-const income = computed(() =>
-  monthEntries.value
-    .filter(item => Number(item.type) === 1)
-    .reduce((sum, item) => sum + Number(item.amount || 0), 0)
-);
-const expense = computed(() =>
-  monthEntries.value
-    .filter(item => Number(item.type) === 2)
-    .reduce((sum, item) => sum + Number(item.amount || 0), 0)
-);
-const balance = computed(() => income.value - expense.value);
 
 const monthDiaryCount = computed(() => {
   const month = dayjs().format("YYYY-MM");
@@ -101,24 +86,15 @@ async function load() {
   loading.value = true;
   const now = dayjs();
   try {
-    const [diaryRes, ledgerRes, heatRes, recordRes, memorialRes] =
+    const [diaryRes, heatRes, recordRes, memorialRes] =
       await Promise.allSettled([
         getDiaryList({ current: 1, size: 100 }),
-        getLedgerEntryList({
-          current: 1,
-          size: 100,
-          year: now.year(),
-          month: now.month() + 1
-        }),
         getCheckinHeatmap(now.year(), now.month() + 1),
         getCheckinRecordList({ current: 1, size: 5 }),
         getMemorialList({ current: 1, size: 50 })
       ]);
     if (diaryRes.status === "fulfilled" && diaryRes.value.code === 0) {
       recentDiaries.value = (diaryRes.value.data?.list ?? []).slice(0, 5);
-    }
-    if (ledgerRes.status === "fulfilled" && ledgerRes.value.code === 0) {
-      monthEntries.value = ledgerRes.value.data?.list ?? [];
     }
     if (heatRes.status === "fulfilled" && heatRes.value.code === 0) {
       heatmap.value = heatRes.value.data;
@@ -147,12 +123,6 @@ onMounted(load);
 
       <div class="uc-hero-metrics">
         <div>
-          <div class="uc-hero-metric-label">本月结余</div>
-          <div class="uc-hero-metric-value lr-num">
-            ¥{{ formatMoney(balance) }}
-          </div>
-        </div>
-        <div>
           <div class="uc-hero-metric-label">连续打卡</div>
           <div class="uc-hero-metric-value lr-num">
             {{ heatmap?.currentStreak ?? 0
@@ -179,7 +149,6 @@ onMounted(load);
         "
       >
         <el-button round @click="router.push('/me/diary')">写日记</el-button>
-        <el-button round @click="router.push('/me/ledger')">记一笔</el-button>
         <el-button round @click="router.push('/me/checkin')">去打卡</el-button>
       </div>
     </section>
@@ -230,32 +199,12 @@ onMounted(load);
         <div class="uc-card-pad">
           <div class="uc-card-head">
             <div class="uc-card-title">
-              <LrIcon name="ep:wallet" :size="16" />
-              本月账本
+              <LrIcon name="ep:checked" :size="16" />
+              本月打卡
             </div>
-            <el-button link type="primary" @click="router.push('/me/ledger')">
-              去记账
+            <el-button link type="primary" @click="router.push('/me/checkin')">
+              去打卡
             </el-button>
-          </div>
-          <div class="home-money">
-            <div>
-              <div class="uc-list-meta">支出</div>
-              <div
-                class="home-money-value lr-num"
-                style="color: var(--lr-danger)"
-              >
-                ¥{{ formatMoney(expense) }}
-              </div>
-            </div>
-            <div>
-              <div class="uc-list-meta">收入</div>
-              <div
-                class="home-money-value lr-num"
-                style="color: var(--lr-success)"
-              >
-                ¥{{ formatMoney(income) }}
-              </div>
-            </div>
           </div>
           <div class="home-heat">
             <div
@@ -376,18 +325,6 @@ onMounted(load);
   font-size: 13px;
   font-weight: 600;
   color: var(--lr-ink-3);
-}
-
-.home-money {
-  display: flex;
-  gap: 34px;
-}
-
-.home-money-value {
-  margin-top: 4px;
-  font-size: 24px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
 }
 
 .home-heat {

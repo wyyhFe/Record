@@ -22,12 +22,10 @@ const stats = ref<DashboardStatsVO>({
   userCount: 0,
   diaryCount: 0,
   checkinCount: 0,
-  ledgerCount: 0,
   memorialCount: 0,
   knowledgeCount: 0,
   todayDiaryCount: 0,
   todayCheckinCount: 0,
-  todayLedgerCount: 0,
   dailyActivity: []
 });
 
@@ -38,10 +36,7 @@ const todayText = computed(() => {
 });
 
 const todayTotal = computed(
-  () =>
-    stats.value.todayDiaryCount +
-    stats.value.todayCheckinCount +
-    stats.value.todayLedgerCount
+  () => stats.value.todayDiaryCount + stats.value.todayCheckinCount
 );
 
 const activity = computed(() => stats.value.dailyActivity ?? []);
@@ -54,14 +49,6 @@ const ledgerRows = computed(() => [
     path: "/diary/list",
     icon: "ep:notebook",
     hint: "文字与图片记录"
-  },
-  {
-    key: "ledger",
-    label: "记账",
-    value: stats.value.ledgerCount,
-    path: "/ledger/list",
-    icon: "ep:wallet",
-    hint: "流水与账本"
   },
   {
     key: "checkin",
@@ -236,8 +223,7 @@ onMounted(load);
               <div class="dash-today-title">今天</div>
               <div class="dash-today-sub">
                 日记 {{ stats.todayDiaryCount }} · 打卡
-                {{ stats.todayCheckinCount }} · 记账
-                {{ stats.todayLedgerCount }}
+                {{ stats.todayCheckinCount }}
               </div>
             </div>
             <div class="dash-tickers">
@@ -245,11 +231,6 @@ onMounted(load);
                 <span class="lr-dot" :style="{ '--dot-color': MODULE_COLORS.diary }" />
                 <span class="lr-muted">日记</span>
                 <b class="lr-num">{{ stats.diaryCount }}</b>
-              </div>
-              <div class="dash-ticker">
-                <span class="lr-dot" :style="{ '--dot-color': MODULE_COLORS.home }" />
-                <span class="lr-muted">记账</span>
-                <b class="lr-num">{{ stats.ledgerCount }}</b>
               </div>
               <div class="dash-ticker">
                 <span class="lr-dot" :style="{ '--dot-color': MODULE_COLORS.checkin }" />
@@ -321,10 +302,6 @@ onMounted(load);
               <LrIcon name="ep:notebook" :size="16" />
               日记列表
             </router-link>
-            <router-link to="/ledger/list" class="dash-link">
-              <LrIcon name="ep:wallet" :size="16" />
-              记账流水
-            </router-link>
             <router-link to="/ops/recycle" class="dash-link">
               <LrIcon name="ep:delete" :size="16" />
               回收站
@@ -341,8 +318,8 @@ onMounted(load);
             <span class="lr-strong">口径说明</span>
           </div>
           <p class="dash-note">
-            总账统计全站数据，日记与记账已排除回收站中的内容；今日计数按记录日期统计。
-            活动缎带每条柱子依次代表日记、打卡、记账的当日新增量。
+            总账统计全站数据，日记已排除回收站中的内容；今日计数按记录日期统计。
+            活动缎带每条柱子依次代表日记、打卡的当日新增量。
           </p>
         </div>
       </section>

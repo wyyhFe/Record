@@ -10,7 +10,6 @@ export { MODULE_COLORS, MODULE_LABELS };
 export function moduleKeyOf(path?: string): string {
   if (!path) return "home";
   if (path.startsWith("/diary")) return "diary";
-  if (path.startsWith("/ledger")) return "ledger";
   if (path.startsWith("/checkin")) return "checkin";
   if (path.startsWith("/memorial")) return "memorial";
   if (path.startsWith("/knowledge")) return "knowledge";

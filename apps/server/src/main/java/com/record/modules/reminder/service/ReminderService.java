@@ -33,16 +33,6 @@ public interface ReminderService {
     DispatchResult dispatchDiaryReminders();
 
     /**
-     * 发送每日记账提醒。
-     */
-    DispatchResult dispatchDailyLedgerReminders();
-
-    /**
-     * 发送记账月报提醒。
-     */
-    DispatchResult dispatchMonthlyLedgerReminders();
-
-    /**
      * 发送纪念日提醒。
      */
     DispatchResult dispatchMemorialReminders();

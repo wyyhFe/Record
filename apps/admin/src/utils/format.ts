@@ -12,14 +12,6 @@ export function formatMonthDay(value?: string | null): string {
   return value ? dayjs(value).format("MM-DD") : "—";
 }
 
-export function formatMoney(value?: number | string | null): string {
-  const num = Number(value ?? 0);
-  return num.toLocaleString("zh-CN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
-
 const VISIBILITY_LABELS: Record<number, string> = {
   1: "仅自己",
   2: "共享",
@@ -46,8 +38,7 @@ export function moodLabel(value?: string): string {
 }
 
 const RESOURCE_LABELS: Record<number, string> = {
-  1: "日记",
-  2: "记账流水"
+  1: "日记"
 };
 
 export function resourceLabel(value?: number | string): string {

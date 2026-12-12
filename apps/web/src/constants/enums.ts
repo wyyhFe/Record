@@ -18,16 +18,6 @@ export const VISIBILITY_OPTIONS = [
   { label: '公开', value: Visibility.PUBLIC }
 ] as const
 
-export const LedgerType = {
-  INCOME: 1,
-  EXPENSE: 2
-} as const
-
-export const LEDGER_TYPE_OPTIONS = [
-  { label: '收入', value: LedgerType.INCOME },
-  { label: '支出', value: LedgerType.EXPENSE }
-] as const
-
 /** IM 机器人类型（biz_user_notify_setting.webhook_type） */
 export const WebhookType = {
   OFF: 0,
@@ -45,14 +35,8 @@ export const WEBHOOK_TYPE_OPTIONS = [
   { label: '自定义', value: WebhookType.CUSTOM }
 ] as const
 
-export const LedgerTagType = {
-  EXPENSE: 1,
-  INCOME: 2
-} as const
-
 export const TagModule = {
-  DIARY: 1,
-  LEDGER: 2
+  DIARY: 1
 } as const
 
 export const MediaType = {
@@ -79,8 +63,7 @@ export const GENDER_OPTIONS = [
 ] as const
 
 export const ResourceType = {
-  DIARY: 1,
-  LEDGER_ENTRY: 2
+  DIARY: 1
 } as const
 
 export const DevicePlatform = {
@@ -92,8 +75,6 @@ export const DevicePlatform = {
 /** 通知业务类型（ReminderBusinessType） */
 export const NotificationBusiness = {
   DIARY_DAILY: 1,
-  LEDGER_DAILY: 2,
-  LEDGER_MONTHLY: 3,
   MEMORIAL_DAY: 4
 } as const
 
@@ -196,11 +177,6 @@ export const VISIBILITY_LABELS: Record<number, string> = {
   [Visibility.PUBLIC]: '公开'
 }
 
-export const LEDGER_TYPE_LABELS: Record<number, string> = {
-  [LedgerType.INCOME]: '收入',
-  [LedgerType.EXPENSE]: '支出'
-}
-
 export const GENDER_LABELS: Record<number, string> = {
   [Gender.UNKNOWN]: '保密',
   [Gender.MALE]: '男',
@@ -208,6 +184,5 @@ export const GENDER_LABELS: Record<number, string> = {
 }
 
 export const RESOURCE_TYPE_LABELS: Record<number, string> = {
-  [ResourceType.DIARY]: '日记',
-  [ResourceType.LEDGER_ENTRY]: '记账流水'
+  [ResourceType.DIARY]: '日记'
 }

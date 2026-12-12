@@ -37,6 +37,9 @@ deploy/edge-nginx/certs/
 # ===== 浏览器调试产物 =====
 .playwright-mcp/
 
+# ===== UI 验证截图（本地留证，不入库） =====
+apps/*/docs/ui-screenshots/
+
 # ===== 操作系统 =====
 Thumbs.db
 .DS_Store

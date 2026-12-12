@@ -11,13 +11,13 @@ description: 用 Playwright MCP 在真实浏览器里验证 apps/web 的改动 �
 
 ## 本项目参数
 
-| 项           | 值                                                                              |
-| ------------ | ------------------------------------------------------------------------------- |
-| dev 命令     | `npm --prefix apps/web run dev` → `http://localhost:13000`（vite 固定端口）     |
-| preview      | `npm --prefix apps/web run build && npm --prefix apps/web run preview` → `4173` |
-| token 键     | `lr:access-token` / `lr:refresh-token`（`src/utils/token-storage.ts`）          |
-| 接口前缀     | `/api/`；成功约定 `code === 0`，否则抛 `ApiError`                               |
-| 静态检查     | `npm --prefix apps/web run type-check && npm --prefix apps/web run lint`        |
+| 项       | 值                                                                              |
+| -------- | ------------------------------------------------------------------------------- |
+| dev 命令 | `npm --prefix apps/web run dev` → `http://localhost:13000`（vite 固定端口）     |
+| preview  | `npm --prefix apps/web run build && npm --prefix apps/web run preview` → `4173` |
+| token 键 | `lr:access-token` / `lr:refresh-token`（`src/utils/token-storage.ts`）          |
+| 接口前缀 | `/api/`；成功约定 `code === 0`，否则抛 `ApiError`                               |
+| 静态检查 | `npm --prefix apps/web run type-check && npm --prefix apps/web run lint`        |
 
 ## 起服务
 
@@ -31,38 +31,38 @@ npm --prefix apps/web run dev
 
 ```js
 async (page) => {
-  await page.goto('http://localhost:13000/login', { waitUntil: 'domcontentloaded' })
+  await page.goto('http://localhost:13000/login', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => {
-    localStorage.setItem('lr:access-token', 'dev-fake-token')
-    localStorage.setItem('lr:refresh-token', 'dev-fake-refresh')
-  })
+    localStorage.setItem('lr:access-token', 'dev-fake-token');
+    localStorage.setItem('lr:refresh-token', 'dev-fake-refresh');
+  });
   await page.route(
-    (u) => u.pathname.startsWith('/api/'),      // 必须用 pathname，见坑 1
+    (u) => u.pathname.startsWith('/api/'), // 必须用 pathname，见坑 1
     (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ code: 0, message: 'ok', data: { list: [], total: 0 } })
-      })
-  )
-  await page.goto('http://localhost:13000/diary', { waitUntil: 'networkidle' })
-  return await page.title()
-}
+        body: JSON.stringify({ code: 0, message: 'ok', data: { list: [], total: 0 } }),
+      }),
+  );
+  await page.goto('http://localhost:13000/diary', { waitUntil: 'networkidle' });
+  return await page.title();
+};
 ```
 
 ## 配方 B：视觉 / 交互断言
 
 ```js
 async (page) => {
-  const fab = page.locator('.scroll-top-fab')
-  await page.evaluate(() => window.scrollTo(0, 1500))
-  await page.waitForTimeout(300)
-  const visibleAfterScroll = await fab.isVisible()
-  await fab.click()
-  await page.waitForTimeout(400)              // 等 Transition 离场，见坑 3
-  const hiddenAfterClick = await fab.isVisible()
-  return { visibleAfterScroll, hiddenAfterClick }
-}
+  const fab = page.locator('.scroll-top-fab');
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  await page.waitForTimeout(300);
+  const visibleAfterScroll = await fab.isVisible();
+  await fab.click();
+  await page.waitForTimeout(400); // 等 Transition 离场，见坑 3
+  const hiddenAfterClick = await fab.isVisible();
+  return { visibleAfterScroll, hiddenAfterClick };
+};
 ```
 
 ## 配方 C：网络 / 接口断言
@@ -77,19 +77,19 @@ async (page) => {
 
 ## 截图归档（按模块，生成到项目目录）
 
-UI 审查的截图是**交付物，要保留**，不是临时文件——统一按「端 + 模块」归档到仓库内，方便对照评审：
+UI 审查的截图是**交付物，要保留**，不是临时文件——统一按「端 + 模块」归档到项目目录，方便对照评审（**截图不入版本库**，已在 `.gitignore` 里忽略 `apps/*/docs/ui-screenshots/`）：
 
-| 端           | 截图根目录                          | 示例                                             |
-| ------------ | ----------------------------------- | ------------------------------------------------ |
-| web（H5）    | `apps/web/docs/ui-screenshots/`     | `apps/web/docs/ui-screenshots/ledger/index.png`  |
-| admin（管理台） | `apps/admin/docs/ui-screenshots/`   | `apps/admin/docs/ui-screenshots/dashboard/index.png` |
+| 端              | 截图根目录                        | 示例                                                 |
+| --------------- | --------------------------------- | ---------------------------------------------------- |
+| web（H5）       | `apps/web/docs/ui-screenshots/`   | `apps/web/docs/ui-screenshots/ledger/index.png`      |
+| admin（管理台） | `apps/admin/docs/ui-screenshots/` | `apps/admin/docs/ui-screenshots/dashboard/index.png` |
 
 规则：
 
 1. **按模块建文件夹**：每个被验证的功能模块一个子目录，命名用模块名（与路由/视图目录一致，如 `ledger` / `dashboard` / `diary`）。
 2. **截图生成到该模块目录下**：`browser_take_screenshot` 传 `filename` 时给**相对该端截图根目录**的路径，例如 `apps/web/docs/ui-screenshots/<模块>/index.png`；同模块多视角用 `index` / `detail` / `empty` / `dark` 等区分。
 3. **只留截图**：不要往 Playwright MCP 的输出里写 `.log` / `.yml` / `.json` 之类的旁证文件，审查证据只留 `.png` 截图；接口/DOM 断言结论写在交付说明里，不落盘。
-4. **保留不删**：目录已用 `.gitkeep` 占位并随仓库提交，截图作为 UI 审查留证保留、可追溯。
+4. **保留不删、但不入库**：截图作为 UI 审查留证保留在本机；目录已被 `.gitignore` 忽略（`apps/*/docs/ui-screenshots/`），不要 `git add -f` 提交进去。
 
 ## 收尾清单
 

@@ -12,24 +12,27 @@
   --lr-primary-glow: #e9a04a;
   --lr-accent: #ea580c;
 
-  --lr-page: #faf6f1;
+  --lr-page: #f8f8f8;
   --lr-surface: #ffffff;
-  --lr-surface-2: #faf7f3;
-  --lr-surface-soft: #f3ede6;
+  --lr-surface-2: #f6f5f6;
+  --lr-surface-soft: #efeeef;
 
-  --lr-line: #ece3d9;
-  --lr-line-strong: #e2d6c8;
+  --lr-line: #e8e8ea;
+  --lr-line-strong: #dcdcdf;
 
   --lr-ink: #1f1a14;
   --lr-ink-2: #5e564b;
   --lr-ink-3: #8f867a;
   --lr-ink-4: #bcb3a7;
 
-  /* 侧栏染色面：运行时由主色派生覆盖；此处给静态兜底（暖调浅染色） */
-  --lr-rail-bg: #f6efe6;
-  --lr-rail-2: #f1e8dd;
-  --lr-rail-ink: #6b6155;
-  --lr-rail-line: #eadfd2;
+  /* 侧栏：固定纸面灰，不随主题色变化 */
+  --lr-rail-bg: #f8f8f8;
+  --lr-rail-2: #f2f2f3;
+  --lr-rail-ink: #5e5e63;
+  --lr-rail-line: #e8e8ea;
+
+  /* 纸张纹理（极淡噪点，叠在内容面板上营造纸质） */
+  --lr-paper-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
 
   /* 顶部玻璃层（浅色） */
   --lr-glass: rgb(255 255 255 / 88%);
@@ -37,7 +40,7 @@
   --lr-glass-soft: rgb(255 255 255 / 72%);
 
   /* 磨砂玻璃面板（内容卡片 / hero 用） */
-  --lr-glass-panel: rgb(255 255 255 / 78%);
+  --lr-glass-panel: rgb(246 245 246 / 94%);
   --lr-glass-blur: 16px;
   --lr-glass-saturate: 1.4;
 
@@ -95,6 +98,13 @@
     "Noto Sans SC", system-ui, -apple-system, sans-serif;
   --el-font-size-base: 14px;
   --el-box-shadow-light: 0 8px 30px -18px rgb(40 26 12 / 26%);
+}
+
+/* 深浅切换：View Transitions 圆形扩散（JS 在 ::view-transition-new(root) 上做 clip 动画） */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 * {
@@ -345,7 +355,6 @@ select {
   color: var(--lr-rail-ink);
   background: var(--lr-rail-bg);
   border-right: 1px solid var(--lr-rail-line);
-  backdrop-filter: blur(var(--lr-glass-blur)) saturate(var(--lr-glass-saturate));
   transition: width 180ms ease;
 }
 
@@ -814,9 +823,10 @@ select {
 
 .lr-surface {
   background: var(--lr-glass-panel);
+  background-image: var(--lr-paper-noise);
   border: 1px solid var(--lr-line);
   border-radius: var(--lr-radius);
-  box-shadow: var(--lr-shadow);
+  box-shadow: 0 1px 2px rgb(28 28 30 / 4%), 0 14px 34px -22px rgb(28 28 30 / 18%);
   backdrop-filter: blur(var(--lr-glass-blur)) saturate(var(--lr-glass-saturate));
 }
 
@@ -1197,9 +1207,10 @@ select {
 
 .uc-card {
   background: var(--lr-glass-panel);
+  background-image: var(--lr-paper-noise);
   border: 1px solid var(--lr-line);
   border-radius: var(--lr-radius-lg);
-  box-shadow: 0 2px 14px rgb(40 26 12 / 4%);
+  box-shadow: 0 2px 14px rgb(28 28 30 / 5%);
   backdrop-filter: blur(var(--lr-glass-blur)) saturate(var(--lr-glass-saturate));
 }
 
@@ -1793,11 +1804,11 @@ html.dark {
   --lr-ink-3: #8a8175;
   --lr-ink-4: #635b50;
 
-  /* 侧栏染色面：深色下运行时由主色派生覆盖，此处给静态兜底 */
-  --lr-rail-bg: #1a1611;
-  --lr-rail-2: #211c16;
-  --lr-rail-ink: #b0a597;
-  --lr-rail-line: #2c261f;
+  /* 侧栏：深色固定中性深调，不随主题色变化 */
+  --lr-rail-bg: #1a1a1c;
+  --lr-rail-2: #202023;
+  --lr-rail-ink: #a8a8ad;
+  --lr-rail-line: #2a2a2d;
 
   --lr-primary-soft: rgb(217 119 6 / 20%);
 

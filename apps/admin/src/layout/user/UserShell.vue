@@ -8,6 +8,7 @@ import { useShellStoreHook } from "@/store/modules/shell";
 import { useLoggedIn } from "@/composables/useLoggedIn";
 import LrIcon from "@/components/lr/LrIcon.vue";
 import NotificationBell from "@/layout/components/lay-notice/index.vue";
+import ThemeModeToggle from "@/components/lr/ThemeModeToggle.vue";
 import UserMenu from "@/layout/components/lay-notice/UserMenu.vue";
 import LoginDialog from "@/components/lr/LoginDialog.vue";
 import ThemeDrawer from "@/layout/components/lay-setting/index.vue";
@@ -157,6 +158,7 @@ watch(loginVisible, value => {
             <el-icon :size="14"><Setting /></el-icon>
             管理台
           </button>
+          <ThemeModeToggle small />
           <NotificationBell />
           <UserMenu mode="user" />
         </template>

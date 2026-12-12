@@ -21,9 +21,29 @@ const tagline = "Life Record · 个人生活记录系统";
 const brandMark = "记";
 
 const adminMenus = computed<any[]>(() =>
-  (permissionStore.wholeMenus ?? []).filter(
-    (item: any) => item.meta?.layout !== "user" && item.meta?.showLink !== false
-  )
+  (permissionStore.wholeMenus ?? [])
+    .filter(
+      (item: any) => item.meta?.layout !== "user" && item.meta?.showLink !== false
+    )
+    // 只有一个可见子项的目录（如「首页」→「仪表盘」）拍平，子项直接做一级菜单
+    .flatMap((item: any) => {
+      const kids = (item.children ?? []).filter(
+        (child: any) => child.meta?.showLink !== false
+      );
+      if (kids.length === 1) {
+        const only = kids[0];
+        return [
+          {
+            ...only,
+            meta: {
+              ...only.meta,
+              icon: only.meta?.icon ?? item.meta?.icon
+            }
+          }
+        ];
+      }
+      return [item];
+    })
 );
 
 /** 混合布局下只展示当前一级菜单的子项 */
@@ -65,7 +85,7 @@ const menus = computed<any[]>(() => {
     </nav>
 
     <div class="lr-rail-foot">
-      <span class="lr-dot" style="--dot-color: #34d399" />
+      <span class="lr-dot" style="--dot-color: var(--lr-success)" />
       <span>生活记录 · 管理台</span>
     </div>
   </aside>

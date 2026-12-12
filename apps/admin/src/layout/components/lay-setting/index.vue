@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { Check, Close, Monitor, Moon, Sunny } from "@element-plus/icons-vue";
-import { useTheme, type ThemeMode } from "@/composables/useTheme";
+import { Check, Close } from "@element-plus/icons-vue";
+import { useTheme } from "@/composables/useTheme";
 import {
   useUiSettings,
   type MenuLayout,
@@ -13,7 +13,7 @@ defineOptions({ name: "ThemeDrawer" });
 const props = defineProps<{ modelValue: boolean }>();
 const emit = defineEmits<{ (e: "update:modelValue", value: boolean): void }>();
 
-const { state, presets, setMode, setPrimary, setGrey, setWeak, resetTheme } =
+const { state, presets, setPrimary, setGrey, setWeak, resetTheme } =
   useTheme();
 
 const {
@@ -48,15 +48,6 @@ const visible = computed({
   set: value => emit("update:modelValue", value)
 });
 
-const modes: Array<{
-  value: ThemeMode;
-  label: string;
-  icon: typeof Sunny;
-}> = [
-  { value: "light", label: "浅色", icon: Sunny },
-  { value: "dark", label: "深色", icon: Moon },
-  { value: "system", label: "跟随系统", icon: Monitor }
-];
 </script>
 
 <template>
@@ -65,7 +56,7 @@ const modes: Array<{
     <div class="theme-head">
       <div>
         <h3>外观设置</h3>
-        <p>主题模式与配色保存在本机浏览器。</p>
+        <p>界面选项保存在本机浏览器。</p>
       </div>
       <button
         class="lr-icon-btn"
@@ -76,23 +67,6 @@ const modes: Array<{
         <el-icon :size="15"><Close /></el-icon>
       </button>
     </div>
-
-    <section class="theme-block">
-      <span class="theme-label">主题模式</span>
-      <div class="theme-modes">
-        <button
-          v-for="item in modes"
-          :key="item.value"
-          type="button"
-          class="theme-mode"
-          :class="{ 'is-active': state.mode === item.value }"
-          @click="setMode(item.value)"
-        >
-          <el-icon :size="16"><component :is="item.icon" /></el-icon>
-          <span>{{ item.label }}</span>
-        </button>
-      </div>
-    </section>
 
     <section class="theme-block">
       <span class="theme-label">主题色</span>

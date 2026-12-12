@@ -300,7 +300,7 @@ onMounted(load);
             >
               <div
                 class="uc-icon-tile"
-                style="--tile-color: #ec4899; --tile-bg: #fdebee"
+                style="--tile-color: var(--lr-memorial); --tile-bg: color-mix(in srgb, var(--lr-memorial) 12%, transparent)"
               >
                 {{ item.title.slice(0, 1) }}
               </div>
@@ -310,7 +310,7 @@ onMounted(load);
               </div>
               <span
                 class="uc-pill"
-                style="--pill-color: #ec4899; --pill-bg: rgb(236 72 153 / 10%)"
+                style="--pill-color: var(--lr-memorial); --pill-bg: color-mix(in srgb, var(--lr-memorial) 10%, transparent)"
               >
                 {{
                   daysUntil(item.next) === 0
@@ -350,7 +350,7 @@ onMounted(load);
             >
               <div
                 class="uc-icon-tile"
-                style="--tile-color: #d97706; --tile-bg: #fff3e0"
+                style="--tile-color: var(--lr-checkin); --tile-bg: color-mix(in srgb, var(--lr-checkin) 14%, transparent)"
               >
                 {{ item.mood || "✓" }}
               </div>

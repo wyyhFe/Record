@@ -8,6 +8,7 @@ import { useUserStoreHook } from "@/store/modules/user";
 import { formatDate, formatMonthDay } from "@/utils/format";
 import { resolveImage } from "@/utils/image";
 import LrIcon from "@/components/lr/LrIcon.vue";
+import { MODULE_COLORS } from "@/config/theme";
 import LrEmpty from "@/components/lr/LrEmpty.vue";
 import { getDiaryHall, type DiaryVO } from "@/api/diary";
 
@@ -108,31 +109,31 @@ const MODULES = [
   {
     name: "日记",
     icon: "ep:notebook",
-    color: "#4f46e5",
+    color: MODULE_COLORS.diary,
     desc: "文字、图片、心情与足迹，按日期归档。"
   },
   {
     name: "记账",
     icon: "ep:wallet",
-    color: "#10b981",
+    color: MODULE_COLORS.home,
     desc: "多账本、标签与月度统计，看清钱去了哪里。"
   },
   {
     name: "打卡",
     icon: "ep:checked",
-    color: "#f59e0b",
+    color: MODULE_COLORS.checkin,
     desc: "习惯任务、连续天数与热力图，保持节奏。"
   },
   {
     name: "纪念日",
     icon: "ep:calendar",
-    color: "#ec4899",
+    color: MODULE_COLORS.memorial,
     desc: "生日、相识日与节日，提前收到提醒。"
   },
   {
     name: "知识库",
     icon: "ep:collection",
-    color: "#0ea5e9",
+    color: MODULE_COLORS.knowledge,
     desc: "文档整理与问答，让资料可检索。"
   }
 ];
@@ -365,9 +366,9 @@ onMounted(loadHall);
       rgb(255 255 255 / 45%),
       transparent 45%
     ),
-    linear-gradient(145deg, #4f46e5 0%, #7c6cf2 55%, #b5a9ff 100%);
+    linear-gradient(145deg, var(--lr-primary) 0%, var(--lr-primary-glow) 100%);
   border-radius: 26px;
-  box-shadow: 0 24px 50px -34px rgb(79 70 229 / 70%);
+  box-shadow: 0 24px 50px -34px var(--lr-primary-soft);
 }
 
 .explore-portrait img {
@@ -514,7 +515,7 @@ onMounted(loadHall);
   font-size: 10px;
   font-weight: 600;
   color: #fff;
-  background: linear-gradient(135deg, #4f46e5, #8b7bf5);
+  background: linear-gradient(135deg, var(--lr-primary), var(--lr-primary-glow));
   border-radius: 50%;
 }
 
@@ -664,7 +665,7 @@ onMounted(loadHall);
   line-height: 1.95;
   color: var(--lr-ink);
   white-space: pre-wrap;
-  border-top: 1px solid #f0f1f6;
+  border-top: 1px solid var(--lr-line);
 }
 
 .explore-detail-location {

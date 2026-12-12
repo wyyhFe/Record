@@ -242,17 +242,17 @@ onMounted(load);
             </div>
             <div class="dash-tickers">
               <div class="dash-ticker">
-                <span class="lr-dot" style="--dot-color: #4f46e5" />
+                <span class="lr-dot" :style="{ '--dot-color': MODULE_COLORS.diary }" />
                 <span class="lr-muted">日记</span>
                 <b class="lr-num">{{ stats.diaryCount }}</b>
               </div>
               <div class="dash-ticker">
-                <span class="lr-dot" style="--dot-color: #10b981" />
+                <span class="lr-dot" :style="{ '--dot-color': MODULE_COLORS.home }" />
                 <span class="lr-muted">记账</span>
                 <b class="lr-num">{{ stats.ledgerCount }}</b>
               </div>
               <div class="dash-ticker">
-                <span class="lr-dot" style="--dot-color: #f59e0b" />
+                <span class="lr-dot" :style="{ '--dot-color': MODULE_COLORS.checkin }" />
                 <span class="lr-muted">打卡</span>
                 <b class="lr-num">{{ stats.checkinCount }}</b>
               </div>

@@ -1,27 +1,10 @@
-/** 模块色：与 H5 设计 token 对齐，管理台只把它当细标识使用。 */
-export const MODULE_COLORS: Record<string, string> = {
-  diary: "#4f46e5",
-  ledger: "#10b981",
-  checkin: "#f59e0b",
-  memorial: "#ec4899",
-  knowledge: "#0ea5e9",
-  ai: "#8b5cf6",
-  ops: "#6d5df0",
-  system: "#64748b",
-  home: "#4f46e5"
-};
+/**
+ * 模块色：统一从 config/theme.ts 取，避免第二份颜色定义。
+ * 管理台只把它当细标识使用。
+ */
+import { MODULE_COLORS, MODULE_LABELS } from "@/config/theme";
 
-export const MODULE_LABELS: Record<string, string> = {
-  diary: "日记",
-  ledger: "记账",
-  checkin: "打卡",
-  memorial: "纪念日",
-  knowledge: "知识库",
-  ai: "AI",
-  ops: "运营",
-  system: "系统",
-  home: "总览"
-};
+export { MODULE_COLORS, MODULE_LABELS };
 
 /** 按路由 path 推断模块 key。 */
 export function moduleKeyOf(path?: string): string {
@@ -38,5 +21,5 @@ export function moduleKeyOf(path?: string): string {
 }
 
 export function moduleColorOf(path?: string): string {
-  return MODULE_COLORS[moduleKeyOf(path)] ?? MODULE_COLORS.home;
+  return MODULE_COLORS[moduleKeyOf(path) as keyof typeof MODULE_COLORS] ?? MODULE_COLORS.home;
 }

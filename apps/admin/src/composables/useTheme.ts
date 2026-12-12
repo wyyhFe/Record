@@ -1,4 +1,4 @@
-import { computed, reactive, ref, watch } from "vue";
+import { computed, nextTick, reactive, ref, watch } from "vue";
 import {
   DEFAULT_THEME,
   DERIVE_RULES,
@@ -70,11 +70,19 @@ function mixColor(color: string, target: string, weight: number): string {
  * 按 DERIVE_RULES 的某条规则，从主色派生一个颜色（随 light/dark 取不同目标与权重）。
  * 侧栏染色面、渐变亮阶等都走这里，规则参数集中在 config/theme.ts。
  */
-function deriveColor(rule: keyof typeof DERIVE_RULES, dark: boolean): string {
+function deriveRgb(rule: keyof typeof DERIVE_RULES, dark: boolean): [number, number, number] {
   const r = DERIVE_RULES[rule];
   const target = dark ? r.darkTarget : r.lightTarget;
   const weight = dark ? r.darkWeight : r.lightWeight;
-  return mixColor(state.primary, target, weight);
+  const [r1, g1, b1] = hexToRgb(state.primary);
+  const [r2, g2, b2] = hexToRgb(target);
+  const ch = (a: number, b: number) => Math.round(a + (b - a) * weight);
+  return [ch(r1, r2), ch(g1, g2), ch(b1, b2)];
+}
+
+function deriveColor(rule: keyof typeof DERIVE_RULES, dark: boolean): string {
+  const [dr, dg, db] = deriveRgb(rule, dark);
+  return `rgb(${dr} ${dg} ${db})`;
 }
 
 function resolveDark(): boolean {
@@ -116,15 +124,69 @@ function applyTheme() {
 
   // 派生色：全部由主色算出，换主题自动跟随（规则见 config/theme.ts 的 DERIVE_RULES）
   root.style.setProperty("--lr-primary-glow", deriveColor("glow", dark));
-  // 侧栏染色面 + 描边：主色的低饱和派生，取代原来的固定深墨黑
-  root.style.setProperty("--lr-rail-bg", deriveColor("rail", dark));
-  root.style.setProperty("--lr-rail-line", deriveColor("railLine", dark));
+  // C 端背景光晕跟随主色
+  root.style.setProperty("--lr-glow-a", `rgb(${r} ${g} ${b} / ${dark ? 14 : 8}%)`);
+  const [wr, wg, wb] = deriveRgb("glow", dark);
+  root.style.setProperty(
+    "--lr-glow-b",
+    `rgb(${wr} ${wg} ${wb} / ${dark ? 8 : 5}%)`
+  );
 
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state }));
   } catch {
     // 隐私模式下写入失败不影响本次会话
   }
+}
+
+/**
+ * 带过渡的深浅切换（View Transitions API 圆形扩散；不支持或减少动效时直接切换）。
+ * 参考 Windows/Edge 等现代浏览器的原生 view transition 能力。
+ */
+type ViewTransitionDoc = Document & {
+  startViewTransition?: (cb: () => void | Promise<void>) => {
+    ready: Promise<void>;
+  };
+};
+
+function runModeTransition(update: () => void, origin?: { x: number; y: number }) {
+  const doc = document as ViewTransitionDoc;
+  const reduce =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (typeof doc.startViewTransition !== "function" || reduce) {
+    update();
+    return;
+  }
+  const x = origin?.x ?? window.innerWidth - 40;
+  const y = origin?.y ?? 28;
+  const radius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y)
+  );
+  const transition = doc.startViewTransition(async () => {
+    update();
+    await nextTick();
+  });
+  transition.ready
+    .then(() => {
+      document.documentElement.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x}px ${y}px)`,
+            `circle(${radius}px at ${x}px ${y}px)`
+          ]
+        },
+        {
+          duration: 420,
+          easing: "ease-in-out",
+          pseudoElement: "::view-transition-new(root)"
+        }
+      );
+    })
+    .catch(() => {
+      // 动画失败不影响主题已切换
+    });
 }
 
 let initialized = false;
@@ -155,6 +217,12 @@ export function useTheme() {
     presets: THEME_PRESETS,
     setMode: (mode: ThemeMode) => {
       state.mode = mode;
+    },
+    /** 顶栏切换按钮用：带圆形扩散过渡的深浅切换。 */
+    setModeAnimated: (mode: ThemeMode, origin?: { x: number; y: number }) => {
+      runModeTransition(() => {
+        state.mode = mode;
+      }, origin);
     },
     setPrimary: (primary: string) => {
       state.primary = primary;

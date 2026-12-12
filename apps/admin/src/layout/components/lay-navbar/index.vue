@@ -14,6 +14,7 @@ import { firstMenuPath } from "@/utils/menu";
 import { message } from "@/utils/message";
 import { resolveImage } from "@/utils/image";
 import NotificationBell from "@/layout/components/lay-notice/index.vue";
+import ThemeModeToggle from "@/components/lr/ThemeModeToggle.vue";
 import ThemeDrawer from "@/layout/components/lay-setting/index.vue";
 import MenuSearch from "@/layout/components/lay-search/index.vue";
 
@@ -105,6 +106,7 @@ const roleLabel = computed(() => {
           <el-icon :size="17"><Setting /></el-icon>
         </button>
       </el-tooltip>
+      <ThemeModeToggle />
       <NotificationBell />
       <el-dropdown trigger="click" placement="bottom-end">
         <div class="lr-user-chip">

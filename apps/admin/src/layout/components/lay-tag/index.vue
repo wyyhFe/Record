@@ -20,7 +20,10 @@ const tags = computed<any[]>(() =>
 );
 
 function activate(tag: any) {
-  if (route.path !== tag.path) router.push(tag.path);
+  // 「首页」页签（根路径 / welcome）固定落到仪表盘，不走 / 的默认重定向
+  const isHome = tag.path === "/" || tag.path === "/welcome";
+  const target = isHome ? "/dashboard" : tag.path;
+  if (route.path !== target) router.push(target);
 }
 
 function closeTag(tag: any) {

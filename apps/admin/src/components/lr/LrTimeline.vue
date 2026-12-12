@@ -1,13 +1,12 @@
 <script setup lang="ts" generic="T extends object">
 /**
- * LrTimeline — 管理台 / C 端共用的时间线列表。
+ * LrTimeline — 管理台 / C 端共用的时间线列表（轻量自绘实现）。
  *
- * 轴线与滚动进度用的是 Inspira UI 的 Timeline（`components/lr/InspiraTimeline.vue`）；
- * 本组件把业务数据拍平成「一条数据一项」，负责月份分隔、日期标签、条目插槽与空态。
+ * 结构：左侧日期 + 一条细轴 + 条目卡片。不再依赖滚动驱动的外部时间线组件，
+ * 轴线为整段渐变（顶部淡出、底部为主色），分页追加数据时不会丢失。
  */
 import { computed } from "vue";
 import LrEmpty from "./LrEmpty.vue";
-import InspiraTimeline from "./InspiraTimeline.vue";
 
 defineOptions({ name: "LrTimeline" });
 
@@ -19,7 +18,7 @@ const props = withDefaults(
     loading?: boolean;
     emptyTitle?: string;
     emptyDescription?: string;
-    /** 条目圆点颜色（保留参数，供页面沿用旧调用） */
+    /** 条目圆点颜色 */
     accent?: string;
   }>(),
   {
@@ -47,7 +46,7 @@ function keyOf(item: T, index: number): string {
 
 function dayOf(item: T): string {
   const date = dateOfItem(item);
-  return date ? date.slice(5, 10) : "—";
+  return date ? date.slice(5, 10) : "";
 }
 
 function monthOf(item: T): string {
@@ -61,18 +60,14 @@ function isMonthStart(index: number): boolean {
   return monthOf(props.items[index]) !== monthOf(props.items[index - 1]);
 }
 
-/** 拍平成「一条数据一项」，槽名只用 id（不能带空格，否则模板解析失败） */
 const entries = computed(() =>
   props.items.map((item, index) => ({
     id: keyOf(item, index),
     item,
+    day: dayOf(item),
     month: monthOf(item),
     monthStart: isMonthStart(index)
   }))
-);
-
-const timelineItems = computed(() =>
-  entries.value.map(entry => ({ id: entry.id, label: dayOf(entry.item) }))
 );
 </script>
 
@@ -88,18 +83,20 @@ const timelineItems = computed(() =>
       :description="emptyDescription"
     />
 
-    <template v-else>
-      <InspiraTimeline :items="timelineItems" spacing="pt-1">
-        <template v-for="entry in entries" :key="entry.id" #[entry.id]>
-          <div v-if="entry.monthStart" class="lr-timeline-month">
-            {{ entry.month }}
-          </div>
-          <div class="lr-timeline-row">
+    <div v-else class="lr-timeline-list">
+      <template v-for="entry in entries" :key="entry.id">
+        <div v-if="entry.monthStart && entry.month" class="lr-timeline-month">
+          <span>{{ entry.month }}</span>
+        </div>
+        <div class="lr-timeline-row">
+          <span v-if="entry.day" class="lr-timeline-day">{{ entry.day }}</span>
+          <span class="lr-timeline-dot" />
+          <div class="lr-timeline-body">
             <slot name="item" :item="entry.item" />
           </div>
-        </template>
-      </InspiraTimeline>
-    </template>
+        </div>
+      </template>
+    </div>
 
     <div v-if="$slots.footer" class="lr-timeline-foot">
       <slot name="footer" />
@@ -112,23 +109,84 @@ const timelineItems = computed(() =>
   position: relative;
 }
 
-/* 月份分隔：与卡片左边缘对齐 */
+.lr-timeline-list {
+  position: relative;
+  padding-left: 84px;
+}
+
+/* 细轴：整段渐变（底为主色、顶部淡出），不依赖滚动/高度测量，分页追加不会丢 */
+.lr-timeline-list::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 55px;
+  width: 2px;
+  content: "";
+  background: linear-gradient(
+    to top,
+    var(--tl-accent),
+    color-mix(in srgb, var(--tl-accent) 16%, transparent) 72%,
+    transparent
+  );
+  border-radius: 2px;
+  opacity: 0.7;
+}
+
 .lr-timeline-month {
-  padding: 10px 0 2px;
-  font-size: 12px;
+  position: relative;
+  height: 26px;
+  margin: 6px 0 4px;
+}
+
+.lr-timeline-month span {
+  position: absolute;
+  top: 1px;
+  left: 40px;
+  padding: 2px 9px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--lr-ink-3);
+  white-space: nowrap;
+  background: var(--lr-surface-soft);
+  border: 1px solid var(--lr-line);
+  border-radius: 999px;
 }
 
 .lr-timeline-row {
+  position: relative;
+  padding-bottom: 10px;
+}
+
+.lr-timeline-day {
+  position: absolute;
+  top: 13px;
+  left: -84px;
+  width: 42px;
+  font-size: 11.5px;
+  color: var(--lr-ink-3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.lr-timeline-dot {
+  position: absolute;
+  top: 16px;
+  left: 50px;
+  width: 12px;
+  height: 12px;
+  background: var(--tl-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tl-accent) 16%, transparent);
+}
+
+.lr-timeline-body {
   min-width: 0;
-  padding-bottom: 12px;
 }
 
 .lr-timeline-foot {
   display: flex;
   justify-content: flex-end;
-  padding: 12px 0 8px;
+  padding: 12px 0 8px 84px;
 }
 
 /* 条目统一底板：页面不用各自再包一层卡片 */
@@ -139,10 +197,13 @@ const timelineItems = computed(() =>
   border-radius: 14px;
   transition:
     border-color 160ms ease,
-    box-shadow 160ms ease;
+    box-shadow 160ms ease,
+    background 160ms ease;
 }
 
 .lr-timeline-row :deep(.tl-card:hover) {
+  background: var(--lr-surface);
+  border-color: var(--lr-line-strong);
   box-shadow: 0 10px 24px -20px rgb(26 26 34 / 45%);
 }
 
@@ -193,5 +254,32 @@ const timelineItems = computed(() =>
   align-items: center;
   justify-content: flex-end;
   margin-top: 6px;
+}
+
+@media (width <= 900px) {
+  .lr-timeline-list {
+    padding-left: 64px;
+  }
+
+  .lr-timeline-list::before {
+    left: 41px;
+  }
+
+  .lr-timeline-day {
+    left: -64px;
+    width: 34px;
+  }
+
+  .lr-timeline-dot {
+    left: 36px;
+  }
+
+  .lr-timeline-month span {
+    left: 26px;
+  }
+
+  .lr-timeline-foot {
+    padding-left: 64px;
+  }
 }
 </style>

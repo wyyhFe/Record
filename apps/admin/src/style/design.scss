@@ -235,7 +235,7 @@ select {
 .el-table {
   --el-table-border-color: var(--lr-line);
   --el-table-header-bg-color: var(--lr-surface-2);
-  --el-table-row-hover-bg-color: #f7f8fc;
+  --el-table-row-hover-bg-color: var(--lr-surface-soft);
   font-size: 13.5px;
 }
 
@@ -1589,7 +1589,7 @@ select {
 
 .uc-rail-item:hover {
   color: var(--lr-ink);
-  background: #f3f4f9;
+  background: var(--lr-surface-soft);
 }
 
 .uc-rail-item.is-active {

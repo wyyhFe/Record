@@ -76,7 +76,9 @@ function onDirectoryClick() {
   <div>
     <div
       class="lr-nav-item"
-      :class="{ 'is-active': active && isDirectory && !collapsed }"
+      :class="{
+        'is-active': isDirectory ? active && collapsed : active
+      }"
       :style="{ '--dot-color': moduleColorOf(item.path) }"
       :title="collapsed ? title : undefined"
       @click="isDirectory ? onDirectoryClick() : undefined"

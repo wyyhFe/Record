@@ -20,5 +20,8 @@ export function moduleKeyOf(path?: string): string {
 }
 
 export function moduleColorOf(path?: string): string {
-  return MODULE_COLORS[moduleKeyOf(path) as keyof typeof MODULE_COLORS] ?? MODULE_COLORS.home;
+  return (
+    MODULE_COLORS[moduleKeyOf(path) as keyof typeof MODULE_COLORS] ??
+    MODULE_COLORS.home
+  );
 }

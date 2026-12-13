@@ -12,15 +12,11 @@ export type TagCreateRequest = {
 };
 
 /** 当前账号标签 */
-export const getTagList = (params?: {
-  moduleType?: TagModuleType;
-}) => {
+export const getTagList = (params?: { moduleType?: TagModuleType }) => {
   return http.request<ApiResult<TagVO[]>>("get", "/tags/list", { params });
 };
 
-export const getTagTemplates = (params?: {
-  moduleType?: TagModuleType;
-}) => {
+export const getTagTemplates = (params?: { moduleType?: TagModuleType }) => {
   return http.request<ApiResult<TagVO[]>>("get", "/tag-templates/list", {
     params
   });

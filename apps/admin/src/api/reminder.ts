@@ -70,8 +70,6 @@ export const saveReminderSettings = (data: ReminderSettingsVO) => {
   );
 };
 
-export const triggerMyReminder = (
-  scene: "diary" | "memorial"
-) => {
+export const triggerMyReminder = (scene: "diary" | "memorial") => {
   return http.request<ApiResult<any>>("post", `/reminders/trigger/${scene}`);
 };

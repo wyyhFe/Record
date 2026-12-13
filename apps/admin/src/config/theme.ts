@@ -59,11 +59,26 @@ export const THEME_PRESETS: ThemePreset[] = [
  */
 export const DERIVE_RULES = {
   /** 软底：悬停/选中态的浅底。 */
-  soft: { lightTarget: "#FFFFFF", darkTarget: "#000000", lightWeight: 0.9, darkWeight: 0.78 },
+  soft: {
+    lightTarget: "#FFFFFF",
+    darkTarget: "#000000",
+    lightWeight: 0.9,
+    darkWeight: 0.78
+  },
   /** 按压深阶。 */
-  strong: { lightTarget: "#000000", darkTarget: "#FFFFFF", lightWeight: 0.16, darkWeight: 0.18 },
+  strong: {
+    lightTarget: "#000000",
+    darkTarget: "#FFFFFF",
+    lightWeight: 0.16,
+    darkWeight: 0.18
+  },
   /** 渐变亮阶（--lr-primary-glow）。 */
-  glow: { lightTarget: "#FFFFFF", darkTarget: "#FFFFFF", lightWeight: 0.25, darkWeight: 0.2 },
+  glow: {
+    lightTarget: "#FFFFFF",
+    darkTarget: "#FFFFFF",
+    lightWeight: 0.25,
+    darkWeight: 0.2
+  }
 } as const;
 
 /** 语义色（固定，不随主题变）。与 design.scss :root 默认值一致。 */

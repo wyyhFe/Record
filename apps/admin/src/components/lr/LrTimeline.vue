@@ -6,7 +6,14 @@
  * 光束为滚动驱动：未滚到的部分不亮，随页面滚动按进度生长（与原 Inspira Timeline 行为一致）。
  * 高度由 ResizeObserver 重新测量，分页追加数据时光束不会丢失。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch
+} from "vue";
 import LrEmpty from "./LrEmpty.vue";
 
 defineOptions({ name: "LrTimeline" });
@@ -92,7 +99,10 @@ function measureBeamMax() {
   }
   const elRect = el.getBoundingClientRect();
   const dotRect = last.getBoundingClientRect();
-  beamMax.value = Math.max(0, dotRect.top - elRect.top + dotRect.height / 2 - BEAM_TOP);
+  beamMax.value = Math.max(
+    0,
+    dotRect.top - elRect.top + dotRect.height / 2 - BEAM_TOP
+  );
 }
 
 /**

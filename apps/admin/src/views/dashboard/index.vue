@@ -98,11 +98,15 @@ const { isDark } = useTheme();
 
 /** 从 CSS 变量读当前主色，图表跟随主题。 */
 function readVar(name: string, fallback: string): string {
-  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const v = getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim();
   return v || fallback;
 }
 
-const themeKey = computed(() => (isDark.value ? "dark" : "light") + readVar("--lr-primary", ""));
+const themeKey = computed(
+  () => (isDark.value ? "dark" : "light") + readVar("--lr-primary", "")
+);
 
 const moduleList = computed(() => [
   { key: "diary", label: "日记", value: stats.value.diaryCount },
@@ -133,7 +137,14 @@ const trendOption = computed<EChartsOption>(() => {
   });
   return {
     grid: { left: 8, right: 12, top: 30, bottom: 8, containLabel: true },
-    legend: { top: 0, right: 0, icon: "roundRect", itemWidth: 10, itemHeight: 10, textStyle: { color: inkSoft.value } },
+    legend: {
+      top: 0,
+      right: 0,
+      icon: "roundRect",
+      itemWidth: 10,
+      itemHeight: 10,
+      textStyle: { color: inkSoft.value }
+    },
     tooltip: { trigger: "axis" },
     xAxis: {
       type: "category",
@@ -189,7 +200,11 @@ const shareOption = computed<EChartsOption>(() => ({
       radius: ["52%", "74%"],
       center: ["50%", "44%"],
       avoidLabelOverlap: true,
-      itemStyle: { borderWidth: 2, borderColor: readVar("--lr-surface", "#fff"), borderRadius: 6 },
+      itemStyle: {
+        borderWidth: 2,
+        borderColor: readVar("--lr-surface", "#fff"),
+        borderRadius: 6
+      },
       label: { show: false },
       emphasis: { label: { show: true, fontSize: 14, fontWeight: 600 } },
       data: moduleList.value.map(m => ({
@@ -228,12 +243,18 @@ onMounted(load);
             </div>
             <div class="dash-tickers">
               <div class="dash-ticker">
-                <span class="lr-dot" :style="{ '--dot-color': MODULE_COLORS.diary }" />
+                <span
+                  class="lr-dot"
+                  :style="{ '--dot-color': MODULE_COLORS.diary }"
+                />
                 <span class="lr-muted">日记</span>
                 <b class="lr-num">{{ stats.diaryCount }}</b>
               </div>
               <div class="dash-ticker">
-                <span class="lr-dot" :style="{ '--dot-color': MODULE_COLORS.checkin }" />
+                <span
+                  class="lr-dot"
+                  :style="{ '--dot-color': MODULE_COLORS.checkin }"
+                />
                 <span class="lr-muted">打卡</span>
                 <b class="lr-num">{{ stats.checkinCount }}</b>
               </div>

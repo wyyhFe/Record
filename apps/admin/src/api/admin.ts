@@ -256,9 +256,7 @@ export const getAdminTags = (params: {
   return http.request<ApiResult<TagVO[]>>("get", "/admin/tags", { params });
 };
 
-export const getAdminTagTemplates = (params?: {
-  moduleType?: number;
-}) => {
+export const getAdminTagTemplates = (params?: { moduleType?: number }) => {
   return http.request<ApiResult<TagVO[]>>("get", "/admin/tag-templates", {
     params
   });
@@ -380,9 +378,7 @@ export const markAllAdminNotificationsRead = (accountId: string | number) => {
   );
 };
 
-export const triggerReminder = (
-  scene: "diary" | "memorial"
-) => {
+export const triggerReminder = (scene: "diary" | "memorial") => {
   return http.request<
     ApiResult<{ success: number; failed: number; total: number }>
   >("post", `/admin/reminders/trigger/${scene}`);

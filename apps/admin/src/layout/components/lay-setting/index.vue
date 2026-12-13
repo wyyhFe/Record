@@ -13,8 +13,7 @@ defineOptions({ name: "ThemeDrawer" });
 const props = defineProps<{ modelValue: boolean }>();
 const emit = defineEmits<{ (e: "update:modelValue", value: boolean): void }>();
 
-const { state, presets, setPrimary, setGrey, setWeak, resetTheme } =
-  useTheme();
+const { state, presets, setPrimary, setGrey, setWeak, resetTheme } = useTheme();
 
 const {
   menuLayout,
@@ -47,7 +46,6 @@ const visible = computed({
   get: () => props.modelValue,
   set: value => emit("update:modelValue", value)
 });
-
 </script>
 
 <template>

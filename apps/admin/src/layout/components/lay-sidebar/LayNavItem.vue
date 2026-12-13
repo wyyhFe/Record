@@ -97,7 +97,11 @@ function onDirectoryClick() {
         style="flex: 1; min-width: 0"
       >
         <span class="lr-nav-icon">
-          <LrNavIcon :name="item.meta?.icon" :path="item.path" :size="depth > 0 ? 15 : 17" />
+          <LrNavIcon
+            :name="item.meta?.icon"
+            :path="item.path"
+            :size="depth > 0 ? 15 : 17"
+          />
         </span>
         <span class="lr-nav-label">{{ title }}</span>
       </router-link>

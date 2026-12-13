@@ -11,11 +11,7 @@ import {
   type CheckinRecordVO
 } from "@/api/checkin";
 import { getMemorialList, type MemorialVO } from "@/api/memorial";
-import {
-  daysUntil,
-  formatDate,
-  formatMonthDay
-} from "@/utils/format";
+import { daysUntil, formatDate, formatMonthDay } from "@/utils/format";
 import LrIcon from "@/components/lr/LrIcon.vue";
 
 defineOptions({ name: "MeHome" });
@@ -249,7 +245,14 @@ onMounted(load);
             >
               <div
                 class="uc-icon-tile"
-                style="--tile-color: var(--lr-memorial); --tile-bg: color-mix(in srgb, var(--lr-memorial) 12%, transparent)"
+                style="
+                  --tile-color: var(--lr-memorial);
+                  --tile-bg: color-mix(
+                    in srgb,
+                    var(--lr-memorial) 12%,
+                    transparent
+                  );
+                "
               >
                 {{ item.title.slice(0, 1) }}
               </div>
@@ -259,7 +262,14 @@ onMounted(load);
               </div>
               <span
                 class="uc-pill"
-                style="--pill-color: var(--lr-memorial); --pill-bg: color-mix(in srgb, var(--lr-memorial) 10%, transparent)"
+                style="
+                  --pill-color: var(--lr-memorial);
+                  --pill-bg: color-mix(
+                    in srgb,
+                    var(--lr-memorial) 10%,
+                    transparent
+                  );
+                "
               >
                 {{
                   daysUntil(item.next) === 0
@@ -299,7 +309,14 @@ onMounted(load);
             >
               <div
                 class="uc-icon-tile"
-                style="--tile-color: var(--lr-checkin); --tile-bg: color-mix(in srgb, var(--lr-checkin) 14%, transparent)"
+                style="
+                  --tile-color: var(--lr-checkin);
+                  --tile-bg: color-mix(
+                    in srgb,
+                    var(--lr-checkin) 14%,
+                    transparent
+                  );
+                "
               >
                 {{ item.mood || "✓" }}
               </div>

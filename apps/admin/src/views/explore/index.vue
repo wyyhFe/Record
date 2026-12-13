@@ -509,7 +509,11 @@ onMounted(loadHall);
   font-size: 10px;
   font-weight: 600;
   color: #fff;
-  background: linear-gradient(135deg, var(--lr-primary), var(--lr-primary-glow));
+  background: linear-gradient(
+    135deg,
+    var(--lr-primary),
+    var(--lr-primary-glow)
+  );
   border-radius: 50%;
 }
 

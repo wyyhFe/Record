@@ -23,7 +23,8 @@ const brandMark = "记";
 const adminMenus = computed<any[]>(() =>
   (permissionStore.wholeMenus ?? [])
     .filter(
-      (item: any) => item.meta?.layout !== "user" && item.meta?.showLink !== false
+      (item: any) =>
+        item.meta?.layout !== "user" && item.meta?.showLink !== false
     )
     // 只有一个可见子项的目录（如「首页」→「仪表盘」）拍平，子项直接做一级菜单
     .flatMap((item: any) => {

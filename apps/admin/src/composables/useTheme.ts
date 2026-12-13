@@ -70,7 +70,10 @@ function mixColor(color: string, target: string, weight: number): string {
  * 按 DERIVE_RULES 的某条规则，从主色派生一个颜色（随 light/dark 取不同目标与权重）。
  * 侧栏染色面、渐变亮阶等都走这里，规则参数集中在 config/theme.ts。
  */
-function deriveRgb(rule: keyof typeof DERIVE_RULES, dark: boolean): [number, number, number] {
+function deriveRgb(
+  rule: keyof typeof DERIVE_RULES,
+  dark: boolean
+): [number, number, number] {
   const r = DERIVE_RULES[rule];
   const target = dark ? r.darkTarget : r.lightTarget;
   const weight = dark ? r.darkWeight : r.lightWeight;
@@ -125,7 +128,10 @@ function applyTheme() {
   // 派生色：全部由主色算出，换主题自动跟随（规则见 config/theme.ts 的 DERIVE_RULES）
   root.style.setProperty("--lr-primary-glow", deriveColor("glow", dark));
   // C 端背景光晕跟随主色
-  root.style.setProperty("--lr-glow-a", `rgb(${r} ${g} ${b} / ${dark ? 16 : 11}%)`);
+  root.style.setProperty(
+    "--lr-glow-a",
+    `rgb(${r} ${g} ${b} / ${dark ? 16 : 11}%)`
+  );
   const [wr, wg, wb] = deriveRgb("glow", dark);
   root.style.setProperty(
     "--lr-glow-b",
@@ -149,7 +155,10 @@ type ViewTransitionDoc = Document & {
   };
 };
 
-function runModeTransition(update: () => void, origin?: { x: number; y: number }) {
+function runModeTransition(
+  update: () => void,
+  origin?: { x: number; y: number }
+) {
   const doc = document as ViewTransitionDoc;
   const reduce =
     typeof window !== "undefined" &&

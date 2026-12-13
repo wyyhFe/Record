@@ -133,6 +133,23 @@ export default [
       }
     ]
   },
+  // 文章编写：独立整页（管理台），靠 ?id= 查询参数切「新建/编辑」。
+  {
+    path: "/article-page",
+    component: Layout,
+    meta: {
+      title: "文章",
+      showLink: false
+    },
+    children: [
+      {
+        path: "/article/edit",
+        name: "AdminArticleEdit",
+        component: () => import("@/views/article-editor/index.vue"),
+        meta: { title: "写文章", showLink: false, layout: "admin" }
+      }
+    ]
+  },
   // 下面是一个无layout菜单的例子（一个全屏空白页面），因为这种情况极少发生，所以只需要在前端配置即可（配置路径：src/router/modules/remaining.ts）
   {
     path: "/empty",

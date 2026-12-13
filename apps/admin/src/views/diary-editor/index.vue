@@ -29,8 +29,13 @@ import {
   type TagVO
 } from "@/api/admin";
 import { getTagList } from "@/api/tags";
+import { uploadEditorImage } from "@/utils/uploadImage";
 
 defineOptions({ name: "DiaryEditor" });
+
+function uploadImage(file: File): Promise<string> {
+  return uploadEditorImage(file, "diary");
+}
 
 const route = useRoute();
 const router = useRouter();
@@ -245,26 +250,15 @@ onMounted(async () => {
     </header>
 
     <div class="de-body">
-      <main class="de-main">
-        <el-input
-          v-model="form.title"
-          class="de-title-input"
-          maxlength="80"
-          placeholder="今天想记下什么"
-        />
-        <div class="de-editor">
-          <MarkdownEditor
-            v-model="form.content"
-            :dark="isDark"
-            :mention-provider="mentionProvider"
-            :citation-provider="mentionProvider"
-            placeholder="慢慢写，不用着急。支持 Markdown。"
-          />
-        </div>
-      </main>
+      <el-input
+        v-model="form.title"
+        class="de-title-input"
+        maxlength="80"
+        placeholder="今天想记下什么"
+      />
 
-      <aside class="de-side">
-        <section class="de-block">
+      <div class="de-meta">
+        <div class="de-field de-field--date">
           <div class="de-label">记录日期</div>
           <el-date-picker
             v-model="form.recordDate"
@@ -272,9 +266,9 @@ onMounted(async () => {
             value-format="YYYY-MM-DD"
             style="width: 100%"
           />
-        </section>
+        </div>
 
-        <section class="de-block">
+        <div class="de-field">
           <div class="de-label">可见范围</div>
           <el-radio-group v-model="form.visibility" size="small">
             <el-radio-button
@@ -285,9 +279,9 @@ onMounted(async () => {
               {{ item.label }}
             </el-radio-button>
           </el-radio-group>
-        </section>
+        </div>
 
-        <section class="de-block">
+        <div class="de-field de-field--wide">
           <div class="de-label">心情</div>
           <div class="de-chips">
             <button
@@ -302,9 +296,9 @@ onMounted(async () => {
               >{{ mood.label }}
             </button>
           </div>
-        </section>
+        </div>
 
-        <section class="de-block">
+        <div class="de-field de-field--wide">
           <div class="de-label">天气</div>
           <div class="de-chips">
             <button
@@ -322,22 +316,20 @@ onMounted(async () => {
               >{{ weather.label }}
             </button>
           </div>
-        </section>
+        </div>
 
-        <section class="de-block">
+        <div class="de-field de-field--grow">
           <div class="de-label">地点</div>
-          <el-input
-            v-model="form.locationName"
-            placeholder="可选，例如：深圳湾公园"
-          />
-          <el-input
-            v-model="form.address"
-            placeholder="详细地址（可选）"
-            style="margin-top: 8px"
-          />
-        </section>
+          <div class="de-location">
+            <el-input
+              v-model="form.locationName"
+              placeholder="例如：深圳湾公园"
+            />
+            <el-input v-model="form.address" placeholder="详细地址（可选）" />
+          </div>
+        </div>
 
-        <section class="de-block">
+        <div class="de-field de-field--tags">
           <div class="de-label">标签</div>
           <el-select
             v-model="form.tagIds"
@@ -353,8 +345,19 @@ onMounted(async () => {
               :value="tag.id"
             />
           </el-select>
-        </section>
-      </aside>
+        </div>
+      </div>
+
+      <div class="de-editor">
+        <MarkdownEditor
+          v-model="form.content"
+          :dark="isDark"
+          :mention-provider="mentionProvider"
+          :citation-provider="mentionProvider"
+          :on-upload-image="uploadImage"
+          placeholder="慢慢写，不用着急。支持 Markdown。"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -398,15 +401,8 @@ onMounted(async () => {
 }
 
 .de-body {
-  display: grid;
-  flex: 1;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 16px;
-  min-height: 0;
-}
-
-.de-main {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 12px;
   min-height: 0;
@@ -424,19 +420,60 @@ onMounted(async () => {
 
 .de-title-input :deep(.el-input__inner) {
   height: 40px;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 650;
+  color: var(--lr-ink);
 }
 
+/* 元信息条：标题下方一行铺满宽度的配置项，不再占右侧栏 */
+.de-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: flex-end;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--lr-line);
+}
+
+.de-field--date {
+  width: 150px;
+}
+
+.de-field--wide {
+  flex: 0 1 auto;
+}
+
+.de-field--grow {
+  flex: 1 1 320px;
+  min-width: 240px;
+}
+
+.de-field--tags {
+  width: 220px;
+}
+
+.de-location {
+  display: flex;
+  gap: 8px;
+}
+
+.de-label {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lr-ink-3);
+}
+
+/* 编辑区占满剩余高度，圆角与页面卡片一致（包内默认 4px 太锐） */
 .de-editor {
   flex: 1;
   min-height: 0;
 }
 
-/* 编辑器边框/工具栏跟随 token，深色下不出现写死的浅色块 */
 .de-editor :deep(.markdown-editor) {
   border-color: var(--lr-line-strong);
   border-radius: var(--lr-radius-sm);
+  overflow: hidden;
 }
 
 .de-editor :deep(.editor-toolbar) {
@@ -453,25 +490,6 @@ onMounted(async () => {
 .de-editor :deep(.toolbar-btn:hover) {
   color: var(--lr-primary);
   background: var(--lr-primary-soft);
-}
-
-.de-side {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 16px;
-  overflow: auto;
-  background: var(--lr-surface);
-  border: 1px solid var(--lr-line);
-  border-radius: var(--lr-radius);
-  box-shadow: var(--lr-shadow);
-}
-
-.de-label {
-  margin-bottom: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--lr-ink-3);
 }
 
 .de-chips {
@@ -500,9 +518,9 @@ onMounted(async () => {
   border-color: rgb(79 70 229 / 25%);
 }
 
-@media (width <= 1100px) {
-  .de-body {
-    grid-template-columns: 1fr;
+@media (width <= 900px) {
+  .de-location {
+    flex-direction: column;
   }
 }
 </style>

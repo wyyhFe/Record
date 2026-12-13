@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ArrowLeft, Check } from "@element-plus/icons-vue";
 import { message } from "@/utils/message";
 import { userFacingError } from "@/utils/errors";
 import { useTheme } from "@/composables/useTheme";
 import { MarkdownEditor, panguMarkdown } from "@wyyhfe/lr-markdown-editor";
+import { Delete, Picture } from "@element-plus/icons-vue";
 import { getTagList } from "@/api/tags";
 import type { TagVO } from "@/api/admin";
+import { resolveImage } from "@/utils/image";
+import { uploadEditorImage } from "@/utils/uploadImage";
+import { toRelativePath } from "@/utils/oss";
 import {
   createArticle,
   getArticleCategories,
@@ -22,6 +26,35 @@ defineOptions({ name: "ArticleEditor" });
 const route = useRoute();
 const router = useRouter();
 const { isDark } = useTheme();
+
+function uploadImage(file: File): Promise<string> {
+  return uploadEditorImage(file, "article");
+}
+
+/** 封面同样走 OSS 直传，落库只存相对路径 */
+const coverUploading = ref(false);
+const coverInputRef = ref<HTMLInputElement | null>(null);
+const coverPreview = computed(() => resolveImage(form.coverPath));
+
+function pickCover(): void {
+  coverInputRef.value?.click();
+}
+
+async function onCoverPicked(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  coverUploading.value = true;
+  try {
+    const url = await uploadImage(file);
+    form.coverPath = toRelativePath(url) ?? "";
+  } catch {
+    // uploadImage 已提示，这里只收尾
+  } finally {
+    coverUploading.value = false;
+  }
+}
 
 const articleId = String(route.query.id ?? "");
 const isEdit = articleId.length > 0;
@@ -136,24 +169,15 @@ onMounted(async () => {
     </header>
 
     <div class="de-body">
-      <main class="de-main">
-        <el-input
-          v-model="form.title"
-          class="de-title-input"
-          maxlength="255"
-          placeholder="文章标题"
-        />
-        <div class="de-editor">
-          <MarkdownEditor
-            v-model="form.content"
-            :dark="isDark"
-            placeholder="开始写正文，支持 Markdown。"
-          />
-        </div>
-      </main>
+      <el-input
+        v-model="form.title"
+        class="de-title-input"
+        maxlength="255"
+        placeholder="文章标题"
+      />
 
-      <aside class="de-side">
-        <section class="de-block">
+      <div class="de-meta">
+        <div class="de-field">
           <div class="de-label">分类</div>
           <el-select
             v-model="form.categoryId"
@@ -168,34 +192,16 @@ onMounted(async () => {
               :value="c.id"
             />
           </el-select>
-        </section>
+        </div>
 
-        <section class="de-block">
-          <div class="de-label">摘要（留空取正文前 160 字）</div>
-          <el-input
-            v-model="form.summary"
-            type="textarea"
-            :rows="3"
-            maxlength="512"
-            placeholder="选填"
-          />
-        </section>
-
-        <section class="de-block">
-          <div class="de-label">封面图路径</div>
-          <el-input
-            v-model="form.coverPath"
-            placeholder="article/20261213/cover.jpg（选填）"
-          />
-        </section>
-
-        <section class="de-block">
+        <div class="de-field">
           <div class="de-label">标签</div>
           <el-select
             v-model="form.tagIds"
             multiple
             clearable
             filterable
+            collapse-tags
             placeholder="选择标签"
             style="width: 100%"
           >
@@ -206,16 +212,66 @@ onMounted(async () => {
               :value="t.id"
             />
           </el-select>
-        </section>
+        </div>
 
-        <section class="de-block">
+        <div class="de-field de-field--grow">
+          <div class="de-label">摘要</div>
+          <el-input
+            v-model="form.summary"
+            maxlength="512"
+            placeholder="选填，留空取正文前 160 字"
+          />
+        </div>
+
+        <div class="de-field de-field--cover">
+          <div class="de-label">封面</div>
+          <input
+            ref="coverInputRef"
+            type="file"
+            accept="image/*"
+            class="de-cover-input"
+            @change="onCoverPicked"
+          />
+          <div v-if="coverPreview" v-loading="coverUploading" class="de-cover">
+            <img :src="coverPreview" alt="" />
+            <div class="de-cover-actions">
+              <button type="button" @click="pickCover">
+                <el-icon><Picture /></el-icon>换一张
+              </button>
+              <button type="button" @click="form.coverPath = ''">
+                <el-icon><Delete /></el-icon>移除
+              </button>
+            </div>
+          </div>
+          <button
+            v-else
+            type="button"
+            class="de-cover-add"
+            :disabled="coverUploading"
+            @click="pickCover"
+          >
+            <el-icon v-if="!coverUploading"><Picture /></el-icon>
+            {{ coverUploading ? "上传中…" : "上传封面" }}
+          </button>
+        </div>
+
+        <div class="de-field de-field--switch">
           <div class="de-label">置顶</div>
           <el-switch
             :model-value="form.pinned === 1"
             @update:model-value="(v: boolean) => (form.pinned = v ? 1 : 0)"
           />
-        </section>
-      </aside>
+        </div>
+      </div>
+
+      <div class="de-editor">
+        <MarkdownEditor
+          v-model="form.content"
+          :dark="isDark"
+          :on-upload-image="uploadImage"
+          placeholder="开始写正文，支持 Markdown。"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -259,53 +315,145 @@ onMounted(async () => {
 .de-body {
   display: flex;
   flex: 1;
-  min-height: 0;
-  gap: 16px;
-  padding: 16px 20px;
-}
-
-.de-main {
-  display: flex;
-  flex: 1;
   flex-direction: column;
-  min-width: 0;
+  gap: 12px;
+  min-height: 0;
+  margin: 16px 20px 20px;
+  padding: 16px;
+  background: var(--lr-surface);
+  border: 1px solid var(--lr-line);
+  border-radius: var(--lr-radius);
+  box-shadow: var(--lr-shadow);
 }
 
 .de-title-input :deep(input) {
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+/* 元信息条：标题下方一行铺满宽度的配置项，不再占右侧栏 */
+.de-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: flex-end;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--lr-line);
+}
+
+.de-field {
+  width: 200px;
+}
+
+.de-field--grow {
+  flex: 1 1 320px;
+  min-width: 240px;
+  width: auto;
+}
+
+.de-field--cover {
+  width: auto;
+}
+
+.de-field--switch {
+  width: auto;
+  padding-bottom: 4px;
+}
+
+.de-label {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lr-ink-3);
 }
 
 .de-editor {
   flex: 1;
   min-height: 0;
-  margin-top: 12px;
+}
+
+.de-editor :deep(.markdown-editor) {
+  border-color: var(--lr-line-strong);
+  border-radius: var(--lr-radius-sm);
   overflow: hidden;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color);
-  border-radius: 8px;
 }
 
-.de-side {
+/* 封面：上传按钮与缩略图同尺寸，状态切换不跳动 */
+.de-cover-input {
+  display: none;
+}
+
+.de-cover-add,
+.de-cover {
+  position: relative;
+  width: 120px;
+  height: 68px;
+  border-radius: var(--lr-radius-sm);
+}
+
+.de-cover-add {
   display: flex;
-  flex-shrink: 0;
-  flex-direction: column;
-  gap: 14px;
-  width: 260px;
-  overflow-y: auto;
-}
-
-.de-block {
-  padding: 12px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color);
-  border-radius: 8px;
-}
-
-.de-label {
-  margin-bottom: 8px;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
   font-size: 12px;
-  font-weight: 600;
-  color: var(--el-text-color-secondary);
+  color: var(--lr-ink-2);
+  cursor: pointer;
+  background: var(--lr-surface-soft);
+  border: 1px dashed var(--lr-line-strong);
+}
+
+.de-cover-add:hover:not(:disabled) {
+  color: var(--lr-primary);
+  border-color: var(--lr-primary);
+}
+
+.de-cover-add:disabled {
+  cursor: progress;
+}
+
+.de-cover {
+  overflow: hidden;
+  border: 1px solid var(--lr-line);
+}
+
+.de-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.de-cover-actions {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 45%);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.de-cover:hover .de-cover-actions {
+  opacity: 1;
+}
+
+.de-cover-actions button {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  padding: 4px 6px;
+  font-size: 12px;
+  color: #fff;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+@media (width <= 900px) {
+  .de-field,
+  .de-field--grow {
+    width: 100%;
+  }
 }
 </style>

@@ -214,7 +214,7 @@ function openDiary(): void {
   cursor: pointer;
   background: transparent;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--lr-radius-sm);
 }
 
 .fp-pv__other:hover,
@@ -247,7 +247,7 @@ function openDiary(): void {
   cursor: pointer;
   background: rgb(79 70 229 / 20%);
   border: 1px solid rgb(79 70 229 / 32%);
-  border-radius: 4px;
+  border-radius: var(--lr-radius-sm);
 }
 
 .fp-pv__action:hover {

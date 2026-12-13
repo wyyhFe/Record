@@ -52,7 +52,7 @@ const meta = computed(() =>
   align-items: center;
   padding: 9px 8px;
   cursor: pointer;
-  border-radius: 12px;
+  border-radius: var(--lr-radius);
 }
 
 .fp-place-row:hover {

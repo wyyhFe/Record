@@ -246,7 +246,7 @@ function openDiary(key: string): void {
   flex: 0 0 auto;
   background: var(--lr-surface);
   border: 1px solid var(--lr-line);
-  border-radius: 16px;
+  border-radius: var(--lr-radius-lg);
 }
 
 .fp-toolbar__row {

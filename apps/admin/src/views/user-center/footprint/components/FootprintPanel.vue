@@ -354,7 +354,7 @@ defineExpose({ openPlace, openCity, backToList, focusDiary });
   overflow: hidden;
   background: var(--lr-surface);
   border: 1px solid var(--lr-line);
-  border-radius: 18px;
+  border-radius: var(--lr-radius-lg);
   box-shadow: 0 2px 14px rgb(26 26 34 / 4%);
 }
 
@@ -471,6 +471,6 @@ defineExpose({ openPlace, openCity, backToList, focusDiary });
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: var(--lr-radius-sm);
 }
 </style>

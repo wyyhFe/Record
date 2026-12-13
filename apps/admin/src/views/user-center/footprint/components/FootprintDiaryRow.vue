@@ -63,7 +63,7 @@ const meta = computed(() =>
   align-items: center;
   padding: 9px 8px;
   cursor: pointer;
-  border-radius: 12px;
+  border-radius: var(--lr-radius);
 }
 
 .fp-row:hover {
@@ -86,7 +86,7 @@ const meta = computed(() =>
   color: var(--lr-primary);
   cursor: zoom-in;
   background: var(--lr-primary-soft);
-  border-radius: 10px;
+  border-radius: var(--lr-radius-sm);
 }
 
 .fp-row__thumb img {

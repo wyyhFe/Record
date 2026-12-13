@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import type { Ref } from 'vue'
 
 import type { Pagination } from '@/types/api'
 
@@ -17,7 +18,10 @@ export function usePaging<T>(
   fetcher: (page: number, size: number) => Promise<Pagination<T>>,
   options: UsePagingOptions = {}
 ) {
-  const items = ref<T[]>([]) as { value: T[] }
+  // 列表元素会被就地修改（如消息 readFlag），必须保持深层响应式；
+  // 泛型 T 经 ref 会被 Vue 3.5 深度解包成 UnwrapRefSimple<T>，与调用方声明的 T[] 不符，
+  // 用 as Ref<T[]> 收窄（写入方只有本文件，只做整批赋值与就地改元素，类型安全）。
+  const items = ref<T[]>([]) as Ref<T[]>
   const loading = ref(false)
   const finished = ref(false)
   const error = ref(false)

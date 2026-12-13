@@ -10,7 +10,9 @@ import com.fasterxml.jackson.annotation.JsonValue;
  */
 public enum TagModuleType implements CodeEnum {
     /** 日记标签。 */
-    DIARY(1);
+    DIARY(1),
+    /** 文章标签。 */
+    ARTICLE(2);
 
     @EnumValue
     @JsonValue

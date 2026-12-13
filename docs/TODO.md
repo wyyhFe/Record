@@ -13,6 +13,18 @@
 | `apps/server`                 | 业务接口完整；compile 通过                                                             |
 | `apps/agent`                  | AI 对话、生活周报、知识库 RAG                                                          |
 
+## P0 · 文章（博客）模块
+
+> 完整设计/表结构/批次见 [`docs/specs/article-module/`](./specs/article-module/)（spec + design + tasks）；
+> 存量库幂等建表脚本 [`docs/ops/article-module.sql`](./ops/article-module.sql)。
+
+- [x] **表结构**（已落 V1 基线 + 幂等 SQL）：`biz_article`、`biz_article_category`、`biz_tag_rel`（通用标签关系）、`biz_comment`（通用，带 IP/地点/平台/设备）、`biz_like`（通用）
+- [x] **后端**：`modules/article` + `modules/comment`（通用 Service）；`TagModuleType` 加 `ARTICLE(2)`；C 端 `/articles`、管理端 `/admin/articles` + `/admin/article-categories`
+- [x] **admin**：文章列表 + Markdown 编辑页 + 分类管理（菜单经 ops SQL 补种）；评论管理页本期未建，评论在各内容详情维护
+- [x] **H5**：文章流（置顶/分类）+ 详情（Markdown 渲染/点赞/评论）
+- [x] **旧表迁移**：后端已把日记评论/点赞/标签切到通用表；存量库执行 `docs/ops/article-module.sql` ①-④（幂等迁数据 + 计数校准）后，末段 ⑤ `DROP` 旧表 `biz_diary_comment`/`biz_diary_like`/`biz_diary_tag_rel`（先备份、自检无遗漏）
+- [ ] **延期**：AI 润写/草稿、浏览量按账号去重（本期 +1）、评论点赞、收藏
+
 ## P0 · Admin C 端补齐
 
 - [ ] **标签管理**：当前账号的标签列表、系统模板、新建/删除；位置 `views/user-center/tags`，接口复用 `api/tags.ts`

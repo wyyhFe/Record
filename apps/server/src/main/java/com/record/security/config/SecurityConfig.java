@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -48,6 +49,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PERMIT_ALL).permitAll()
+                        // 文章：公开只读（列表/详情/评论列表）；发评论/点赞/写需登录，由 Service 校验可见性
+                        .requestMatchers(HttpMethod.GET, "/articles", "/articles/**").permitAll()
                         // 系统管理（菜单/用户/站点配置维护）仅系统管理员可用
                         .requestMatchers("/system/**").hasRole("admin")
                         // 管理台数据面：管理员与普通用户都可进入（普通用户按分配的菜单使用，

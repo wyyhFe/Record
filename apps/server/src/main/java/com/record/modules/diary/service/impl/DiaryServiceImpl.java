@@ -8,24 +8,26 @@ import com.record.common.exception.DiaryException;
 import com.record.common.context.AccountContext;
 import com.record.common.context.UserContext;
 import com.record.common.util.AuthUtil;
+import com.record.common.util.ClientInfo;
 import com.record.common.util.PageQuery;
 import com.record.common.cache.DictionaryCacheService;
 import com.record.common.model.PageResult;
-import com.record.modules.diary.mapper.DiaryCommentMapper;
-import com.record.modules.diary.mapper.DiaryLikeMapper;
+import com.record.modules.comment.model.TargetType;
+import com.record.modules.comment.model.dto.CommentCreateRequest;
+import com.record.modules.comment.model.entity.Comment;
+import com.record.modules.comment.model.vo.CommentVO;
+import com.record.modules.comment.service.CommentService;
+import com.record.modules.comment.service.LikeService;
+import com.record.modules.comment.service.TagRelService;
 import com.record.modules.diary.mapper.DiaryMapper;
 import com.record.modules.diary.mapper.DiaryMediaMapper;
-import com.record.modules.diary.mapper.DiaryTagRelMapper;
 import com.record.modules.diary.model.dto.CreateDiaryRequest;
 import com.record.modules.diary.model.dto.DiaryCommentRequest;
 import com.record.modules.diary.model.dto.DiaryLocationDTO;
 import com.record.modules.diary.model.dto.DiaryMediaDTO;
 import com.record.modules.diary.model.dto.UpdateDiaryRequest;
 import com.record.modules.diary.model.entity.Diary;
-import com.record.modules.diary.model.entity.DiaryComment;
-import com.record.modules.diary.model.entity.DiaryLike;
 import com.record.modules.diary.model.entity.DiaryMedia;
-import com.record.modules.diary.model.entity.DiaryTagRel;
 import com.record.modules.diary.model.vo.DiaryCommentVO;
 import com.record.modules.diary.model.vo.DiaryFootprintCityVO;
 import com.record.modules.diary.model.vo.DiaryFootprintDetailVO;
@@ -37,7 +39,6 @@ import com.record.modules.diary.model.vo.DiaryVO;
 import com.record.modules.diary.service.DiaryService;
 import com.record.modules.location.service.LocationService;
 import com.record.modules.recycle.service.RecycleBinService;
-import com.record.modules.user.mapper.UserMapper;
 import com.record.modules.user.model.entity.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -87,32 +88,29 @@ public class DiaryServiceImpl implements DiaryService {
 
     private final DiaryMapper diaryMapper;
     private final DiaryMediaMapper diaryMediaMapper;
-    private final DiaryTagRelMapper diaryTagRelMapper;
-    private final DiaryCommentMapper diaryCommentMapper;
-    private final DiaryLikeMapper diaryLikeMapper;
+    private final CommentService commentService;
+    private final LikeService likeService;
+    private final TagRelService tagRelService;
     private final DictionaryCacheService dictionaryCache;
     private final RecycleBinService recycleBinService;
     private final LocationService locationService;
-    private final UserMapper userMapper;
 
     public DiaryServiceImpl(DiaryMapper diaryMapper,
                             DiaryMediaMapper diaryMediaMapper,
-                            DiaryTagRelMapper diaryTagRelMapper,
-                            DiaryCommentMapper diaryCommentMapper,
-                            DiaryLikeMapper diaryLikeMapper,
+                            CommentService commentService,
+                            LikeService likeService,
+                            TagRelService tagRelService,
                             DictionaryCacheService dictionaryCache,
                             RecycleBinService recycleBinService,
-                            LocationService locationService,
-                            UserMapper userMapper) {
+                            LocationService locationService) {
         this.diaryMapper = diaryMapper;
         this.diaryMediaMapper = diaryMediaMapper;
-        this.diaryTagRelMapper = diaryTagRelMapper;
-        this.diaryCommentMapper = diaryCommentMapper;
-        this.diaryLikeMapper = diaryLikeMapper;
+        this.commentService = commentService;
+        this.likeService = likeService;
+        this.tagRelService = tagRelService;
         this.dictionaryCache = dictionaryCache;
         this.recycleBinService = recycleBinService;
         this.locationService = locationService;
-        this.userMapper = userMapper;
     }
 
     @Override
@@ -123,7 +121,7 @@ public class DiaryServiceImpl implements DiaryService {
         diary.setLikeCount(0);
         diary.setCommentCount(0);
         diaryMapper.insert(diary);
-        replaceMediaAndTags(diary.getId(), request.getMediaList(), request.getTagIds());
+        replaceMediaAndTags(diary.getId(), userId, request.getMediaList(), request.getTagIds());
         return detail(userId, diary.getId());
     }
 
@@ -133,7 +131,7 @@ public class DiaryServiceImpl implements DiaryService {
         Diary diary = requireOwnedDiary(userId, diaryId, false);
         fillDiary(diary, userId, request);
         diaryMapper.updateById(diary);
-        replaceMediaAndTags(diaryId, request.getMediaList(), request.getTagIds());
+        replaceMediaAndTags(diaryId, userId, request.getMediaList(), request.getTagIds());
         return detail(userId, diaryId);
     }
 
@@ -171,14 +169,7 @@ public class DiaryServiceImpl implements DiaryService {
                 ));
 
         // 批量查 tag 关系: diaryId -> List<tagId>
-        Map<Long, List<Long>> tagMap = diaryTagRelMapper.selectList(
-                        new LambdaQueryWrapper<DiaryTagRel>()
-                                .in(DiaryTagRel::getDiaryId, diaryIds))
-                .stream()
-                .collect(Collectors.groupingBy(
-                        DiaryTagRel::getDiaryId,
-                        Collectors.mapping(DiaryTagRel::getTagId, Collectors.toList())
-                ));
+        Map<Long, List<Long>> tagMap = tagRelService.listTagIdsGrouped(TargetType.DIARY, diaryIds);
 
         // 按日期降序排列，在内存中过滤 tag
         List<DiaryVO> records = diaryList.stream()
@@ -222,9 +213,9 @@ public class DiaryServiceImpl implements DiaryService {
     public void forceDelete(Long userId, Long diaryId) {
         requireOwnedDiary(userId, diaryId, true);
         diaryMediaMapper.delete(new LambdaQueryWrapper<DiaryMedia>().eq(DiaryMedia::getDiaryId, diaryId));
-        diaryTagRelMapper.delete(new LambdaQueryWrapper<DiaryTagRel>().eq(DiaryTagRel::getDiaryId, diaryId));
-        diaryCommentMapper.delete(new LambdaQueryWrapper<DiaryComment>().eq(DiaryComment::getDiaryId, diaryId));
-        diaryLikeMapper.delete(new LambdaQueryWrapper<DiaryLike>().eq(DiaryLike::getDiaryId, diaryId));
+        tagRelService.deleteByTarget(TargetType.DIARY, diaryId);
+        commentService.deleteByTarget(TargetType.DIARY, diaryId);
+        likeService.deleteByTarget(TargetType.DIARY, diaryId);
         diaryMapper.deleteById(diaryId);
         recycleBinService.removeByResource(ResourceType.DIARY, diaryId);
     }
@@ -253,14 +244,7 @@ public class DiaryServiceImpl implements DiaryService {
                         DiaryMedia::getDiaryId,
                         Collectors.mapping(DiaryMedia::getFilePath, Collectors.toList())
                 ));
-        Map<Long, List<Long>> tagMap = diaryTagRelMapper.selectList(
-                        new LambdaQueryWrapper<DiaryTagRel>()
-                                .in(DiaryTagRel::getDiaryId, diaryIds))
-                .stream()
-                .collect(Collectors.groupingBy(
-                        DiaryTagRel::getDiaryId,
-                        Collectors.mapping(DiaryTagRel::getTagId, Collectors.toList())
-                ));
+        Map<Long, List<Long>> tagMap = tagRelService.listTagIdsGrouped(TargetType.DIARY, diaryIds);
 
         return diaryList.stream()
                 .map(item -> buildVO(item, mediaMap.getOrDefault(item.getId(), List.of()),
@@ -577,14 +561,7 @@ public class DiaryServiceImpl implements DiaryService {
                         Collectors.mapping(DiaryMedia::getFilePath, Collectors.toList())
                 ));
 
-        Map<Long, List<Long>> tagMap = diaryTagRelMapper.selectList(
-                        new LambdaQueryWrapper<DiaryTagRel>()
-                                .in(DiaryTagRel::getDiaryId, diaryIds))
-                .stream()
-                .collect(Collectors.groupingBy(
-                        DiaryTagRel::getDiaryId,
-                        Collectors.mapping(DiaryTagRel::getTagId, Collectors.toList())
-                ));
+        Map<Long, List<Long>> tagMap = tagRelService.listTagIdsGrouped(TargetType.DIARY, diaryIds);
 
         List<DiaryVO> records = diaryList.stream()
                 .map(item -> buildVO(item, mediaMap.getOrDefault(item.getId(), List.of()),
@@ -614,22 +591,9 @@ public class DiaryServiceImpl implements DiaryService {
     @Transactional
     public void toggleLike(Long userId, Long diaryId) {
         Diary diary = requireAccessibleDiary(diaryId);
-        DiaryLike existed = diaryLikeMapper.selectOne(new LambdaQueryWrapper<DiaryLike>()
-                .eq(DiaryLike::getDiaryId, diaryId)
-                .eq(DiaryLike::getAccountId, userId));
         int likeCount = diary.getLikeCount() == null ? 0 : diary.getLikeCount();
-
-        // 已点赞则取消，否则新增点赞。
-        if (existed == null) {
-            DiaryLike like = new DiaryLike();
-            like.setDiaryId(diaryId);
-            like.setAccountId(userId);
-            diaryLikeMapper.insert(like);
-            diary.setLikeCount(likeCount + 1);
-        } else {
-            diaryLikeMapper.deleteById(existed.getId());
-            diary.setLikeCount(Math.max(likeCount - 1, 0));
-        }
+        boolean liked = likeService.toggle(TargetType.DIARY, diaryId, userId, ClientInfo.fromRequest());
+        diary.setLikeCount(liked ? likeCount + 1 : Math.max(likeCount - 1, 0));
         diaryMapper.updateById(diary);
     }
 
@@ -637,21 +601,10 @@ public class DiaryServiceImpl implements DiaryService {
     @Transactional
     public void comment(Long userId, Long diaryId, DiaryCommentRequest request) {
         Diary diary = requireAccessibleDiary(diaryId);
-        Long parentId = request.getParentId();
-        if (parentId != null) {
-            DiaryComment parentComment = diaryCommentMapper.selectById(parentId);
-            if (parentComment == null || !parentComment.getDiaryId().equals(diaryId)) {
-                throw new DiaryException("父评论不存在或不属于当前日记");
-            }
-        }
-
-        DiaryComment comment = new DiaryComment();
-        comment.setDiaryId(diaryId);
-        comment.setAccountId(userId);
-        comment.setParentId(parentId);
-        comment.setContent(request.getContent());
-        diaryCommentMapper.insert(comment);
-
+        CommentCreateRequest req = new CommentCreateRequest();
+        req.setParentId(request.getParentId());
+        req.setContent(request.getContent());
+        commentService.add(TargetType.DIARY, diaryId, userId, req, ClientInfo.fromRequest());
         diary.setCommentCount((diary.getCommentCount() == null ? 0 : diary.getCommentCount()) + 1);
         diaryMapper.updateById(diary);
     }
@@ -659,18 +612,18 @@ public class DiaryServiceImpl implements DiaryService {
     @Override
     @Transactional
     public void deleteComment(Long userId, Long commentId) {
-        DiaryComment comment = diaryCommentMapper.selectById(commentId);
-        if (comment == null) {
+        Comment comment = commentService.findById(commentId);
+        if (!comment.getTargetType().equals(TargetType.DIARY)) {
             throw new DiaryException("评论不存在");
         }
-        // 权限：评论发布者本人 或 日记贴主 可删
-        Diary diary = diaryMapper.selectById(comment.getDiaryId());
+        // 权限：评论发布者本人 或 日记贴主（或管理员）可删
+        Diary diary = diaryMapper.selectById(comment.getTargetId());
         boolean isCommentAuthor = comment.getAccountId().equals(userId);
         boolean isDiaryOwner = diary != null && diary.getAccountId().equals(userId);
-        if (!isCommentAuthor && !isDiaryOwner) {
+        if (!isCommentAuthor && !isDiaryOwner && !AuthUtil.isAdmin()) {
             throw new DiaryException("没有权限删除该评论");
         }
-        diaryCommentMapper.deleteById(commentId);
+        commentService.delete(commentId);
         // 更新日记评论计数
         if (diary != null) {
             int count = diary.getCommentCount() == null ? 0 : diary.getCommentCount();
@@ -682,50 +635,24 @@ public class DiaryServiceImpl implements DiaryService {
     @Override
     public PageResult<DiaryCommentVO> comments(Long userId, Long diaryId, int page, int size) {
         requireAccessibleDiary(diaryId);
-        Page<DiaryComment> pageResult = diaryCommentMapper.selectPage(
-                new Page<>(page, size),
-                new LambdaQueryWrapper<DiaryComment>()
-                        .eq(DiaryComment::getDiaryId, diaryId)
-                        .orderByAsc(DiaryComment::getCreatedAt)
-                        .orderByAsc(DiaryComment::getId));
-
-        List<DiaryComment> comments = pageResult.getRecords();
-        if (comments.isEmpty()) {
-            PageResult<DiaryCommentVO> empty = new PageResult<>();
-            empty.setList(List.of());
-            empty.setTotal(pageResult.getTotal());
-            empty.setPageNum(pageResult.getCurrent());
-            empty.setPageSize(pageResult.getSize());
-            return empty;
-        }
-
-        List<Long> userIds = comments.stream().map(DiaryComment::getAccountId).distinct().toList();
-        Map<Long, User> userMap = userIds.isEmpty() ? Map.of() :
-                userMapper.selectBatchIds(userIds).stream()
-                        .collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
-
-        List<DiaryCommentVO> vos = comments.stream()
-                .map(item -> {
-                    User u = userMap.get(item.getAccountId());
-                    return DiaryCommentVO.builder()
-                            .id(item.getId())
-                            .diaryId(item.getDiaryId())
-                            .userId(item.getAccountId())
-                            .parentId(item.getParentId())
-                            .content(item.getContent())
-                            .nickname(u != null ? u.getNickname() : "匿名")
-                            .avatarPath(u != null ? u.getAvatarPath() : null)
-                            .createdAt(item.getCreatedAt())
-                            .build();
-                })
-                .toList();
-
-        PageResult<DiaryCommentVO> result = new PageResult<>();
-        result.setList(vos);
-        result.setTotal(pageResult.getTotal());
-        result.setPageNum(pageResult.getCurrent());
-        result.setPageSize(pageResult.getSize());
-        return result;
+        PageResult<CommentVO> result = commentService.list(TargetType.DIARY, diaryId, page, size);
+        PageResult<DiaryCommentVO> mapped = new PageResult<>();
+        mapped.setTotal(result.getTotal());
+        mapped.setPageNum(result.getPageNum());
+        mapped.setPageSize(result.getPageSize());
+        mapped.setList(result.getList().stream()
+                .map(item -> DiaryCommentVO.builder()
+                        .id(item.getId())
+                        .diaryId(item.getTargetId())
+                        .userId(item.getUserId())
+                        .parentId(item.getParentId())
+                        .content(item.getContent())
+                        .nickname(item.getNickname())
+                        .avatarPath(item.getAvatarPath())
+                        .createdAt(item.getCreatedAt())
+                        .build())
+                .toList());
+        return mapped;
     }
 
     /**
@@ -782,9 +709,9 @@ public class DiaryServiceImpl implements DiaryService {
     /**
      * 用全量覆盖的方式更新附件和标签关系。
      */
-    private void replaceMediaAndTags(Long diaryId, List<DiaryMediaDTO> mediaList, List<Long> tagIds) {
+    private void replaceMediaAndTags(Long diaryId, Long accountId, List<DiaryMediaDTO> mediaList, List<Long> tagIds) {
         diaryMediaMapper.delete(new LambdaQueryWrapper<DiaryMedia>().eq(DiaryMedia::getDiaryId, diaryId));
-        diaryTagRelMapper.delete(new LambdaQueryWrapper<DiaryTagRel>().eq(DiaryTagRel::getDiaryId, diaryId));
+        tagRelService.replace(TargetType.DIARY, diaryId, accountId, tagIds);
 
         if (mediaList != null) {
             for (DiaryMediaDTO media : mediaList) {
@@ -794,15 +721,6 @@ public class DiaryServiceImpl implements DiaryService {
                 entity.setFilePath(media.getFilePath());
                 entity.setSortOrder(media.getSortOrder());
                 diaryMediaMapper.insert(entity);
-            }
-        }
-
-        if (tagIds != null) {
-            for (Long tagId : tagIds) {
-                DiaryTagRel rel = new DiaryTagRel();
-                rel.setDiaryId(diaryId);
-                rel.setTagId(tagId);
-                diaryTagRelMapper.insert(rel);
             }
         }
     }
@@ -900,15 +818,8 @@ public class DiaryServiceImpl implements DiaryService {
                 .stream()
                 .map(DiaryMedia::getFilePath)
                 .toList();
-        List<Long> tagIds = diaryTagRelMapper.selectList(new LambdaQueryWrapper<DiaryTagRel>()
-                        .eq(DiaryTagRel::getDiaryId, diary.getId()))
-                .stream()
-                .map(DiaryTagRel::getTagId)
-                .toList();
-        Boolean liked = viewerId == null ? Boolean.FALSE
-                : diaryLikeMapper.selectCount(new LambdaQueryWrapper<DiaryLike>()
-                        .eq(DiaryLike::getDiaryId, diary.getId())
-                        .eq(DiaryLike::getAccountId, viewerId)) > 0;
+        List<Long> tagIds = tagRelService.listTagIds(TargetType.DIARY, diary.getId());
+        Boolean liked = likeService.isLiked(TargetType.DIARY, diary.getId(), viewerId);
 
         return DiaryVO.builder()
                 .id(diary.getId())

@@ -28,7 +28,6 @@ public class UserMergeServiceImpl implements UserMergeService {
     /** 业务表里 account_id 唯一的（直接 UPDATE 不会撞唯一索引）。 */
     private static final List<String> SIMPLE_TABLES = List.of(
             "biz_diary",
-            "biz_diary_comment",
             "biz_checkin_task",
             "biz_checkin_record",
             "biz_memorial_day",
@@ -38,7 +37,10 @@ public class UserMergeServiceImpl implements UserMergeService {
             "biz_knowledge_document",
             "biz_checkin_tag",
             "biz_user_medal",
-            "biz_notification"
+            "biz_notification",
+            // 通用互动/关联层：comment/tag_rel 的 account_id 未参与唯一键，可安全 UPDATE
+            "biz_comment",
+            "biz_tag_rel"
     );
 
     /**
@@ -48,7 +50,7 @@ public class UserMergeServiceImpl implements UserMergeService {
      */
     private static final List<String> UK_CONFLICT_TABLES = List.of(
             "biz_user_tag",          // UK (account_id, module_type, ledger_type, name)：ledger_type 为历史列，仍参与唯一键
-            "biz_diary_like",        // UK (diary_id, account_id)
+            "biz_like",              // UK (target_type, target_id, account_id)
             "biz_reminder_plan",     // UK (account_id, business_type, target_id)
             "sys_account_menu",      // UK (account_id, menu_id)
             "sys_identity_binding"   // UK (account_id, provider) + UK (provider, provider_user_id)
@@ -97,6 +99,14 @@ public class UserMergeServiceImpl implements UserMergeService {
                     "UPDATE `" + table + "` SET account_id = ? WHERE account_id = ?",
                     targetAccountId, sourceAccountId);
             if (n > 0) log.info("[merge] {} 移动 {} 行", table, n);
+        }
+
+        // 通用评论：被回复人指向源账号的，改指向目标账号（源合并后被禁用，避免残留 @源账号）
+        int replyMoved = jdbcTemplate.update(
+                "UPDATE `biz_comment` SET reply_account_id = ? WHERE reply_account_id = ?",
+                targetAccountId, sourceAccountId);
+        if (replyMoved > 0) {
+            log.info("[merge] biz_comment 被回复人改指目标账号 {} 行", replyMoved);
         }
 
         for (String table : UK_CONFLICT_TABLES) {

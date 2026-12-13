@@ -31,6 +31,8 @@ public enum ErrorCode {
     USER_ERROR(41010, "用户业务异常"),
     DIARY_ERROR(42010, "日记业务异常"),
     TAG_ERROR(43010, "标签业务异常"),
+    ARTICLE_ERROR(44010, "文章业务异常"),
+    COMMENT_ERROR(44110, "评论业务异常"),
     CHECKIN_ERROR(45010, "打卡业务异常"),
     MEMORIAL_ERROR(46010, "纪念日业务异常"),
     LOCATION_ERROR(47010, "定位业务异常"),

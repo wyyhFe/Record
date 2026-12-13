@@ -2,6 +2,11 @@
 
 All notable changes to lifeRecord are documented in this file.
 
+# [v2.0.2](https://github.com/wyyhFe/Record/compare/v2.0.1...v2.0.2) (2026-12-13)
+
+## 🐛 Bug Fixes
+- [`db13b82`](https://github.com/wyyhFe/Record/commit/db13b82)  fix(web): usePaging 用 as Ref&lt;T[]&gt; 收窄泛型，兼容 Vue 3.5 深度解包
+
 # [v2.0.1](https://github.com/wyyhFe/Record/compare/v2.0.0...v2.0.1) (2026-12-13)
 
 # [v2.0.0](https://github.com/wyyhFe/Record/compare/v1.4.0...v2.0.0) (2026-12-13)

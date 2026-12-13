@@ -184,6 +184,64 @@ export interface DiaryComment {
   createdAt: string;
 }
 
+// ==================== 文章（博客） ====================
+
+/** 文章分类（扁平） */
+export interface ArticleCategoryItem {
+  id: Id;
+  name: string;
+  sortOrder?: number;
+  /** 1=启用 0=停用 */
+  status?: number;
+}
+
+/** 文章（C 端只读；content 仅详情接口返回） */
+export interface ArticleItem {
+  id: Id;
+  authorId?: Id;
+  authorNickname?: string;
+  authorAvatar?: string;
+  categoryId?: Id;
+  categoryName?: string;
+  title: string;
+  summary?: string;
+  /** 正文（Markdown 源文；列表不返回） */
+  content?: string;
+  coverPath?: string;
+  /** 0=未发布 1=已发布（发布即公开） */
+  published?: number;
+  publishedAt?: string;
+  /** 1=置顶 0=否 */
+  pinned?: number;
+  viewCount?: number;
+  likeCount?: number;
+  liked?: boolean;
+  commentCount?: number;
+  tagIds?: Id[];
+  createdAt?: string;
+}
+
+/** 文章评论（楼中楼扁平返回，前端按 rootId 组装） */
+export interface ArticleComment {
+  id: Id;
+  targetId: Id;
+  userId: Id;
+  parentId?: Id;
+  /** 楼层根评论 ID（顶级评论为空） */
+  rootId?: Id;
+  /** 被回复账号 ID（展示 @某人） */
+  replyAccountId?: Id;
+  replyNickname?: string;
+  content: string;
+  nickname?: string;
+  avatarPath?: string;
+  ip?: string;
+  locationName?: string;
+  /** 1=WEB 2=ADMIN 3=ANDROID */
+  platform?: number;
+  createdAt: string;
+}
+
 // ==================== 标签 ====================
 
 /** 用户标签（moduleType：1=日记） */

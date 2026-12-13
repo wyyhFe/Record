@@ -158,6 +158,21 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true, title: '公开日记' }
   },
 
+  // ==================== 文章（博客，只读浏览 + 互动） ====================
+  {
+    path: '/articles',
+    name: 'articles',
+    component: () => import('@/views/article/index.vue'),
+    // 发布即公开：访客可浏览文章流
+    meta: { public: true, title: '文章' }
+  },
+  {
+    path: '/articles/:id',
+    name: 'article-detail',
+    component: () => import('@/views/article/detail.vue'),
+    meta: { public: true, title: '文章详情' }
+  },
+
   // ==================== 个人中心 ====================
   {
     path: '/profile/edit',

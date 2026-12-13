@@ -37,6 +37,20 @@ updates:
       # 升级需等 vue-tsc 适配后再人工进行
       - dependency-name: 'typescript'
         versions: ['>=6.0.0']
+      # ── 以下大版本会引发运行时/构建行为变更，需人工迁移与验收，禁止自动开 PR ──
+      # Capacitor 9 为破坏性升级，原生端插件需同步调整
+      - dependency-name: '@capacitor/*'
+        versions: ['>=9.0.0']
+      - dependency-name: '@vueuse/core'
+        versions: ['>=15.0.0']
+      - dependency-name: 'pinia'
+        versions: ['>=4.0.0']
+      - dependency-name: 'vue-router'
+        versions: ['>=5.0.0']
+      - dependency-name: 'vite'
+        versions: ['>=8.0.0']
+      - dependency-name: '@types/node'
+        versions: ['>=23.0.0']
 
   # admin 使用 pnpm，dependabot 的 npm ecosystem 兼容 pnpm-lock.yaml
   - package-ecosystem: npm
@@ -48,6 +62,71 @@ updates:
       admin-pnpm:
         patterns:
           - '*'
+    ignore:
+      # ── 以下大版本都会引发代码层面的 breaking 改动，必须人工迁移，禁止 Dependabot 自动开 PR ──
+      # 升级需等各库生态适配后人工进行；这里只放行当前大版本内的小版本更新。
+      # TypeScript 7 是原生移植版，vue-tsc 3.x 尚不兼容（ERR_PACKAGE_PATH_NOT_EXPORTED）
+      - dependency-name: 'typescript'
+        versions: ['>=7.0.0']
+      # cropperjs 2.x 移除了 getCroppedCanvas/getData，ReCropper 组件需重写
+      - dependency-name: 'cropperjs'
+        versions: ['>=2.0.0']
+      # codemirror 6 与 codemirror-editor-vue3（基于 5.x）不兼容
+      - dependency-name: 'codemirror'
+        versions: ['>=6.0.0']
+      # LogicFlow 2.x 为破坏性重构
+      - dependency-name: '@logicflow/core'
+        versions: ['>=2.0.0']
+      - dependency-name: '@logicflow/extension'
+        versions: ['>=2.0.0']
+      # vxe-table 4.6→4.24 跨数十个 minor，组件 API 有变动，需逐项验收
+      - dependency-name: 'vxe-table'
+        versions: ['>=4.7.0']
+      # 其余 major：运行时/构建行为均可能改变，需人工迁移
+      - dependency-name: '@vueuse/core'
+        versions: ['>=15.0.0']
+      - dependency-name: 'pinia'
+        versions: ['>=4.0.0']
+      - dependency-name: 'markdown-it'
+        versions: ['>=15.0.0']
+      - dependency-name: 'mqtt'
+        versions: ['>=5.0.0']
+      - dependency-name: 'swiper'
+        versions: ['>=13.0.0']
+      - dependency-name: 'vditor'
+        versions: ['>=4.0.0']
+      - dependency-name: 'wavesurfer.js'
+        versions: ['>=8.0.0']
+      - dependency-name: 'intro.js'
+        versions: ['>=8.0.0']
+      - dependency-name: '@iconify/vue'
+        versions: ['>=5.0.0']
+      - dependency-name: '@zxcvbn-ts/core'
+        versions: ['>=4.0.0']
+      - dependency-name: 'vue-virtual-scroller'
+        versions: ['>=3.0.0']
+      - dependency-name: 'vue-waterfall-plugin-next'
+        versions: ['>=3.0.0']
+      - dependency-name: 'vue-types'
+        versions: ['>=7.0.0']
+      - dependency-name: 'unplugin-icons'
+        versions: ['>=24.0.0']
+      - dependency-name: 'code-inspector-plugin'
+        versions: ['>=2.0.0']
+      - dependency-name: 'cssnano'
+        versions: ['>=9.0.0']
+      - dependency-name: 'boxen'
+        versions: ['>=9.0.0']
+      - dependency-name: 'stylelint'
+        versions: ['>=18.0.0']
+      - dependency-name: 'postcss-html'
+        versions: ['>=2.0.0']
+      - dependency-name: 'vite-plugin-router-warn'
+        versions: ['>=3.0.0']
+      - dependency-name: '@types/node'
+        versions: ['>=21.0.0']
+      - dependency-name: '@types/intro.js'
+        versions: ['>=6.0.0']
 
   # 后端 Maven 依赖
   - package-ecosystem: maven

@@ -2,6 +2,28 @@
 
 All notable changes to lifeRecord are documented in this file.
 
+# [v2.0.0](https://github.com/wyyhFe/Record/compare/v1.4.0...v2.0.0) (2026-12-13)
+
+## ✨ New Features
+- [`4966895`](https://github.com/wyyhFe/Record/commit/4966895)  feat(admin): 后台 UI 全局升级——暖色动态主题 + 磨砂玻璃 + dashboard 图表 
+- [`bee2cbb`](https://github.com/wyyhFe/Record/commit/bee2cbb)  feat(admin): 侧栏图标接入 lucide、页签图标、光束终点与加深渐变 
+- [`13df72e`](https://github.com/wyyhFe/Record/commit/13df72e)  feat(admin): 双形态壳层、暖色主题与账号设置 
+- [`8193a6c`](https://github.com/wyyhFe/Record/commit/8193a6c)  feat(server): 文章/评论通用模块与日记互动表迁移 
+- [`16be1af`](https://github.com/wyyhFe/Record/commit/16be1af)  feat(admin): 文章列表、Markdown 编辑页与分类管理 
+- [`992f189`](https://github.com/wyyhFe/Record/commit/992f189)  feat(web): H5 文章流与详情页 
+
+## 🐛 Bug Fixes
+- [`8d3084a`](https://github.com/wyyhFe/Record/commit/8d3084a)  fix(admin): 首页页签指向仪表盘、侧栏高亮与深色 hover、时间线重写 
+- [`01f0ef5`](https://github.com/wyyhFe/Record/commit/01f0ef5)  fix(agent): 修复 LangGraph 1.x 下的 mypy strict 报错与两个失效单测 
+
+## 🔒 Security Issues
+- [`8b59fbf`](https://github.com/wyyhFe/Record/commit/8b59fbf)  chore(server): 本地配置收敛到 application-local 覆盖层 
+
+## 💥 Breaking Changes
+- [`b603567`](https://github.com/wyyhFe/Record/commit/b603567)  refactor!: 彻底移除记账(ledger)功能 
+- [`acc1524`](https://github.com/wyyhFe/Record/commit/acc1524)  refactor(server): 账号权限重构与个人记录边界收敛 
+- [`c59dc6a`](https://github.com/wyyhFe/Record/commit/c59dc6a)  refactor(web): 去社区化、访客公开流与设置整合
+
 # [v1.3.0](https://github.com/wyyhFe/Record/compare/v1.2.0...v1.3.0) (2026-12-07)
 
 ## ✨ New Features

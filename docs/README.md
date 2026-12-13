@@ -35,10 +35,11 @@ docs/
 
 ### 运维（ops）——线上排障与流程
 
-| 文档                                               | 内容                           |
-| -------------------------------------------------- | ------------------------------ |
-| [CI-CD.md](./ops/CI-CD.md)                         | CI/CD 流程说明                 |
-| [ssl-nginx-runbook.md](./ops/ssl-nginx-runbook.md) | 证书续期与 edge-nginx 运维手册 |
+| 文档                                                       | 内容                                       |
+| ---------------------------------------------------------- | ------------------------------------------ |
+| [CI-CD.md](./ops/CI-CD.md)                                 | CI/CD 流程说明                             |
+| [ssl-nginx-runbook.md](./ops/ssl-nginx-runbook.md)         | 证书续期与 edge-nginx 运维手册             |
+| [github-oauth-cf-proxy.md](./ops/github-oauth-cf-proxy.md) | GitHub OAuth 回调修复与 CF Worker 反代部署 |
 
 ### 参考（reference）
 
@@ -52,7 +53,7 @@ docs/
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | [product-direction.md](./specs/product-direction.md)           | 产品定位、功能边界与两端信息架构                                               |
 | [agent-integration-plan.md](./specs/agent-integration-plan.md) | AI Agent 接入总规划：LangGraph→A2A 六批次、23 场景清单、并行协作规约、执行进度 |
-| [article-module/spec.md](./specs/article-module/spec.md)       | 文章（博客）模块：富文本文章 + 通用评论/点赞，admin 编辑、H5 浏览              |
+| [article-module/spec.md](./specs/article-module/spec.md)       | 文章（博客）模块：Markdown 文章 + 通用评论/点赞，admin 编辑、H5 浏览           |
 | [ai-enhancement/spec.md](./specs/ai-enhancement/spec.md)       | AI 能力完善：agent 链路梳理 + token 计量 / 模型与推理切换 / RAG 进聊天         |
 
 ## 写新文档的规则

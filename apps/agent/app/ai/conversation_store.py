@@ -137,7 +137,8 @@ class ConversationStore:
             self._r.expire(self._chat_key(uid, cid), CHAT_HISTORY_TTL_SECONDS)
             self._r.ltrim(self._chat_key(uid, cid), -self._max_messages, -1)
         # 2) 结构化消息（assistant 轮可带 reasoning 思考过程 / aiCards 确认卡，刷新后前端可回显）
-        msg = {
+        # aiCards 只在有确认卡时写入（旧消息兼容），因此不能从字面量推断字段类型
+        msg: dict[str, Any] = {
             "id": uuid.uuid4().hex,
             "conversationId": cid,
             "role": role,

@@ -17,11 +17,15 @@ from langgraph.graph.state import CompiledStateGraph
 from app.ai.graph.nodes import chatbot, should_continue, tool
 from app.ai.graph.state import GraphState
 
-_graph: CompiledStateGraph | None = None
+# langgraph 1.x 的 CompiledStateGraph 是四参泛型；聊天图不区分 input/output/context 模式，
+# 后三个参数用同一状态类型占位，避免每次注解都写全。
+Graph = CompiledStateGraph[GraphState, None, GraphState, GraphState]
+
+_graph: Graph | None = None
 _lock = threading.Lock()
 
 
-def build_graph() -> CompiledStateGraph:
+def build_graph() -> Graph:
     """组装并编译聊天图（每次调用新建；常规使用走 get_graph() 单例）。"""
     builder = StateGraph(GraphState)
     builder.add_node("chatbot", chatbot)
@@ -32,7 +36,7 @@ def build_graph() -> CompiledStateGraph:
     return builder.compile()
 
 
-def get_graph() -> CompiledStateGraph:
+def get_graph() -> Graph:
     """编译单例（线程安全）。"""
     global _graph
     if _graph is None:

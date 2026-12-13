@@ -15,6 +15,7 @@ from app.ai import prompts_loader as pl
 from app.ai.conversation_store import ConversationStore
 from app.ai.schemas import AiChatRequest, AiRewriteRequest
 from app.common.response import BusinessException, ErrorCode
+from app.config import settings
 
 KEK = "unit-test-kek"
 
@@ -49,6 +50,9 @@ def test_hint_rules() -> None:
 
 def test_missing_kek_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(crypto.KEK_ENV, raising=False)
+    # _load_kek 在 env 缺失时会兜底读 Settings；CI 的 env 在启动期已被 pydantic-settings
+    # 读进 settings，所以要一并清掉，否则删除 os.environ 并不会让它变空
+    monkeypatch.setattr(settings, "app_ai_provider_kek", None)
     with pytest.raises(BusinessException) as exc:
         crypto.encrypt("x", None)
     assert exc.value.code == int(ErrorCode.SYSTEM_ERROR)

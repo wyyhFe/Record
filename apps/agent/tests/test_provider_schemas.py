@@ -56,8 +56,9 @@ def test_normalize_protocol_default():
 
 def test_normalize_protocol_rejects_unknown():
     svc = AiProviderService.__new__(AiProviderService)
+    # anthropic 已纳入 SUPPORTED_PROTOCOLS；用一个确实未登记的值来测拒绝分支
     with pytest.raises(BusinessException) as exc:
-        svc._normalize_protocol("anthropic")
+        svc._normalize_protocol("gemini")
     assert "不支持的协议" in exc.value.message
 
 

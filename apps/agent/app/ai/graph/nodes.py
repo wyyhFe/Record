@@ -44,9 +44,9 @@ class ReasoningAwareChatOpenAI(ChatOpenAI):
 
     def _convert_chunk_to_generation_chunk(  # noqa: D102 - 覆写内部钩子
         self,
-        chunk: dict,
+        chunk: dict[str, Any],
         default_chunk_class: type,
-        base_generation_info: dict | None,
+        base_generation_info: dict[str, Any] | None,
     ) -> Any:
         generation = super()._convert_chunk_to_generation_chunk(chunk, default_chunk_class, base_generation_info)
         if generation is None:
@@ -59,7 +59,7 @@ class ReasoningAwareChatOpenAI(ChatOpenAI):
         return generation
 
 
-def build_chat_model(provider: Any, tools: list[dict] | None = None) -> ReasoningAwareChatOpenAI:
+def build_chat_model(provider: Any, tools: list[dict[str, Any]] | None = None) -> ReasoningAwareChatOpenAI:
     """由解析后的供应商对象构造 ChatOpenAI（OpenAI 兼容端点直连）。
 
     - Anthropic 协议供应商当前不进图路径（service 层分流），此处只处理 openai-compatible。
@@ -96,7 +96,7 @@ def chatbot(state: GraphState, config: RunnableConfig) -> dict[str, Any]:
     if provider is None:
         raise ValueError("graph_provider 未注入 configurable（应由 stream_chat 桥接时传入）")
 
-    tools: list[dict] | None = None
+    tools: list[dict[str, Any]] | None = None
     if _tool_round(state) < MAX_TOOL_ROUNDS:
         from app.ai.graph.tools import function_schemas
 
@@ -176,7 +176,7 @@ def tool(state: GraphState, config: RunnableConfig) -> dict[str, Any]:
     return {"messages": replies, "pending_tool_frames": frames}
 
 
-def json_dumps(data: dict) -> str:
+def json_dumps(data: dict[str, Any]) -> str:
     """ToolMessage content：单行 JSON（与 SSE 帧同一序列化约定）。"""
     import json
 

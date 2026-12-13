@@ -39,14 +39,14 @@ class ToolResult:
     name: str
     ok: bool
     summary: str  # 对应 SSE tool_result.summary（≤60 字符）
-    data: dict  # 结构化结果，供 LLM 组织最终回答
+    data: dict[str, Any]  # 结构化结果，供 LLM 组织最终回答
     duration_ms: int | None = None
 
 
 # ── SSE 帧格式化器（契约 6.1.1，图侧帧输出）──
 
 
-def sse_tool_call(name: str, args: dict) -> str:
+def sse_tool_call(name: str, args: dict[str, Any]) -> str:
     """tool_call 帧：工具执行前发。data 为单行合法 JSON。"""
     return _sse_frame("tool_call", {"name": name, "args": args})
 
@@ -66,7 +66,7 @@ PARSE_TOOL_NAMES: frozenset[str] = frozenset()
 CARD_KIND_BY_TOOL: dict[str, str] = {}
 
 
-def sse_ai_card(tool_name: str, data: dict) -> str:
+def sse_ai_card(tool_name: str, data: dict[str, Any]) -> str:
     """ai_card 帧：解析型工具成功后发（紧随同名 tool_result），携带确认卡结构化载荷。
 
     data 格式 {kind: "diary", payload: {...}}；payload 即契约 6.1.2 工具出参。
@@ -84,7 +84,7 @@ def sse_content_frame(text: str) -> str:
     return f"event: content\n{data_part}\n\n"
 
 
-def _sse_frame(event: str, payload: dict) -> str:
+def _sse_frame(event: str, payload: dict[str, Any]) -> str:
     """组装完整 SSE 事件块；data 必须单行（前端 parseSseBuffer 按 \\n\\n 分块）。"""
     line = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     return f"event: {event}\ndata: {line}\n\n"
@@ -98,13 +98,13 @@ def _clip_summary(summary: str) -> str:
 
 
 # 工具元数据：LLM function-calling schema + 执行函数签名统一登记，nodes.py 据此拼 tools 数组。
-# exec 签名固定为 (user_id: int, args: dict) -> ToolResult，userId 注入不经过 LLM。
+# exec 签名固定为 (user_id: int, args: dict[str, Any]) -> ToolResult，userId 注入不经过 LLM。
 @dataclass(frozen=True)
 class ToolSpec:
     name: str
     description: str
-    parameters: dict  # JSON Schema（function-calling 用）
-    exec: Callable[[int, dict], ToolResult]
+    parameters: dict[str, Any]  # JSON Schema（function-calling 用）
+    exec: Callable[[int, dict[str, Any]], ToolResult]
 
 
 # ── 解析型工具：口语日记草稿（B3，场景 #7）──
@@ -156,7 +156,7 @@ MOOD_EMOJI = {
 }
 
 
-def diary_content_markdown(data: dict) -> str:
+def diary_content_markdown(data: dict[str, Any]) -> str:
     """把 draft_diary 出参组装成带层级的 markdown 正文（content 帧载荷）。
 
     结构：`## {心情emoji} {标题}` + 空行 + 正文；标题剥掉模型夹带的 markdown
@@ -191,7 +191,7 @@ def _clean_diary_text(text: str) -> str:
     return "\n".join(lines)
 
 
-def draft_diary(user_id: int, args: dict) -> ToolResult:
+def draft_diary(user_id: int, args: dict[str, Any]) -> ToolResult:
     """把用户口语整理成日记草稿（B3，契约 6.1.2，场景 #7）。
 
     入参：{"text": "和朋友爬山，累但开心"}
@@ -325,7 +325,7 @@ def all_tools() -> list[ToolSpec]:
     return list(_TOOLS.values())
 
 
-def function_schemas() -> list[dict]:
+def function_schemas() -> list[dict[str, Any]]:
     """OpenAI function-calling tools 数组（nodes.py 拼 payload 用）。"""
     return [
         {
@@ -343,7 +343,7 @@ def function_schemas() -> list[dict]:
 def run_tool(
     user_id: int,
     name: str,
-    args: dict,
+    args: dict[str, Any],
     *,
     conversation_id: str | None = None,
     session_factory: Callable[[], Any] | None = None,

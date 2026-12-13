@@ -10,13 +10,13 @@
 from __future__ import annotations
 
 import operator
-from typing import Annotated, Any
+from typing import Annotated, TypedDict
 
 from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 
 
-class GraphState(dict[str, Any]):
+class GraphState(TypedDict):
     """聊天图状态。字段全部有默认值，支持 partial update。"""
 
     # 对话消息流（reducer 合并追加）

@@ -284,6 +284,7 @@ def _stream_graph_frames(
       （tool 帧按契约已单行组装，tool_call 在 tool_result 前，顺序保真）。
     """
     from langchain_core.messages import AIMessageChunk, SystemMessage
+    from langchain_core.runnables import RunnableConfig
 
     from app.ai.graph.builder import get_graph
     from app.ai.graph.state import initial_state
@@ -295,7 +296,7 @@ def _stream_graph_frames(
         request_model=request_model,
     )
     state["messages"].insert(0, SystemMessage(content=system_prompt))
-    config = {
+    config: RunnableConfig = {
         "configurable": {
             "graph_provider": provider,
             "graph_request_model": request_model,
@@ -305,7 +306,7 @@ def _stream_graph_frames(
     for mode, payload in get_graph().stream(state, config=config, stream_mode=["messages", "updates"]):
         if mode == "messages" and isinstance(payload[0], AIMessageChunk):
             yield from _extract_graph_frame_kind(payload[0])
-        elif mode == "updates":
+        elif mode == "updates" and isinstance(payload, dict):
             for node_output in payload.values():
                 for frame in node_output.get("pending_tool_frames") or []:
                     yield _parse_tool_frame(frame)

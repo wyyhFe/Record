@@ -44,11 +44,6 @@ class TestSseFrames:
         payload = json.loads(gt.sse_ai_card(gt.DRAFT_DIARY, {"title": "t"}).split("data: ", 1)[1])
         assert payload["kind"] == "diary"
 
-    def test_content_frame_keeps_multiline_markdown(self) -> None:
-        frame = gt.sse_content_frame("## 标题\n\n正文")
-        assert frame.startswith("event: content\n")
-        assert "data: 正文" in frame
-
 
 class TestDraftDiary:
     def test_empty_text_fails_gracefully(self) -> None:

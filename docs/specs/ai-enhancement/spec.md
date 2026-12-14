@@ -84,11 +84,13 @@ LLM 供应商（OpenAI 兼容 / Anthropic Messages，每请求按 provider 解�
 
 ### 1.7 代码中已发现的问题（本次一并登记，避免重复排查）
 
-1. `agent-integration-plan.md` 标记 Batch 2「查日记工具」已合并，但 `graph/tools.py` 注册表**只有 `draft_diary`**——查日记/打卡/纪念日工具实际不存在。
-2. `gateway.chat_vision`、`tools.sse_content_frame` 无任何调用方，是死代码。
-3. 多个模块注释写「对齐 Java AiServiceImpl / AiGateway」，但 **Java 侧已无 AI 代码**（pom 无 AI 依赖、modules 无 ai/knowledge 目录）——注释过期。
-4. `config.rag_embedding_dimension` 未被使用（实际校验用 `milvus_dimension`）。
-5. `call_log` 的 `_SCENE_BILL_ANALYSIS` 常量无调用方（账单分析场景不存在）。
+> 状态：2026-12-14 复核，`chore/agent-cleanup` 分支已处理第 2、4、5 条；第 1 条转 §9 重做；第 3 条随结构重排一并清理。
+
+1. 「查日记工具」不存在：`graph/tools.py` 注册表**只有 `draft_diary`**，`query_bill_summary` 随记账功能下线被删。查日记/打卡/纪念日工具需按 `agent-integration-plan.md` §9 重做。
+2. ~~`gateway.chat_vision`、`tools.sse_content_frame` 无任何调用方，是死代码。~~ 已处理：`sse_content_frame` 删除（连带单测）；`chat_vision` **保留**——它依赖的 `biz_ai_*.vision_model` 列、0003 迁移与 admin 录入 UI 都还在，属于「P1 待接活的能力预留」，不是历史包袱，删除会造成新的不一致。接活见 §2 P1「图片理解」。
+3. 多个模块注释写「对齐 Java AiServiceImpl / AiGateway」，但 **Java 侧已无 AI 代码**（pom 无 AI 依赖、modules 无 ai/knowledge 目录）——注释过期，随结构重排清理。
+4. ~~`config.rag_embedding_dimension` 未被使用（实际校验用 `milvus_dimension`）。~~ 已删除。
+5. ~~`call_log` 的 `_SCENE_BILL_ANALYSIS` 常量无调用方（账单分析场景不存在）。~~ 已改名为 `_SCENE_LIFE_REPORT="LIFE_REPORT"`，对应函数 `save_life_report_call_log`；历史库里 `scene='BILL_ANALYSIS'` 的旧行保留不动。
 
 ## 2. 扩展需求（按优先级）
 

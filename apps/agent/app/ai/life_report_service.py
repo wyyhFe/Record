@@ -92,7 +92,7 @@ class LifeReportService:
         except Exception:  # noqa: BLE001
             logger.exception("写入生活报告历史失败")
 
-        call_log.save_bill_analysis_call_log(  # 复用同一 scene 口径的通用调用日志
+        call_log.save_life_report_call_log(
             self._session_factory,
             user_id=user_id,
             provider_tag=self._gateway.provider_tag(provider) if provider else None,

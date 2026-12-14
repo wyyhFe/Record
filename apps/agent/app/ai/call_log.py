@@ -1,5 +1,6 @@
-"""AI 调用日志写入 biz_ai_call_log —— 对齐 Java AiServiceImpl.saveAiCallLog / saveRewriteCallLog。
+"""AI 调用日志写入 biz_ai_call_log。
 
+按场景（scene）分函数写入，便于统计时按场景聚合；scene 列是 VARCHAR(32)，无枚举约束。
 所有写入包 try/except：日志失败绝不阻断主流程（只打日志）。
 """
 
@@ -18,7 +19,7 @@ logger = logging.getLogger("record.ai.calllog")
 
 _SCENE_CHAT_STREAM = "CHAT_STREAM"
 _SCENE_DIARY_REWRITE = "DIARY_REWRITE"
-_SCENE_BILL_ANALYSIS = "BILL_ANALYSIS"
+_SCENE_LIFE_REPORT = "LIFE_REPORT"
 _SCENE_TAG_SUGGEST = "TAG_SUGGEST"
 # Batch 2：LangGraph agent 工具调用（scene=AGENT_TOOL）。
 # 表结构复用：provider 列存工具名（tool_name），model 列本场景为空。
@@ -115,7 +116,7 @@ def save_rewrite_call_log(
     )
 
 
-def save_bill_analysis_call_log(
+def save_life_report_call_log(
     session_factory: Callable[[], Any],
     *,
     user_id: int,
@@ -128,7 +129,7 @@ def save_bill_analysis_call_log(
     _insert(
         session_factory,
         account_id=user_id,
-        scene=_SCENE_BILL_ANALYSIS,
+        scene=_SCENE_LIFE_REPORT,
         provider=provider_tag,
         model=model,
         conversation_id=None,

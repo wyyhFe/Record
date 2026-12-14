@@ -52,12 +52,11 @@ class Settings(BaseSettings):
     milvus_index_type: str = "IVF_FLAT"
     milvus_metric_type: str = "COSINE"
 
-    # ── RAG 检索/切片（对齐 Java application.yaml app.ai.rag）──
+    # ── RAG 检索/切片 ──
     rag_chunk_size: int = 600
     rag_chunk_overlap: int = 100
     rag_top_k: int = 5
     rag_similarity_threshold: float = 0.65
-    rag_embedding_dimension: int = 1536
 
     # ── Redis（会话记忆，与 Java spring.data.redis 同一套实例）──
     redis_host: str = "127.0.0.1"

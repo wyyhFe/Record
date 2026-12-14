@@ -49,7 +49,7 @@ public class UserMergeServiceImpl implements UserMergeService {
      * 含义：target 已有相同 key 时优先保留 target 的，丢掉 source 的。
      */
     private static final List<String> UK_CONFLICT_TABLES = List.of(
-            "biz_user_tag",          // UK (account_id, module_type, ledger_type, name)：ledger_type 为历史列，仍参与唯一键
+            "biz_user_tag",          // UK (account_id, module_type, name)
             "biz_like",              // UK (target_type, target_id, account_id)
             "biz_reminder_plan",     // UK (account_id, business_type, target_id)
             "sys_account_menu",      // UK (account_id, menu_id)

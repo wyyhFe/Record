@@ -77,13 +77,6 @@ def sse_ai_card(tool_name: str, data: dict[str, Any]) -> str:
     )
 
 
-def sse_content_frame(text: str) -> str:
-    """content 帧（纯文本 data，不经 JSON 编码）：draft_diary 的日记正文由系统确定性
-    写入回复正文（多行 markdown，data 每行一个 data: 前缀），不再依赖模型复述。"""
-    data_part = "\n".join(f"data: {line}" for line in text.split("\n"))
-    return f"event: content\n{data_part}\n\n"
-
-
 def _sse_frame(event: str, payload: dict[str, Any]) -> str:
     """组装完整 SSE 事件块；data 必须单行（前端 parseSseBuffer 按 \\n\\n 分块）。"""
     line = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))

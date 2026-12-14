@@ -41,7 +41,7 @@ const todayTotal = computed(
 
 const activity = computed(() => stats.value.dailyActivity ?? []);
 
-const ledgerRows = computed(() => [
+const statRows = computed(() => [
   {
     key: "diary",
     label: "日记",
@@ -264,21 +264,21 @@ onMounted(load);
           <p v-if="error" class="dash-error">{{ error }}</p>
         </div>
 
-        <div class="dash-ledger">
-          <div class="dash-ledger-head">
+        <div class="dash-stat">
+          <div class="dash-stat-head">
             <span class="lr-strong">总账</span>
             <span class="lr-muted" style="font-size: 11.5px">
               账号 {{ stats.userCount }} 个
             </span>
           </div>
           <div
-            v-for="row in ledgerRows"
+            v-for="row in statRows"
             :key="row.key"
-            class="dash-ledger-row"
+            class="dash-stat-row"
             @click="router.push(row.path)"
           >
             <span
-              class="dash-ledger-icon"
+              class="dash-stat-icon"
               :style="{
                 color: MODULE_COLORS[row.key],
                 background: `${MODULE_COLORS[row.key]}14`
@@ -286,11 +286,11 @@ onMounted(load);
             >
               <LrIcon :name="row.icon" :size="16" />
             </span>
-            <span class="dash-ledger-main">
-              <span class="dash-ledger-label">{{ row.label }}</span>
-              <span class="dash-ledger-hint">{{ row.hint }}</span>
+            <span class="dash-stat-main">
+              <span class="dash-stat-label">{{ row.label }}</span>
+              <span class="dash-stat-hint">{{ row.hint }}</span>
             </span>
-            <span class="dash-ledger-value lr-num">{{ row.value }}</span>
+            <span class="dash-stat-value lr-num">{{ row.value }}</span>
           </div>
         </div>
       </section>
@@ -412,11 +412,11 @@ onMounted(load);
   color: var(--lr-danger);
 }
 
-.dash-ledger {
+.dash-stat {
   padding: 18px 20px;
 }
 
-.dash-ledger-head {
+.dash-stat-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -424,7 +424,7 @@ onMounted(load);
   font-size: 13px;
 }
 
-.dash-ledger-row {
+.dash-stat-row {
   display: flex;
   gap: 12px;
   align-items: center;
@@ -435,11 +435,11 @@ onMounted(load);
   transition: background 140ms ease;
 }
 
-.dash-ledger-row:hover {
+.dash-stat-row:hover {
   background: var(--lr-surface-2);
 }
 
-.dash-ledger-icon {
+.dash-stat-icon {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
@@ -448,26 +448,26 @@ onMounted(load);
   border-radius: 10px;
 }
 
-.dash-ledger-main {
+.dash-stat-main {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
 }
 
-.dash-ledger-label {
+.dash-stat-label {
   font-size: 13.5px;
   font-weight: 550;
   color: var(--lr-ink);
 }
 
-.dash-ledger-hint {
+.dash-stat-hint {
   margin-top: 2px;
   font-size: 11px;
   color: var(--lr-ink-3);
 }
 
-.dash-ledger-value {
+.dash-stat-value {
   font-size: 20px;
   font-weight: 650;
   color: var(--lr-ink);

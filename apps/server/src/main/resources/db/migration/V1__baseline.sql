@@ -15,7 +15,7 @@
 --             库内不加枚举 CHECK（MySQL 8 加值只能 DROP+ADD 重建）
 --   提醒    biz_reminder_plan（开关）/ biz_notification（站内信实体）
 --             / biz_notification_delivery（通道投递记录）
---   回收站  resource_type 仅 DIARY（打卡任务/纪念日不进回收站，仅日记可回收）
+--   回收站  target_type 仅 DIARY（打卡任务/纪念日不进回收站，仅日记可回收）
 --   菜单    sys_menu（meta JSON 承载 title/icon/rank/showLink/keepAlive/layout）；
 --             权限口径 = sys_account.is_admin + sys_account_menu（按账号分配）
 --   菜单权限 provider 用 VARCHAR（GITHUB/GOOGLE 为外部稳定契约，不做内部枚举）
@@ -31,7 +31,7 @@
 --   LocationSourceType      1=CURRENT, 2=MANUAL
 --   DiaryMediaType          1=IMAGE, 2=VIDEO, 3=AUDIO
 --   CheckinMediaType        1=IMAGE
---   ResourceType(回收站)     1=DIARY
+--   TargetType(评论/点赞/标签/回收站) 1=DIARY, 2=ARTICLE
 --   ReminderBusinessType    1=DIARY_DAILY, 2=MEMORIAL_DAY
 --   NotificationChannel     1=INBOX, 2=EMAIL, 3=APP_PUSH
 --   DeliveryStatus          1=PENDING, 2=SUCCESS, 3=FAILED
@@ -445,12 +445,12 @@ CREATE TABLE `biz_memorial_day` (
   KEY `idx_memorial_day_account_date` (`account_id`, `memorial_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='纪念日表';
 
--- resource_type：打卡任务/纪念日不进回收站（业务规则），仅日记可回收
+-- target_type：打卡任务/纪念日不进回收站（业务规则），仅日记可回收
 CREATE TABLE `biz_recycle_bin` (
   `id` BIGINT NOT NULL COMMENT '回收站记录 ID',
   `account_id` BIGINT NOT NULL COMMENT '所属账号 ID',
-  `resource_type` TINYINT NOT NULL COMMENT '资源类型：1=DIARY（打卡任务/纪念日不进回收站，仅日记可回收）',
-  `resource_id` BIGINT NOT NULL COMMENT '资源 ID',
+  `target_type` TINYINT NOT NULL COMMENT '目标类型：1=日记 2=文章（打卡任务/纪念日不进回收站）',
+  `target_id` BIGINT NOT NULL COMMENT '目标 ID',
   `deleted_at` DATETIME NOT NULL COMMENT '删除时间',
   `expire_at` DATETIME NOT NULL COMMENT '过期时间（过期物理清理）',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -543,9 +543,24 @@ CREATE TABLE `biz_ai_call_log` (
   KEY `idx_ai_call_log_scene_called` (`scene`, `called_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI 调用日志表';
 
+CREATE TABLE `biz_ai_life_report` (
+  `id`          BIGINT       NOT NULL COMMENT '主键（雪花 ID，对齐 Java ASSIGN_ID）',
+  `account_id`  BIGINT       NOT NULL COMMENT '账号 ID',
+  `period`      VARCHAR(16)  NOT NULL COMMENT '周期：week / month / custom',
+  `start_date`  DATE         NOT NULL COMMENT '统计起始日（含）',
+  `end_date`    DATE         NOT NULL COMMENT '统计结束日（含）',
+  `title`       VARCHAR(255) NOT NULL COMMENT '报告标题',
+  `summary`     VARCHAR(500) NULL COMMENT '摘要（列表展示）',
+  `result_json` JSON         NULL COMMENT '完整报告快照（LifeReportResponse）',
+  `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_life_report_account_created` (`account_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='生活周报/月报历史';
+
 CREATE TABLE `biz_ai_provider` (
     `id`                  BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    `name`                VARCHAR(64)  NOT NULL COMMENT '展示名，唯一',
+    `user_id`             BIGINT       NOT NULL DEFAULT 0 COMMENT '所属用户 ID（sys_account.id），0=系统全局',
+    `name`                VARCHAR(64)  NOT NULL COMMENT '展示名，同 user_id 内唯一',
     `protocol`            VARCHAR(32)  NOT NULL DEFAULT 'openai-compatible' COMMENT '协议：openai-compatible（预留 anthropic / ollama）',
     `base_url`            VARCHAR(512) NOT NULL COMMENT '网关地址（完整前缀，含 /v1 等路径段）',
     `api_key_cipher`      VARCHAR(2048) NOT NULL COMMENT 'API Key AES-256-GCM 密文',
@@ -556,37 +571,15 @@ CREATE TABLE `biz_ai_provider` (
     `models_json`         JSON         NULL COMMENT '可用模型列表 [{id,name,contextWindow,maxTokens}]',
     `headers_json`        JSON         NULL COMMENT '自定义请求头 {"X-Title":"..."}',
     `enabled`             TINYINT      NOT NULL DEFAULT 1 COMMENT '启用开关：1 启用 / 0 停用',
-    `is_default`          TINYINT      NOT NULL DEFAULT 0 COMMENT '是否系统默认供应商：1 是（全局唯一，service 层保证）',
+    `is_default`          TINYINT      NOT NULL DEFAULT 0 COMMENT '是否默认供应商：1 是（同 user_id 内唯一，service 层保证）',
     `created_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `updated_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     `created_by`          BIGINT       NOT NULL DEFAULT 0 COMMENT '创建人用户 ID，系统任务写 0',
     `updated_by`          BIGINT       NOT NULL DEFAULT 0 COMMENT '更新人用户 ID，系统任务写 0',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_ai_provider_name` (`name`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT 'AI 系统级模型供应商';
-
-CREATE TABLE `biz_ai_user_provider` (
-    `id`                  BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    `user_id`             BIGINT       NOT NULL COMMENT '所属用户（sys_account.id）',
-    `name`                VARCHAR(64)  NOT NULL COMMENT '展示名，同用户内唯一',
-    `protocol`            VARCHAR(32)  NOT NULL DEFAULT 'openai-compatible' COMMENT '协议：openai-compatible（预留 anthropic / ollama）',
-    `base_url`            VARCHAR(512) NOT NULL COMMENT '网关地址（完整前缀，含 /v1 等路径段）',
-    `api_key_cipher`      VARCHAR(2048) NOT NULL COMMENT 'API Key AES-256-GCM 密文',
-    `key_hint`            VARCHAR(16)  NULL COMMENT '明文尾 4 位展示 hint',
-    `chat_model`          VARCHAR(128) NULL COMMENT '默认聊天模型',
-    `embedding_model`     VARCHAR(128) NULL COMMENT '默认向量模型；NULL 表示不支持 RAG',
-    `embedding_dimensions` INT          NULL COMMENT '向量维度；NULL 用模型默认',
-    `models_json`         JSON         NULL COMMENT '可用模型列表 [{id,name,contextWindow,maxTokens}]',
-    `headers_json`        JSON         NULL COMMENT '自定义请求头 {"X-Title":"..."}',
-    `is_default`          TINYINT      NOT NULL DEFAULT 0 COMMENT '是否默认绑定：1 是（同用户唯一，service 层保证）',
-    `created_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    `updated_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    `created_by`          BIGINT       NOT NULL DEFAULT 0 COMMENT '创建人用户 ID',
-    `updated_by`          BIGINT       NOT NULL DEFAULT 0 COMMENT '更新人用户 ID',
-    PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_ai_user_provider_user_name` (`user_id`, `name`),
-    KEY `idx_ai_user_provider_user` (`user_id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT 'AI 用户级模型供应商绑定';
+    UNIQUE KEY `uk_ai_provider_user_name` (`user_id`, `name`),
+    KEY `idx_ai_provider_user` (`user_id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT 'AI 模型供应商（user_id=0 为系统全局，>0 为用户自建）';
 
 -- =====================================================================
 -- 九、知识库（RAG）

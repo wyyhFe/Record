@@ -1,7 +1,7 @@
 package com.record.modules.recycle.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.record.common.enums.ResourceType;
+import com.record.modules.comment.model.TargetType;
 import com.record.modules.diary.mapper.DiaryMapper;
 import com.record.modules.diary.model.entity.Diary;
 import com.record.modules.recycle.mapper.RecycleBinRecordMapper;
@@ -29,11 +29,11 @@ public class RecycleBinServiceImpl implements RecycleBinService {
     }
 
     @Override
-    public void add(Long userId, ResourceType resourceType, Long resourceId) {
+    public void add(Long userId, Integer targetType, Long targetId) {
         RecycleBinRecord record = new RecycleBinRecord();
         record.setAccountId(userId);
-        record.setResourceType(resourceType);
-        record.setResourceId(resourceId);
+        record.setTargetType(targetType);
+        record.setTargetId(targetId);
         record.setDeletedAt(LocalDateTime.now());
         record.setExpireAt(LocalDateTime.now().plusDays(15));
         recycleBinRecordMapper.insert(record);
@@ -46,8 +46,8 @@ public class RecycleBinServiceImpl implements RecycleBinService {
                 .orderByDesc(RecycleBinRecord::getDeletedAt));
 
         List<Long> diaryIds = records.stream()
-                .filter(item -> item.getResourceType() == ResourceType.DIARY)
-                .map(RecycleBinRecord::getResourceId)
+                .filter(item -> TargetType.DIARY == item.getTargetType())
+                .map(RecycleBinRecord::getTargetId)
                 .toList();
 
         Map<Long, Diary> diaryMap = diaryIds.isEmpty()
@@ -68,10 +68,10 @@ public class RecycleBinServiceImpl implements RecycleBinService {
     }
 
     @Override
-    public void removeByResource(ResourceType resourceType, Long resourceId) {
+    public void removeByResource(Integer targetType, Long targetId) {
         recycleBinRecordMapper.delete(new LambdaQueryWrapper<RecycleBinRecord>()
-                .eq(RecycleBinRecord::getResourceType, resourceType)
-                .eq(RecycleBinRecord::getResourceId, resourceId));
+                .eq(RecycleBinRecord::getTargetType, targetType)
+                .eq(RecycleBinRecord::getTargetId, targetId));
     }
 
     @Override
@@ -99,8 +99,8 @@ public class RecycleBinServiceImpl implements RecycleBinService {
         String title = null;
         String subtitle = null;
 
-        if (item.getResourceType() == ResourceType.DIARY) {
-            Diary diary = diaryMap.get(item.getResourceId());
+        if (item.getTargetType() != null && TargetType.DIARY == item.getTargetType()) {
+            Diary diary = diaryMap.get(item.getTargetId());
             if (diary != null) {
                 title = diary.getTitle();
                 subtitle = diary.getRecordDate() != null ? diary.getRecordDate().toString() : null;
@@ -109,8 +109,8 @@ public class RecycleBinServiceImpl implements RecycleBinService {
 
         return RecycleBinItemVO.builder()
                 .id(item.getId())
-                .resourceType(item.getResourceType())
-                .resourceId(item.getResourceId())
+                .targetType(item.getTargetType())
+                .targetId(item.getTargetId())
                 .deletedAt(item.getDeletedAt())
                 .expireAt(item.getExpireAt())
                 .title(title)

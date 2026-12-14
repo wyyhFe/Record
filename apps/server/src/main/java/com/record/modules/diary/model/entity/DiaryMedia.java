@@ -2,6 +2,7 @@ package com.record.modules.diary.model.entity;
 
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.record.common.enums.DiaryMediaType;
 import com.record.common.model.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -23,8 +24,8 @@ public class DiaryMedia extends BaseEntity {
     @Schema(description = "日记 ID", example = "101")
     private Long diaryId;
 
-    @Schema(description = "附件类型", example = "IMAGE")
-    private String mediaType;
+    @Schema(description = "附件类型", example = "1")
+    private DiaryMediaType mediaType;
 
     @Schema(description = "OSS 相对路径", example = "diary/20260321/demo.jpg")
     private String filePath;

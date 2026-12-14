@@ -1,6 +1,6 @@
 """供应商解析 —— 对齐 Java AiProviderRegistry + ResolvedAiProvider。
 
-职责：从 MySQL（biz_ai_user_provider 用户绑定 + biz_ai_provider 系统内置）解析出可直接调用的供应商对象。
+职责：从 MySQL（biz_ai_provider，user_id=0 系统内置 / >0 用户自建）解析出可直接调用的供应商对象。
 错误串、缓存 TTL、指纹算法均对齐 Java，保证前端行为一致。
 """
 
@@ -55,7 +55,6 @@ class ResolvedAiProvider:
     base_url: str
     api_key: str | None
     chat_model: str
-    vision_model: str | None
     embedding_model: str | None
     embedding_dimensions: int | None
     models: list[AiModelSpec]
@@ -161,7 +160,7 @@ class AiProviderRegistry:
 
     def _query_user_rows(self, user_id: int) -> list[ResolvedAiProvider]:
         sql = text(
-            "SELECT * FROM biz_ai_user_provider WHERE user_id = :uid "
+            "SELECT * FROM biz_ai_provider WHERE user_id = :uid AND enabled = 1 "
             "ORDER BY is_default DESC, id ASC"
         )
         out: list[ResolvedAiProvider] = []
@@ -171,7 +170,10 @@ class AiProviderRegistry:
         return out
 
     def _query_system_rows(self) -> list[ResolvedAiProvider]:
-        sql = text("SELECT * FROM biz_ai_provider WHERE enabled = 1 ORDER BY is_default DESC, id ASC")
+        sql = text(
+            "SELECT * FROM biz_ai_provider WHERE user_id = 0 AND enabled = 1 "
+            "ORDER BY is_default DESC, id ASC"
+        )
         out: list[ResolvedAiProvider] = []
         with self._session_factory() as session:
             for row in session.execute(sql).mappings():
@@ -185,7 +187,6 @@ class AiProviderRegistry:
         protocol = (d.get("protocol") or "").strip() or DEFAULT_PROTOCOL
         base_url = str(d.get("base_url", "")).strip()
         chat_model = str(d.get("chat_model", "")).strip()
-        vision_model = (d.get("vision_model") or "").strip() or None
         embedding_model = (d.get("embedding_model") or "").strip() or None
         embedding_dimensions = d.get("embedding_dimensions")
 
@@ -204,7 +205,7 @@ class AiProviderRegistry:
         headers = self._parse_headers(headers_json_raw)
         key_hint = crypto.hint(api_key)
         fingerprint_src = "|".join(
-            [protocol, base_url, api_key or "", headers_json_raw, models_json_raw, key_hint or "", vision_model or ""]
+            [protocol, base_url, api_key or "", headers_json_raw, models_json_raw, key_hint or ""]
         )
         fingerprint = hashlib.sha256(fingerprint_src.encode("utf-8")).hexdigest()
 
@@ -216,7 +217,6 @@ class AiProviderRegistry:
             base_url=base_url,
             api_key=api_key,
             chat_model=chat_model,
-            vision_model=vision_model,
             embedding_model=embedding_model,
             embedding_dimensions=int(embedding_dimensions) if embedding_dimensions is not None else None,
             models=models,

@@ -1,6 +1,6 @@
 """系统级内置供应商管理路由（admin 专用）—— 操作 biz_ai_provider（全局兜底）。
 
-与用户级 provider_router 区分：本路由全部要求 AdminId（sys_role.name == 'admin'）。
+与用户级 provider_router 区分：本路由全部要求 AdminId（sys_account.is_admin = 1）。
 挂载在 /agent/ai/admin/providers，供 admin 前端经 /agent 代理调用。
 """
 

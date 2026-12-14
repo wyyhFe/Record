@@ -2,6 +2,7 @@ package com.record.modules.checkin.model.vo;
 
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import com.record.common.enums.MedalCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Data;
@@ -32,8 +33,8 @@ public class MedalVO {
     @Schema(description = "图标 Emoji", example = "🔥")
     private String icon;
 
-    @Schema(description = "分类", example = "STREAK")
-    private String category;
+    @Schema(description = "分类", example = "1")
+    private MedalCategory category;
 
     @Schema(description = "难度等级", example = "2")
     private Integer difficulty;

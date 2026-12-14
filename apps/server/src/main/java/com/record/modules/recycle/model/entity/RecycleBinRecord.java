@@ -2,7 +2,6 @@ package com.record.modules.recycle.model.entity;
 
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.record.common.enums.ResourceType;
 import com.record.common.model.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -26,11 +25,11 @@ public class RecycleBinRecord extends BaseEntity {
     @Schema(description = "所属用户 ID", example = "10001")
     private Long accountId;
 
-    @Schema(description = "资源类型", example = "DIARY")
-    private ResourceType resourceType;
+    @Schema(description = "目标类型", example = "1")
+    private Integer targetType;
 
-    @Schema(description = "资源 ID", example = "99")
-    private Long resourceId;
+    @Schema(description = "目标 ID", example = "99")
+    private Long targetId;
 
     @Schema(description = "删除时间", example = "2026-03-21 10:00:00")
     private LocalDateTime deletedAt;

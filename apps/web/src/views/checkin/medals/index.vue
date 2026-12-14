@@ -9,11 +9,11 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import SegTabs from '@/components/ui/SegTabs.vue'
 import type { Medal } from '@/types/domain'
 
-const MEDAL_CATEGORY_LABELS: Record<string, string> = {
-  STREAK: '连续',
-  TOTAL: '累计',
-  TIME: '时间',
-  SPECIAL: '特别'
+const MEDAL_CATEGORY_LABELS: Record<number, string> = {
+  1: '连续',
+  2: '累计',
+  3: '时间',
+  4: '特别'
 }
 
 const tabOptions = [

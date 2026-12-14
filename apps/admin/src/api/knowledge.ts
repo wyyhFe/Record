@@ -7,8 +7,10 @@ export type KnowledgeBaseVO = {
   name: string;
   code: string;
   description: string;
-  status: string;
-  visibility: string;
+  /** 1=启用 0=停用 */
+  status: number;
+  /** 1=私有 2=公开 */
+  visibility: number;
   createdAt: string;
 };
 
@@ -16,28 +18,29 @@ export type KnowledgeDocumentVO = {
   id: number;
   knowledgeBaseId: number;
   title: string;
-  sourceType: string;
+  /** 1=上传 2=URL 3=手工录入 */
+  sourceType: number;
   fileName: string;
-  filePath: string;
-  mimeType: string;
-  contentHash: string;
-  status: string;
+  /** 1=待处理 2=解析中 3=已向量化 4=失败 */
+  status: number;
   chunkCount: number;
   lastError: string;
   createdAt: string;
+  updatedAt?: string;
 };
 
 export type KnowledgeChunkTaskVO = {
   id: number;
   knowledgeBaseId: number;
   documentId: number;
-  taskType: string;
-  status: string;
+  /** 1=解析 2=向量化 3=重建 4=删向量 */
+  taskType: number;
+  /** 1=待处理 2=运行中 3=成功 4=失败 */
+  status: number;
   retryCount: number;
   lastError: string;
   startedAt: string;
   finishedAt: string;
-  createdAt: string;
 };
 
 /** 知识库归属 AI 域（Python agent），走 /agent 前缀；按请求覆盖 baseURL 以复用鉴权/刷新拦截器 */
@@ -110,7 +113,8 @@ export type RagSearchResultVO = {
 
 export type RagAnswerVO = {
   answer: string;
-  sources: ChunkHitVO[];
+  references: ChunkHitVO[];
+  referenceCount: number;
 };
 
 /** 检索知识库切片 */

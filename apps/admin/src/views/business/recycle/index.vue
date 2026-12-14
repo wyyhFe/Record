@@ -29,7 +29,7 @@ const loading = ref(false);
 const error = ref("");
 
 const diaryCount = computed(
-  () => rows.value.filter(row => Number(row.resourceType) === 1).length
+  () => rows.value.filter(row => Number(row.targetType) === 1).length
 );
 
 async function load() {
@@ -58,7 +58,7 @@ watch(accountId, load, { immediate: true });
 
 async function restore(row: any) {
   const ok = await confirmAction(
-    `恢复${resourceLabel(row.resourceType)}《${row.title || row.resourceId}》？`,
+    `恢复${resourceLabel(row.targetType)}《${row.title || row.targetId}》？`,
     "恢复内容",
     "恢复"
   );
@@ -121,14 +121,14 @@ onMounted(load);
                 '--chip-bg': 'rgb(79 70 229 / 10%)'
               }"
             >
-              {{ resourceLabel(row.resourceType) }}
+              {{ resourceLabel(row.targetType) }}
             </span>
           </template>
         </el-table-column>
         <el-table-column label="内容" min-width="280">
           <template #default="{ row }">
             <div class="lr-strong" style="font-size: 13.5px">
-              {{ row.title || `#${row.resourceId}` }}
+              {{ row.title || `#${row.targetId}` }}
             </div>
             <div
               v-if="row.subtitle"
@@ -160,7 +160,7 @@ onMounted(load);
             </el-button>
             <LrDeleteButton
               label="彻底删除"
-              :title="`彻底删除后无法找回：${resourceLabel(row.resourceType)}《${row.title || row.resourceId}》。`"
+              :title="`彻底删除后无法找回：${resourceLabel(row.targetType)}《${row.title || row.targetId}》。`"
               @confirm="forceDelete(row)"
             />
           </template>

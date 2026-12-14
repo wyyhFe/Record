@@ -86,14 +86,14 @@ async function submitUpload() {
   }
 }
 
-function statusText(status?: string) {
-  const map: Record<string, string> = {
-    READY: "就绪",
-    PROCESSING: "处理中",
-    PENDING: "排队中",
-    FAILED: "失败"
+function statusText(status?: number) {
+  const map: Record<number, string> = {
+    1: "排队中",
+    2: "解析中",
+    3: "就绪",
+    4: "失败"
   };
-  return map[status ?? ""] ?? status ?? "—";
+  return map[status ?? -1] ?? "—";
 }
 
 onMounted(load);
@@ -152,15 +152,15 @@ onMounted(load);
               class="lr-chip"
               :style="{
                 '--chip-color':
-                  row.status === 'READY'
+                  row.status === 3
                     ? '#0e9f6e'
-                    : row.status === 'FAILED'
+                    : row.status === 4
                       ? '#e5484d'
                       : '#d97706',
                 '--chip-bg':
-                  row.status === 'READY'
+                  row.status === 3
                     ? 'rgb(14 159 110 / 10%)'
-                    : row.status === 'FAILED'
+                    : row.status === 4
                       ? 'rgb(229 72 77 / 10%)'
                       : '#fff3e0'
               }"

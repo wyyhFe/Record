@@ -5,7 +5,14 @@
 - 老库（已有 Flyway 建表）：语句被 MySQL 忽略，仅登记 alembic 版本，不动数据。
 - 新库（仅跑 agent alembic）：直接建出全部 AI 域表。
 Flyway 侧保留原历史脚本不动（避免老库校验和/缺失脚本告警）。
-列定义与 Flyway 终态一致（biz_ai_call_log.scene 为 V2 后的 VARCHAR）。
+
+**权威源：`apps/server/src/main/resources/db/migration/V1__baseline.sql`。**
+本文件是它的同构复制，不是独立事实源。改动顺序永远是「先改 V1 基线，再对齐 alembic」；
+基线有而本文件缺的列/索引属 bug，必须补齐（见 0004_align_baseline 的由来）。
+
+已知取舍：
+- 本迁移曾建 `biz_ai_bill_analysis_record`（记账功能遗留），随记账下线已移除建表；
+  老库里若仍存在该空表，按「生产库严禁 DROP」保留，不写 DROP TABLE。
 
 Revision ID: 0001_agent_ai_tables
 Revises:
@@ -23,12 +30,13 @@ down_revision = None
 branch_labels = None
 depends_on = None
 
-# 与 Flyway V1/V2/V3 终态逐字对齐；IF NOT EXISTS 保证幂等
+# 与 V1__baseline.sql 同构（IF NOT EXISTS 保证幂等）；后续 0002/0003/0004 补齐增量
 _TABLES: tuple[str, ...] = (
     """
     CREATE TABLE IF NOT EXISTS `biz_ai_provider` (
         `id`                  BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-        `name`                VARCHAR(64)  NOT NULL COMMENT '展示名，唯一',
+        `user_id`             BIGINT       NOT NULL DEFAULT 0 COMMENT '所属用户 ID（sys_account.id），0=系统全局',
+        `name`                VARCHAR(64)  NOT NULL COMMENT '展示名，同 user_id 内唯一',
         `protocol`            VARCHAR(32)  NOT NULL DEFAULT 'openai-compatible' COMMENT '协议：openai-compatible（预留 anthropic / ollama）',
         `base_url`            VARCHAR(512) NOT NULL COMMENT '网关地址（完整前缀，含 /v1 等路径段）',
         `api_key_cipher`      VARCHAR(2048) NOT NULL COMMENT 'API Key AES-256-GCM 密文',
@@ -39,43 +47,21 @@ _TABLES: tuple[str, ...] = (
         `models_json`         JSON         NULL COMMENT '可用模型列表 [{id,name,contextWindow,maxTokens}]',
         `headers_json`        JSON         NULL COMMENT '自定义请求头 {"X-Title":"..."}',
         `enabled`             TINYINT      NOT NULL DEFAULT 1 COMMENT '启用开关：1 启用 / 0 停用',
+        `is_default`          TINYINT      NOT NULL DEFAULT 0 COMMENT '是否默认供应商：1 是（同 user_id 内唯一，service 层保证）',
         `created_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
         `updated_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
         `created_by`          BIGINT       NOT NULL DEFAULT 0 COMMENT '创建人用户 ID，系统任务写 0',
         `updated_by`          BIGINT       NOT NULL DEFAULT 0 COMMENT '更新人用户 ID，系统任务写 0',
         PRIMARY KEY (`id`),
-        UNIQUE KEY `uk_ai_provider_name` (`name`)
-    ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT 'AI 系统级模型供应商'
-    """,
-    """
-    CREATE TABLE IF NOT EXISTS `biz_ai_user_provider` (
-        `id`                  BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-        `user_id`             BIGINT       NOT NULL COMMENT '所属用户（sys_account.id）',
-        `name`                VARCHAR(64)  NOT NULL COMMENT '展示名，同用户内唯一',
-        `protocol`            VARCHAR(32)  NOT NULL DEFAULT 'openai-compatible' COMMENT '协议：openai-compatible（预留 anthropic / ollama）',
-        `base_url`            VARCHAR(512) NOT NULL COMMENT '网关地址（完整前缀，含 /v1 等路径段）',
-        `api_key_cipher`      VARCHAR(2048) NOT NULL COMMENT 'API Key AES-256-GCM 密文',
-        `key_hint`            VARCHAR(16)  NULL COMMENT '明文尾 4 位展示 hint',
-        `chat_model`          VARCHAR(128) NULL COMMENT '默认聊天模型',
-        `embedding_model`     VARCHAR(128) NULL COMMENT '默认向量模型；NULL 表示不支持 RAG',
-        `embedding_dimensions` INT          NULL COMMENT '向量维度；NULL 用模型默认',
-        `models_json`         JSON         NULL COMMENT '可用模型列表 [{id,name,contextWindow,maxTokens}]',
-        `headers_json`        JSON         NULL COMMENT '自定义请求头 {"X-Title":"..."}',
-        `is_default`          TINYINT      NOT NULL DEFAULT 0 COMMENT '是否默认绑定：1 是（同用户唯一，service 层保证）',
-        `created_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-        `updated_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-        `created_by`          BIGINT       NOT NULL DEFAULT 0 COMMENT '创建人用户 ID',
-        `updated_by`          BIGINT       NOT NULL DEFAULT 0 COMMENT '更新人用户 ID',
-        PRIMARY KEY (`id`),
-        UNIQUE KEY `uk_ai_user_provider_user_name` (`user_id`, `name`),
-        KEY `idx_ai_user_provider_user` (`user_id`)
-    ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT 'AI 用户级模型供应商绑定'
+        UNIQUE KEY `uk_ai_provider_user_name` (`user_id`, `name`),
+        KEY `idx_ai_provider_user` (`user_id`)
+    ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT 'AI 模型供应商（user_id=0 为系统全局，>0 为用户自建）'
     """,
     """
     CREATE TABLE IF NOT EXISTS `biz_ai_call_log` (
         `id` BIGINT NOT NULL COMMENT '日志 ID',
         `account_id` BIGINT DEFAULT NULL COMMENT '所属账号 ID（匿名调用为空）',
-        `scene` VARCHAR(32) NOT NULL COMMENT '调用场景：CHAT / CHAT_STREAM / BILL_ANALYSIS',
+        `scene` VARCHAR(32) NOT NULL COMMENT '调用场景：CHAT / CHAT_STREAM',
         `provider` VARCHAR(32) DEFAULT NULL COMMENT '模型提供方（外部动态名，字符串存储）',
         `model` VARCHAR(64) DEFAULT NULL COMMENT '模型名称',
         `conversation_id` VARCHAR(64) DEFAULT NULL COMMENT '会话 ID',
@@ -91,26 +77,6 @@ _TABLES: tuple[str, ...] = (
         KEY `idx_ai_call_log_account_called` (`account_id`, `called_at`),
         KEY `idx_ai_call_log_scene_called` (`scene`, `called_at`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI 调用日志表'
-    """,
-    """
-    CREATE TABLE IF NOT EXISTS `biz_ai_bill_analysis_record` (
-        `id` BIGINT NOT NULL COMMENT '分析记录 ID',
-        `account_id` BIGINT NOT NULL COMMENT '所属账号 ID',
-        `book_id` BIGINT DEFAULT NULL COMMENT '账本 ID',
-        `book_name` VARCHAR(64) DEFAULT NULL COMMENT '账本名称',
-        `start_date` DATE NOT NULL COMMENT '分析开始日期',
-        `end_date` DATE NOT NULL COMMENT '分析结束日期',
-        `entry_count` INT NOT NULL DEFAULT 0 COMMENT '分析账单条数',
-        `question` VARCHAR(255) DEFAULT NULL COMMENT '补充分析问题',
-        `summary` VARCHAR(1000) DEFAULT NULL COMMENT '分析摘要',
-        `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-        `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-        `created_by` BIGINT NOT NULL DEFAULT 0 COMMENT '创建人账号 ID，系统任务写 0',
-        `updated_by` BIGINT NOT NULL DEFAULT 0 COMMENT '更新人账号 ID，系统任务写 0',
-        PRIMARY KEY (`id`),
-        KEY `idx_ai_bill_analysis_account_created` (`account_id`, `created_at`),
-        KEY `idx_ai_bill_analysis_account_range` (`account_id`, `start_date`, `end_date`)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI 账单分析历史表'
     """,
     """
     CREATE TABLE IF NOT EXISTS `biz_knowledge_base` (
@@ -209,9 +175,7 @@ def downgrade() -> None:
         "biz_knowledge_chunk_task",
         "biz_knowledge_document",
         "biz_knowledge_base",
-        "biz_ai_bill_analysis_record",
         "biz_ai_call_log",
-        "biz_ai_user_provider",
         "biz_ai_provider",
     ):
         bind.execute(sa.text(f"DROP TABLE IF EXISTS `{table}`"))

@@ -2,6 +2,7 @@ package com.record.modules.checkin.model.entity;
 
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.record.common.enums.MedalCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -31,8 +32,8 @@ public class AchievementMedal {
     @Schema(description = "勋章图标 Emoji", example = "🔥")
     private String icon;
 
-    @Schema(description = "分类", example = "STREAK")
-    private String category;
+    @Schema(description = "分类", example = "1")
+    private MedalCategory category;
 
     @Schema(description = "难度等级", example = "2")
     private Integer difficulty;

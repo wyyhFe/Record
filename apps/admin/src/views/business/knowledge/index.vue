@@ -45,14 +45,14 @@ const form = reactive({
   name: "",
   code: "",
   description: "",
-  visibility: "PRIVATE"
+  visibility: 1
 });
 
 function openCreate() {
   form.name = "";
   form.code = "";
   form.description = "";
-  form.visibility = "PRIVATE";
+  form.visibility = 1;
   dialogVisible.value = true;
 }
 
@@ -147,14 +147,14 @@ onMounted(load);
                 class="lr-chip"
                 :style="{
                   '--chip-color':
-                    base.status === 'ACTIVE' ? '#0e9f6e' : 'var(--lr-ink-2)',
+                    base.status === 1 ? '#0e9f6e' : 'var(--lr-ink-2)',
                   '--chip-bg':
-                    base.status === 'ACTIVE'
+                    base.status === 1
                       ? 'rgb(14 159 110 / 10%)'
                       : 'var(--lr-surface-soft)'
                 }"
               >
-                {{ base.status === "ACTIVE" ? "启用" : base.status || "—" }}
+                {{ base.status === 1 ? "启用" : "停用" }}
               </span>
             </div>
             <h3 class="kb-name">{{ base.name }}</h3>
@@ -162,7 +162,7 @@ onMounted(load);
             <p class="kb-desc">{{ base.description || "还没有描述" }}</p>
             <div class="kb-foot">
               <span class="lr-muted" style="font-size: 11.5px">
-                {{ base.visibility === "PUBLIC" ? "公开" : "私有" }}
+                {{ base.visibility === 2 ? "公开" : "私有" }}
               </span>
               <span style="display: flex; gap: 4px">
                 <el-button link type="primary" @click="openDocuments(base)">
@@ -207,8 +207,8 @@ onMounted(load);
         </el-form-item>
         <el-form-item label="可见范围">
           <el-select v-model="form.visibility" style="width: 100%">
-            <el-option label="私有" value="PRIVATE" />
-            <el-option label="公开" value="PUBLIC" />
+            <el-option label="私有" :value="1" />
+            <el-option label="公开" :value="2" />
           </el-select>
         </el-form-item>
       </el-form>

@@ -68,13 +68,13 @@ const baseSaving = ref(false);
 const baseForm = reactive({
   name: "",
   description: "",
-  visibility: "PRIVATE"
+  visibility: 1
 });
 
 function openBaseCreate() {
   baseForm.name = "";
   baseForm.description = "";
-  baseForm.visibility = "PRIVATE";
+  baseForm.visibility = 1;
   baseDialog.value = true;
 }
 
@@ -160,6 +160,13 @@ const asking = ref(false);
 const answer = ref("");
 const sources = ref<any[]>([]);
 
+const DOC_STATUS_LABELS: Record<number, string> = {
+  1: "排队中",
+  2: "解析中",
+  3: "就绪",
+  4: "失败"
+};
+
 async function ask() {
   if (!selectedId.value || !question.value.trim()) {
     message("先选择知识库并输入问题", { type: "warning" });
@@ -180,7 +187,7 @@ async function ask() {
     });
     if (code === 0) {
       answer.value = data?.answer ?? "";
-      sources.value = data?.sources ?? [];
+      sources.value = data?.references ?? [];
     } else {
       message(userFacingError(msg, "问答失败，请稍后重试"), { type: "error" });
     }
@@ -309,13 +316,12 @@ onMounted(async () => {
               <span
                 class="uc-pill"
                 :style="{
-                  '--pill-color':
-                    doc.status === 'READY' ? '#0e9f6e' : '#d97706',
+                  '--pill-color': doc.status === 3 ? '#0e9f6e' : '#d97706',
                   '--pill-bg':
-                    doc.status === 'READY' ? 'rgb(14 159 110 / 10%)' : '#fff3e0'
+                    doc.status === 3 ? 'rgb(14 159 110 / 10%)' : '#fff3e0'
                 }"
               >
-                {{ doc.status === "READY" ? "就绪" : doc.status }}
+                {{ DOC_STATUS_LABELS[doc.status] ?? "—" }}
               </span>
               <span class="lr-muted lr-num" style="font-size: 11.5px">
                 {{ doc.createdAt ? dayjs(doc.createdAt).format("MM-DD") : "" }}
@@ -387,8 +393,8 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item label="可见范围">
           <el-select v-model="baseForm.visibility" style="width: 100%">
-            <el-option label="仅自己" value="PRIVATE" />
-            <el-option label="公开" value="PUBLIC" />
+            <el-option label="仅自己" :value="1" />
+            <el-option label="公开" :value="2" />
           </el-select>
         </el-form-item>
       </el-form>

@@ -11,7 +11,7 @@ import { ApiError } from '@/api/request'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppNavbar from '@/components/ui/AppNavbar.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import { RESOURCE_TYPE_LABELS } from '@/constants/enums'
+import { TARGET_TYPE_LABELS } from '@/constants/enums'
 import type { RecycleBinItem } from '@/types/domain'
 import { confirmAction } from '@/utils/dialog'
 import { formatShortDateTime } from '@/utils/format'
@@ -32,7 +32,7 @@ async function load(): Promise<void> {
 
 async function onRestore(item: RecycleBinItem): Promise<void> {
   try {
-    await restoreRecycleBinItem(item.id, item.resourceId)
+    await restoreRecycleBinItem(item.id, item.targetId)
     showSuccessToast('已恢复')
     await load()
   } catch (error) {
@@ -51,7 +51,7 @@ async function onForceDelete(item: RecycleBinItem): Promise<void> {
     return
   }
   try {
-    await forceDeleteRecycleBinItem(item.id, item.resourceId)
+    await forceDeleteRecycleBinItem(item.id, item.targetId)
     showSuccessToast('已删除')
     await load()
   } catch (error) {
@@ -82,17 +82,17 @@ onMounted(load)
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
             <p class="truncate text-body text-ink">
-              {{ item.title || RESOURCE_TYPE_LABELS[item.resourceType] }}
+              {{ item.title || TARGET_TYPE_LABELS[item.targetType] }}
             </p>
             <p class="mt-1 text-meta text-ink-3">
-              {{ RESOURCE_TYPE_LABELS[item.resourceType] }} · 删除于
+              {{ TARGET_TYPE_LABELS[item.targetType] }} · 删除于
               {{ formatShortDateTime(item.deletedAt) }}
             </p>
             <p v-if="item.subtitle" class="ellipsis-2 mt-1 text-caption text-ink-2">
               {{ item.subtitle }}
             </p>
           </div>
-          <span class="chip shrink-0">{{ RESOURCE_TYPE_LABELS[item.resourceType] }}</span>
+          <span class="chip shrink-0">{{ TARGET_TYPE_LABELS[item.targetType] }}</span>
         </div>
         <div class="mt-3 flex justify-end gap-2">
           <AppButton variant="outline" size="small" @click="onRestore(item)">恢复</AppButton>

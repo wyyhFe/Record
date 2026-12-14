@@ -2,7 +2,7 @@ package com.record.modules.diary.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.record.common.enums.ResourceType;
+import com.record.common.enums.DiaryMediaType;
 import com.record.common.enums.VisibilityType;
 import com.record.common.exception.DiaryException;
 import com.record.common.context.AccountContext;
@@ -79,12 +79,6 @@ public class DiaryServiceImpl implements DiaryService {
     /** 足迹内容筛选值（与前端约定）。 */
     private static final String CONTENT_TYPE_IMAGE = "IMAGE";
     private static final String CONTENT_TYPE_VIDEO = "VIDEO";
-
-    /** diary_media.media_type 的图片值（DB TINYINT，实体按 String 承接）。 */
-    private static final String MEDIA_TYPE_IMAGE = "1";
-
-    /** diary_media.media_type 的视频值。 */
-    private static final String MEDIA_TYPE_VIDEO = "2";
 
     private final DiaryMapper diaryMapper;
     private final DiaryMediaMapper diaryMediaMapper;
@@ -196,7 +190,7 @@ public class DiaryServiceImpl implements DiaryService {
         Diary diary = requireOwnedDiary(userId, diaryId, false);
         diary.setDeletedAt(LocalDateTime.now());
         diaryMapper.updateById(diary);
-        recycleBinService.add(userId, ResourceType.DIARY, diaryId);
+        recycleBinService.add(userId, TargetType.DIARY, diaryId);
     }
 
     @Override
@@ -205,7 +199,7 @@ public class DiaryServiceImpl implements DiaryService {
         Diary diary = requireOwnedDiary(userId, diaryId, true);
         diary.setDeletedAt(null);
         diaryMapper.updateById(diary);
-        recycleBinService.removeByResource(ResourceType.DIARY, diaryId);
+        recycleBinService.removeByResource(TargetType.DIARY, diaryId);
     }
 
     @Override
@@ -217,7 +211,7 @@ public class DiaryServiceImpl implements DiaryService {
         commentService.deleteByTarget(TargetType.DIARY, diaryId);
         likeService.deleteByTarget(TargetType.DIARY, diaryId);
         diaryMapper.deleteById(diaryId);
-        recycleBinService.removeByResource(ResourceType.DIARY, diaryId);
+        recycleBinService.removeByResource(TargetType.DIARY, diaryId);
     }
 
     @Override
@@ -281,7 +275,7 @@ public class DiaryServiceImpl implements DiaryService {
         Map<Long, List<String>> mediaMap = diaryMediaMapper.selectList(
                         new LambdaQueryWrapper<DiaryMedia>()
                                 .in(DiaryMedia::getDiaryId, diaryIds)
-                                .eq(DiaryMedia::getMediaType, MEDIA_TYPE_IMAGE)
+                                .eq(DiaryMedia::getMediaType, DiaryMediaType.IMAGE)
                                 .orderByAsc(DiaryMedia::getSortOrder))
                 .stream()
                 .collect(Collectors.groupingBy(
@@ -413,7 +407,7 @@ public class DiaryServiceImpl implements DiaryService {
         Map<Long, List<String>> imageMap = diaryMediaMapper.selectList(new LambdaQueryWrapper<DiaryMedia>()
                         .select(DiaryMedia::getDiaryId, DiaryMedia::getFilePath, DiaryMedia::getSortOrder)
                         .in(DiaryMedia::getDiaryId, diaryIds)
-                        .eq(DiaryMedia::getMediaType, MEDIA_TYPE_IMAGE)
+                        .eq(DiaryMedia::getMediaType, DiaryMediaType.IMAGE)
                         .orderByAsc(DiaryMedia::getSortOrder))
                 .stream()
                 .collect(Collectors.groupingBy(
@@ -450,15 +444,15 @@ public class DiaryServiceImpl implements DiaryService {
 
     private DiaryFootprintPointVO buildFootprintPoint(Diary diary, List<DiaryMedia> mediaList) {
         List<String> images = mediaList.stream()
-                .filter(media -> MEDIA_TYPE_IMAGE.equals(media.getMediaType()))
+                .filter(media -> DiaryMediaType.IMAGE == media.getMediaType())
                 .map(DiaryMedia::getFilePath)
                 .limit(FOOTPRINT_IMAGE_LIMIT)
                 .toList();
         int imageCount = (int) mediaList.stream()
-                .filter(media -> MEDIA_TYPE_IMAGE.equals(media.getMediaType()))
+                .filter(media -> DiaryMediaType.IMAGE == media.getMediaType())
                 .count();
         int videoCount = (int) mediaList.stream()
-                .filter(media -> MEDIA_TYPE_VIDEO.equals(media.getMediaType()))
+                .filter(media -> DiaryMediaType.VIDEO == media.getMediaType())
                 .count();
 
         return DiaryFootprintPointVO.builder()
@@ -502,10 +496,10 @@ public class DiaryServiceImpl implements DiaryService {
 
     private static boolean matchContent(String contentFilter, List<DiaryMedia> mediaList) {
         if (CONTENT_TYPE_IMAGE.equals(contentFilter)) {
-            return mediaList.stream().anyMatch(media -> MEDIA_TYPE_IMAGE.equals(media.getMediaType()));
+            return mediaList.stream().anyMatch(media -> DiaryMediaType.IMAGE == media.getMediaType());
         }
         if (CONTENT_TYPE_VIDEO.equals(contentFilter)) {
-            return mediaList.stream().anyMatch(media -> MEDIA_TYPE_VIDEO.equals(media.getMediaType()));
+            return mediaList.stream().anyMatch(media -> DiaryMediaType.VIDEO == media.getMediaType());
         }
         return true;
     }

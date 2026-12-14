@@ -43,8 +43,9 @@ export const GENDER_OPTIONS = [
   { label: '女', value: Gender.FEMALE }
 ] as const
 
-export const ResourceType = {
-  DIARY: 1
+export const TargetType = {
+  DIARY: 1,
+  ARTICLE: 2
 } as const
 
 export const DevicePlatform = {
@@ -163,6 +164,7 @@ export const GENDER_LABELS: Record<number, string> = {
   [Gender.FEMALE]: '女'
 }
 
-export const RESOURCE_TYPE_LABELS: Record<number, string> = {
-  [ResourceType.DIARY]: '日记'
+export const TARGET_TYPE_LABELS: Record<number, string> = {
+  [TargetType.DIARY]: '日记',
+  [TargetType.ARTICLE]: '文章'
 }

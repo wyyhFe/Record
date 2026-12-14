@@ -347,8 +347,8 @@ export interface Medal {
   name: string;
   description: string;
   icon: string;
-  /** STREAK/TOTAL/TIME/SPECIAL */
-  category: string;
+  /** 1=STREAK 2=TOTAL 3=TIME 4=SPECIAL（与 MedalCategory 枚举 code 一致） */
+  category: number;
   difficulty: number;
   unlocked: boolean;
   unlockedAt?: string;
@@ -406,9 +406,9 @@ export interface CalendarDayDetail {
 
 export interface RecycleBinItem {
   id: Id;
-  /** 1=日记 */
-  resourceType: number;
-  resourceId: Id;
+  /** 1=日记 2=文章 */
+  targetType: number;
+  targetId: Id;
   deletedAt: string;
   expireAt: string;
   title?: string;

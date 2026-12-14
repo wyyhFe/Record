@@ -24,9 +24,9 @@ export type TagVO = TagRef & {
 
 export type RecycleItemVO = {
   id: number | string;
-  /** 1=日记 */
-  resourceType: number;
-  resourceId: number | string;
+  /** 1=日记 2=文章 */
+  targetType: number;
+  targetId: number | string;
   deletedAt?: string;
   expireAt?: string;
   title?: string;

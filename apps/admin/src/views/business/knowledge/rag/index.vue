@@ -67,7 +67,7 @@ async function ask() {
     });
     if (code === 0) {
       answer.value = data?.answer ?? "";
-      sources.value = data?.sources ?? [];
+      sources.value = data?.references ?? [];
     } else {
       message(userFacingError(msg, "问答失败，请稍后重试"), { type: "error" });
     }

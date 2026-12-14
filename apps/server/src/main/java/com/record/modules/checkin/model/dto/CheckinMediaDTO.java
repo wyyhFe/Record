@@ -1,7 +1,9 @@
 package com.record.modules.checkin.model.dto;
 
+import com.record.common.enums.CheckinMediaType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 /**
@@ -11,9 +13,9 @@ import lombok.Data;
 @Schema(description = "打卡附件结构")
 public class CheckinMediaDTO {
 
-    @Schema(description = "附件类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "IMAGE")
-    @NotBlank
-    private String mediaType;
+    @Schema(description = "附件类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull
+    private CheckinMediaType mediaType;
 
     @Schema(description = "OSS 相对路径", requiredMode = Schema.RequiredMode.REQUIRED, example = "checkin/20260615/demo.jpg")
     @NotBlank

@@ -1,7 +1,7 @@
-"""供应商管理 —— 用户级绑定 + 系统级内置（admin 维护）。
+"""供应商管理 —— 用户级绑定 + 系统级内置（admin 维护），同表 biz_ai_provider。
 
-- 用户级（biz_ai_user_provider）：save/list/delete/set_default/list_models/test，按 user_id 归属。
-- 系统级（biz_ai_provider）：admin 专用 save_system/list_system/delete_system/set_system_default，
+- 用户级（user_id > 0）：save/list/delete/set_default/list_models/test，按 user_id 归属。
+- 系统级（user_id = 0）：admin 专用 save_system/list_system/delete_system/set_system_default，
   作为全局兜底；由 admin_provider_router（AdminId 守卫）暴露。
 写操作后统一 registry.invalidate 保证缓存一致性。
 """
@@ -91,11 +91,11 @@ class AiProviderService:
             existing = self._count_user_rows(user_id)
             is_default = 1 if (existing == 0 or bool(request.is_default)) else 0
             sql = text(
-                "INSERT INTO biz_ai_user_provider "
-                "(user_id, name, protocol, base_url, api_key_cipher, key_hint, chat_model, vision_model, "
+                "INSERT INTO biz_ai_provider "
+                "(user_id, name, protocol, base_url, api_key_cipher, key_hint, chat_model, "
                 "embedding_model, embedding_dimensions, models_json, headers_json, is_default, "
                 "created_at, updated_at, created_by, updated_by) "
-                "VALUES (:uid, :name, :protocol, :base_url, :cipher, :hint, :chat, :vision, "
+                "VALUES (:uid, :name, :protocol, :base_url, :cipher, :hint, :chat, "
                 ":emb, :dims, :models, :headers, :is_default, :now, :now, :uid, :uid)"
             )
             params: dict[str, Any] = {
@@ -106,7 +106,6 @@ class AiProviderService:
                 "cipher": cipher,
                 "hint": key_hint,
                 "chat": self._trim_to_null(request.chat_model),
-                "vision": self._trim_to_null(request.vision_model),
                 "emb": self._trim_to_null(request.embedding_model),
                 "dims": request.embedding_dimensions,
                 "models": self._to_json(request.models),
@@ -127,7 +126,7 @@ class AiProviderService:
         # 编辑：apiKey 留空沿用旧 Key
         sets: list[str] = [
             "name=:name", "protocol=:protocol", "base_url=:base_url",
-            "chat_model=:chat", "vision_model=:vision", "embedding_model=:emb", "embedding_dimensions=:dims",
+            "chat_model=:chat", "embedding_model=:emb", "embedding_dimensions=:dims",
             "models_json=:models", "headers_json=:headers", "updated_at=:now", "updated_by=:uid",
         ]
         params = {
@@ -136,7 +135,6 @@ class AiProviderService:
             "protocol": protocol,
             "base_url": request.base_url.strip(),
             "chat": self._trim_to_null(request.chat_model),
-            "vision": self._trim_to_null(request.vision_model),
             "emb": self._trim_to_null(request.embedding_model),
             "dims": request.embedding_dimensions,
             "models": self._to_json(request.models),
@@ -152,7 +150,7 @@ class AiProviderService:
         if request.is_default:
             sets.append("is_default=1")
         params["sets"] = None  # placeholder to keep ordering clear
-        update_sql = text(f"UPDATE biz_ai_user_provider SET {', '.join(sets)} WHERE id=:id")
+        update_sql = text(f"UPDATE biz_ai_provider SET {', '.join(sets)} WHERE id=:id AND user_id=:uid")
         params.pop("sets", None)
         # 非创建分支 id 必非空（is_create=False 已保证），显式断言帮 mypy 收窄
         assert request.id is not None, "编辑分支 request.id 不能为空"
@@ -173,14 +171,17 @@ class AiProviderService:
         if entity is None or entity["user_id"] != user_id:
             raise BusinessException(ErrorCode.NOT_FOUND, "绑定不存在")
         with self._session_factory() as session, session.begin():
-            session.execute(text("DELETE FROM biz_ai_user_provider WHERE id=:id"), {"id": provider_id})
+            session.execute(
+                text("DELETE FROM biz_ai_provider WHERE id=:id AND user_id=:uid"),
+                {"id": provider_id, "uid": user_id},
+            )
         if bool(entity.get("is_default")):
             next_row = self._select_first_user_row(user_id)
             if next_row is not None:
                 with self._session_factory() as session, session.begin():
                     session.execute(
-                        text("UPDATE biz_ai_user_provider SET is_default=1 WHERE id=:id"),
-                        {"id": next_row["id"]},
+                        text("UPDATE biz_ai_provider SET is_default=1 WHERE id=:id AND user_id=:uid"),
+                        {"id": next_row["id"], "uid": user_id},
                     )
         self._registry.invalidate(user_id)
 
@@ -192,8 +193,8 @@ class AiProviderService:
         self._clear_other_defaults(user_id, provider_id)
         with self._session_factory() as session, session.begin():
             session.execute(
-                text("UPDATE biz_ai_user_provider SET is_default=1 WHERE id=:id"),
-                {"id": provider_id},
+                text("UPDATE biz_ai_provider SET is_default=1 WHERE id=:id AND user_id=:uid"),
+                {"id": provider_id, "uid": user_id},
             )
         self._registry.invalidate(user_id)
 
@@ -224,7 +225,7 @@ class AiProviderService:
             provider = ResolvedAiProvider(
                 id=0, scope="DRAFT", name="draft", protocol=protocol,
                 base_url=request.base_url.strip(), api_key=request.api_key,
-                chat_model=draft_chat.strip(), vision_model=None, embedding_model=None,
+                chat_model=draft_chat.strip(), embedding_model=None,
                 embedding_dimensions=None, models=[], headers={},
                 is_default=False, config_fingerprint=str(time.monotonic_ns()),
             )
@@ -271,7 +272,7 @@ class AiProviderService:
         return ResolvedAiProvider(
             id=0, scope="DRAFT", name="draft", protocol=protocol,
             base_url=base_url, api_key=api_key,
-            chat_model="", vision_model=None, embedding_model=None, embedding_dimensions=None,
+            chat_model="", embedding_model=None, embedding_dimensions=None,
             models=[], headers={}, is_default=False,
             config_fingerprint=str(time.monotonic_ns()),
         )
@@ -298,10 +299,10 @@ class AiProviderService:
         if is_create:
             sql = text(
                 "INSERT INTO biz_ai_provider "
-                "(name, protocol, base_url, api_key_cipher, key_hint, chat_model, vision_model, "
+                "(user_id, name, protocol, base_url, api_key_cipher, key_hint, chat_model, "
                 "embedding_model, embedding_dimensions, models_json, headers_json, enabled, "
                 "is_default, created_at, updated_at) "
-                "VALUES (:name, :protocol, :base_url, :cipher, :hint, :chat, :vision, "
+                "VALUES (0, :name, :protocol, :base_url, :cipher, :hint, :chat, "
                 ":emb, :dims, :models, :headers, :enabled, 0, :now, :now)"
             )
             params: dict[str, Any] = self._system_params(request, protocol, cipher, key_hint, enabled, now)
@@ -313,7 +314,7 @@ class AiProviderService:
             edit_id = int(request.id)
             sets = [
                 "name=:name", "protocol=:protocol", "base_url=:base_url",
-                "chat_model=:chat", "vision_model=:vision", "embedding_model=:emb", "embedding_dimensions=:dims",
+                "chat_model=:chat", "embedding_model=:emb", "embedding_dimensions=:dims",
                 "models_json=:models", "headers_json=:headers", "enabled=:enabled", "updated_at=:now",
             ]
             params = self._system_params(request, protocol, cipher, key_hint, enabled, now)
@@ -322,12 +323,18 @@ class AiProviderService:
                 sets.append("api_key_cipher=:cipher")
                 sets.append("key_hint=:hint")
             with self._session_factory() as session, session.begin():
-                session.execute(text(f"UPDATE biz_ai_provider SET {', '.join(sets)} WHERE id=:id"), params)
+                session.execute(
+                    text(f"UPDATE biz_ai_provider SET {', '.join(sets)} WHERE id=:id AND user_id=0"),
+                    params,
+                )
             new_id = edit_id
         if request.is_default:
             self._clear_other_system_defaults(new_id)
             with self._session_factory() as session, session.begin():
-                session.execute(text("UPDATE biz_ai_provider SET is_default=1 WHERE id=:id"), {"id": new_id})
+                session.execute(
+                    text("UPDATE biz_ai_provider SET is_default=1 WHERE id=:id AND user_id=0"),
+                    {"id": new_id},
+                )
         self._registry.invalidate()
         row = self._select_system_row_by_id(new_id)
         if row is None:
@@ -339,7 +346,7 @@ class AiProviderService:
         if entity is None:
             raise BusinessException(ErrorCode.NOT_FOUND, "系统供应商不存在")
         with self._session_factory() as session, session.begin():
-            session.execute(text("DELETE FROM biz_ai_provider WHERE id=:id"), {"id": provider_id})
+            session.execute(text("DELETE FROM biz_ai_provider WHERE id=:id AND user_id=0"), {"id": provider_id})
         self._registry.invalidate()
 
     def set_system_default(self, provider_id: int) -> None:
@@ -348,7 +355,10 @@ class AiProviderService:
             raise BusinessException(ErrorCode.NOT_FOUND, "系统供应商不存在")
         self._clear_other_system_defaults(provider_id)
         with self._session_factory() as session, session.begin():
-            session.execute(text("UPDATE biz_ai_provider SET is_default=1 WHERE id=:id"), {"id": provider_id})
+            session.execute(
+                text("UPDATE biz_ai_provider SET is_default=1 WHERE id=:id AND user_id=0"),
+                {"id": provider_id},
+            )
         self._registry.invalidate()
 
     @staticmethod
@@ -360,7 +370,6 @@ class AiProviderService:
             "name": request.name.strip(), "protocol": protocol,
             "base_url": request.base_url.strip(), "cipher": cipher, "hint": key_hint,
             "chat": request.chat_model.strip() if request.chat_model else None,
-            "vision": request.vision_model.strip() if request.vision_model else None,
             "emb": request.embedding_model.strip() if request.embedding_model else None,
             "dims": request.embedding_dimensions,
             "models": json.dumps([m.model_dump(by_alias=True) for m in request.models], ensure_ascii=False)
@@ -372,14 +381,14 @@ class AiProviderService:
     def _clear_other_system_defaults(self, keep_id: int) -> None:
         with self._session_factory() as session, session.begin():
             session.execute(
-                text("UPDATE biz_ai_provider SET is_default=0 WHERE is_default=1 AND id<>:kid"),
+                text("UPDATE biz_ai_provider SET is_default=0 WHERE user_id=0 AND is_default=1 AND id<>:kid"),
                 {"kid": keep_id},
             )
 
     def _select_system_row_by_id(self, provider_id: int | None) -> Row | None:
         if provider_id is None:
             return None
-        sql = text("SELECT * FROM biz_ai_provider WHERE id=:id")
+        sql = text("SELECT * FROM biz_ai_provider WHERE id=:id AND user_id=0")
         with self._session_factory() as session:
             row = session.execute(sql, {"id": provider_id}).mappings().first()
             return dict(row) if row else None
@@ -387,41 +396,41 @@ class AiProviderService:
     # ── 内部查询 ──
     def _select_user_rows(self, user_id: int) -> list[Row]:
         sql = text(
-            "SELECT * FROM biz_ai_user_provider WHERE user_id=:uid "
+            "SELECT * FROM biz_ai_provider WHERE user_id=:uid AND enabled=1 "
             "ORDER BY is_default DESC, id ASC"
         )
         with self._session_factory() as session:
             return [dict(r) for r in session.execute(sql, {"uid": user_id}).mappings()]
 
     def _select_system_rows(self) -> list[Row]:
-        sql = text("SELECT * FROM biz_ai_provider WHERE enabled=1 ORDER BY is_default DESC, id ASC")
+        sql = text("SELECT * FROM biz_ai_provider WHERE user_id=0 AND enabled=1 ORDER BY is_default DESC, id ASC")
         with self._session_factory() as session:
             return [dict(r) for r in session.execute(sql).mappings()]
 
     def _select_user_row_by_id(self, provider_id: int | None) -> Row | None:
         if provider_id is None:
             return None
-        sql = text("SELECT * FROM biz_ai_user_provider WHERE id=:id")
+        sql = text("SELECT * FROM biz_ai_provider WHERE id=:id AND user_id > 0")
         with self._session_factory() as session:
             row = session.execute(sql, {"id": provider_id}).mappings().first()
             return dict(row) if row else None
 
     def _select_first_user_row(self, user_id: int) -> Row | None:
         sql = text(
-            "SELECT * FROM biz_ai_user_provider WHERE user_id=:uid ORDER BY id ASC LIMIT 1"
+            "SELECT * FROM biz_ai_provider WHERE user_id=:uid ORDER BY id ASC LIMIT 1"
         )
         with self._session_factory() as session:
             row = session.execute(sql, {"uid": user_id}).mappings().first()
             return dict(row) if row else None
 
     def _count_user_rows(self, user_id: int) -> int:
-        sql = text("SELECT COUNT(*) FROM biz_ai_user_provider WHERE user_id=:uid")
+        sql = text("SELECT COUNT(*) FROM biz_ai_provider WHERE user_id=:uid")
         with self._session_factory() as session:
             return int(session.execute(sql, {"uid": user_id}).scalar_one())
 
     def _ensure_name_unique(self, user_id: int, name: str, exclude_id: int | None) -> None:
         sql = text(
-            "SELECT COUNT(*) FROM biz_ai_user_provider "
+            "SELECT COUNT(*) FROM biz_ai_provider "
             "WHERE user_id=:uid AND name=:name AND id<>:eid"
         )
         with self._session_factory() as session:
@@ -431,7 +440,7 @@ class AiProviderService:
 
     def _clear_other_defaults(self, user_id: int, keep_id: int) -> None:
         sql = text(
-            "UPDATE biz_ai_user_provider SET is_default=0 "
+            "UPDATE biz_ai_provider SET is_default=0 "
             "WHERE user_id=:uid AND is_default=1 AND id<>:kid"
         )
         with self._session_factory() as session, session.begin():
@@ -451,7 +460,6 @@ class AiProviderService:
             key_hint=row.get("key_hint"),
             has_key=bool(cipher),
             chat_model=row.get("chat_model"),
-            vision_model=row.get("vision_model"),
             embedding_model=row.get("embedding_model"),
             embedding_dimensions=row.get("embedding_dimensions"),
             models=self._parse_models(models_json),

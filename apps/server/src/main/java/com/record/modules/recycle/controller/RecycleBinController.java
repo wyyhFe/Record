@@ -1,8 +1,8 @@
 package com.record.modules.recycle.controller;
 
 import com.record.common.context.UserContext;
-import com.record.common.enums.ResourceType;
 import com.record.common.model.ApiResponse;
+import com.record.modules.comment.model.TargetType;
 import com.record.modules.diary.service.DiaryService;
 import com.record.modules.recycle.model.entity.RecycleBinRecord;
 import com.record.modules.recycle.model.vo.RecycleBinItemVO;
@@ -41,14 +41,14 @@ public class RecycleBinController {
 
     @Operation(summary = "恢复回收站资源")
     @PostMapping("/restore/{recycleId}")
-    public ApiResponse<Void> restore(@PathVariable Long recycleId, @RequestParam Long resourceId) {
+    public ApiResponse<Void> restore(@PathVariable Long recycleId, @RequestParam Long targetId) {
         RecycleBinRecord record = recycleBinService.getOwnedRecord(UserContext.getUserId(), recycleId);
-        if (record == null || !record.getResourceId().equals(resourceId)) {
+        if (record == null || !record.getTargetId().equals(targetId)) {
             return ApiResponse.failure(-1, "回收站记录不存在");
         }
 
-        if (record.getResourceType() == ResourceType.DIARY) {
-            diaryService.restore(UserContext.getUserId(), resourceId);
+        if (record.getTargetType() != null && TargetType.DIARY == record.getTargetType()) {
+            diaryService.restore(UserContext.getUserId(), targetId);
         } else {
             return ApiResponse.failure(-1, "当前资源暂不支持恢复");
         }
@@ -58,14 +58,14 @@ public class RecycleBinController {
 
     @Operation(summary = "彻底删除回收站资源")
     @DeleteMapping("/force-delete/{recycleId}")
-    public ApiResponse<Void> forceDelete(@PathVariable Long recycleId, @RequestParam Long resourceId) {
+    public ApiResponse<Void> forceDelete(@PathVariable Long recycleId, @RequestParam Long targetId) {
         RecycleBinRecord record = recycleBinService.getOwnedRecord(UserContext.getUserId(), recycleId);
-        if (record == null || !record.getResourceId().equals(resourceId)) {
+        if (record == null || !record.getTargetId().equals(targetId)) {
             return ApiResponse.failure(-1, "回收站记录不存在");
         }
 
-        if (record.getResourceType() == ResourceType.DIARY) {
-            diaryService.forceDelete(UserContext.getUserId(), resourceId);
+        if (record.getTargetType() != null && TargetType.DIARY == record.getTargetType()) {
+            diaryService.forceDelete(UserContext.getUserId(), targetId);
         } else {
             return ApiResponse.failure(-1, "当前资源暂不支持彻底删除");
         }

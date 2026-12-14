@@ -108,12 +108,14 @@ public class MedalServiceImpl implements MedalService {
     }
 
     private boolean checkMedalCondition(Long userId, AchievementMedal medal) {
+        if (medal.getCategory() == null) {
+            return false;
+        }
         return switch (medal.getCategory()) {
-            case "STREAK" -> checkStreak(userId, medal.getConditionValue());
-            case "TOTAL" -> checkTotal(userId, medal.getConditionValue());
-            case "TIME" -> checkTime(userId, medal.getCode(), medal.getConditionValue());
-            case "SPECIAL" -> checkSpecial(userId, medal.getCode(), medal.getConditionValue());
-            default -> false;
+            case STREAK -> checkStreak(userId, medal.getConditionValue());
+            case TOTAL -> checkTotal(userId, medal.getConditionValue());
+            case TIME -> checkTime(userId, medal.getCode(), medal.getConditionValue());
+            case SPECIAL -> checkSpecial(userId, medal.getCode(), medal.getConditionValue());
         };
     }
 

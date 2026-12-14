@@ -45,6 +45,7 @@ lifeRecord-multi/
 6. **SSE 帧协议是前后端契约**：`message / reasoning / tool_call / tool_result / error`，改协议先改 `docs/specs/agent-integration-plan.md` 契约节。
 7. **env 改动必须 `up -d`**（重建容器），`restart` 不生效。
 8. 提交信息 gitmoji + Conventional Commits（commitlint 强制），文件 UTF-8 无中文乱码。
+9. **跨端同步**：改 server 或 agent 的库表/接口/DTO/文案，必须同批改完 admin 与 web(H5)，不许只改一端让前端落后。用户明确限定"只做某端"时除外，但交付里必须列出「未同步项」。细则见 §8。
 
 ## 4. 常用命令速查
 
@@ -98,3 +99,36 @@ H5 (views/ai/index.vue, reactive ChatLine + parseSseBuffer)
 - uv venv shebang 会漂移：Dockerfile 构建期直接落 `/app/.venv` + `uv sync --python` 固定
 - `mvn -Dlocal` 会丢 datasource 配置：本地直启用默认 dev profile + 环境变量覆盖
 - MySQL/Redis 容器端口已对外放开（用户本地直连服务器库），改 compose 时勿收回
+
+## 8. 跨端同步与 schema 权威源
+
+**为什么单列一节**：AI 域的库表曾被"只改一端"拖成三方不一致（Flyway 基线 / alembic 迁移 / 两端前端字段），每轮开工都要重新读一遍全仓确认，把时间花在考古上。
+
+### 8.1 库表权威源只有一个
+
+- **MySQL 真实结构的权威描述 = `apps/server/src/main/resources/db/migration/V1__baseline.sql`**。用户已确认该文件与线上库一致。
+- `apps/agent/alembic/versions/*` 是 agent 侧**同构的复制**，不是独立事实源。它的存在只为让"只跑 agent 也能建出库"这一条路可走。因此：
+  - 改表时**先改 V1 基线**，再把 alembic 迁移对齐（新增一个迁移文件，或在 0001 里同步——0001 用 `CREATE TABLE IF NOT EXISTS`，老库不会被动）。
+  - 发现基线里有、alembic 里没有的列/索引，视为 **alembic 落后 bug**，不是"可选差异"，必须补齐。
+  - 禁止反过来：不许只改 alembic 不改基线。
+- agent 的 ORM 模型（`app/knowledge/models.py` 这类）与 Pydantic schema，字段名/类型都必须能对上基线，不许自造。
+
+### 8.2 四端同步的判定清单
+
+改任何一处「字段 / 接口 / 枚举 / 文案」，按这张表逐项过：
+
+| 变更类型  | server                             | agent                                 | web(H5)                                | admin                   |
+| --------- | ---------------------------------- | ------------------------------------- | -------------------------------------- | ----------------------- |
+| 加/改列   | `V1__baseline.sql` + entity/DTO/VO | alembic + ORM/schema（若归 agent 域） | 若出参暴露则改 `src/api/*` 类型 + 页面 | 同左 + 管理台表格列     |
+| 加/改接口 | controller + service               | `report_client` 若消费                | `src/api/*` 封装 + 调用页              | 同左                    |
+| 改枚举值  | enum 类 + Flyway 注释              | 对齐 int code                         | 展示映射                               | 展示映射 + 筛选下拉     |
+| 改文案    | 后端返回文案                       | 提示词/兜底文案                       | 页面文案                               | 页面文案                |
+| 改 SSE 帧 | —                                  | `service.py` + 契约节                 | `parseSseBuffer` + 渲染                | 若 admin 有 AI 页则同左 |
+
+判定口径：**同一个用户可见的行为，四端要么都改，要么在交付里明确写「未同步项 + 原因」**。判断不了就问，不要默认"只改一端也行"。
+
+### 8.3 交付时必须报
+
+- 本批次实际改了哪几端；
+- 若某端按用户指令未改，列出「未同步项」；
+- 若发现历史遗留的跨端不一致，单独列出来（不要顺手改，先报告）。

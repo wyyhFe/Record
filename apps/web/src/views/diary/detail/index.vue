@@ -271,7 +271,7 @@ onMounted(load)
         </p>
       </div>
 
-      <!-- 正文：markdown 渲染（AI 草稿/润写会带 **加粗**、列表等标记，按富文本展示）；
+      <!-- 正文：markdown 渲染（AI 草稿会带 **加粗**、列表等标记，按富文本展示）；
            默认折叠 3 行，展开后封顶 10 行内部滚动 -->
       <article class="card mt-3 p-[18px]">
         <AiMarkdown

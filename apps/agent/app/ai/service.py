@@ -1,4 +1,4 @@
-"""AI 域服务编排 —— 对齐 Java AiServiceImpl（chat/rewrite SSE + 会话 CRUD）。
+"""AI 域服务编排（聊天 SSE + 会话 CRUD）。
 
 关键设计：
 - 供应商/模型解析在进入 SSE 之前完成（resolve_for_request 返回 (provider, model)），
@@ -160,71 +160,6 @@ def stream_chat(
         provider_tag=provider_tag,
         model=model,
         conversation_id=conversation_id,
-        success=True,
-        duration_ms=_elapsed_ms(start),
-        error_message=None,
-    )
-    yield format_sse("done", "DONE")
-
-
-def stream_rewrite(
-    account_id: int,
-    provider: ResolvedAiProvider,
-    model: str,
-    text: str,
-    mode: str,
-    request_model: str | None,
-) -> Iterator[str]:
-    """润写 SSE 生成器（不写会话，只写调用日志）。"""
-    gateway = get_gateway()
-    session_factory = _session_factory()
-
-    start = time.monotonic()
-    provider_tag = gateway.provider_tag(provider)
-    normalized_mode = prompts_loader.normalize_rewrite_mode(mode)
-
-    reply_parts: list[str] = []
-    try:
-        prompt = prompts_loader.build_rewrite_prompt(text.strip(), normalized_mode)
-        system_prompt = prompts_loader.get_rewrite_system_prompt()
-        for kind, text in gateway.chat_stream(provider, request_model, system_prompt, prompt):
-            if kind == "content":
-                reply_parts.append(text)
-                yield format_sse("message", text)
-            else:
-                yield format_sse("reasoning", text)
-    except Exception as exc:  # noqa: BLE001
-        call_log_mod.save_rewrite_call_log(
-            session_factory,
-            user_id=account_id,
-            provider_tag=provider_tag,
-            model=model,
-            success=False,
-            duration_ms=_elapsed_ms(start),
-            error_message=str(exc),
-        )
-        yield format_sse("error", _describe_stream_error(exc))
-        return
-
-    reply = "".join(reply_parts).strip()
-    if not reply:
-        call_log_mod.save_rewrite_call_log(
-            session_factory,
-            user_id=account_id,
-            provider_tag=provider_tag,
-            model=model,
-            success=False,
-            duration_ms=_elapsed_ms(start),
-            error_message="AI 返回内容为空",
-        )
-        yield format_sse("error", "AI 返回内容为空，请稍后重试")
-        return
-
-    call_log_mod.save_rewrite_call_log(
-        session_factory,
-        user_id=account_id,
-        provider_tag=provider_tag,
-        model=model,
         success=True,
         duration_ms=_elapsed_ms(start),
         error_message=None,

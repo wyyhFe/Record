@@ -411,7 +411,7 @@ function removeActiveCard(): void {
 /** 日记草稿一键写入：不再跳编辑页，对话页直接落库（今天/私密可见） */
 async function onDiaryConfirm(): Promise<void> {
   const draft = (activeCard.value?.payload ?? {}) as unknown as AiDiaryDraft;
-  // 屏幕上那段带 ## 标题 + blockquote 竖线的正文，是模型润色后的版本；payload.body
+  // 屏幕上那段带 ## 标题 + blockquote 竖线的正文，是模型整理后的版本；payload.body
   // 只是工具回填的原始口语，跟屏幕对不上。写入以屏幕为准，回退才用 payload。
   const parts = activeCardLine ? diaryParts(activeCardLine) : { lead: '', body: '', tail: '' };
   const rendered = stripBlockquote(parts.body);

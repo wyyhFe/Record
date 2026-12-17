@@ -26,7 +26,7 @@ apps/web (H5, 13000)
   ▼
 apps/agent (FastAPI, 18100, 前缀 /agent)
   ├─ deps.get_account_id          # JWT HS256 自验签（与 Java 同一把 APP_JWT_SECRET）
-  ├─ ai/router.py                 # /ai/chat/stream、/ai/rewrite/stream、/ai/tags/suggest、会话 CRUD
+  ├─ ai/router.py                 # /ai/chat/stream、/ai/tags/suggest、会话 CRUD
   │    └─ _stream_with_resolve    # 解析期异常也转 SSE error 帧，保持流式契约
   ├─ ai/provider_registry.py      # 30s 进程内缓存；user rows 优先，system rows 兜底；DB 唯一事实源
   ├─ ai/service.py stream_chat

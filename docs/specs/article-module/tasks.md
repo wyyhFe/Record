@@ -5,7 +5,7 @@ status: Draft
 owner: server
 created: 2026-12-12
 updated: 2026-12-13
-summary: 分批次落地文章模块；延期项（AI 润写、浏览量去重、评论点赞等）集中登记；日记互动迁移已完成。
+summary: 分批次落地文章模块；延期项（AI 草稿辅助、浏览量去重、评论点赞等）集中登记；日记互动迁移已完成。
 scope: [apps/server, apps/admin, apps/web]
 repos: [Record]
 batch: fix/article-module
@@ -52,7 +52,7 @@ related: [spec.md, design.md, ../ops/article-module.sql]
 
 ## 延期 TODO（本期不做，集中登记）
 
-- [ ] **AI 润写/草稿**：接 apps/agent 域（新场景），admin 编辑页内嵌 AI 面板；正文分析（字数/阅读时长）由 AI 或前端算，不入库。
+- [ ] **AI 草稿辅助**：接 apps/agent 域（新场景），admin 编辑页内嵌 AI 面板；正文分析（字数/阅读时长）由 AI 或前端算，不入库。
 - [ ] **浏览量按账号去重**：用户明确本期不动（简单 +1）；如需去重再建 `biz_article_view(article_id, account_id)` UK。
 - [x] **日记评论/点赞/标签迁移**（本期已完成）：`DiaryServiceImpl` 已切到 `CommentService`/`LikeService`/`TagRelService`（`target_type=DIARY`）；`biz_diary_comment`/`biz_diary_like`/`biz_diary_tag_rel` 的实体/mapper 已删；存量库经 `docs/ops/article-module.sql` 迁数据后 `DROP`。
 - [ ] **评论点赞**：`biz_comment.like_count` 已预留，后续加 `biz_comment_like` 实现。

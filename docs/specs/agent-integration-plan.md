@@ -25,7 +25,7 @@ apps/agent (FastAPI 18100, uv + pydantic-settings)
    ├─ app/ai/provider_registry.py / provider_service.py  # 供应商路由（is_default 优先）
    ├─ app/ai/conversation_store.py  # Redis 会话历史
    ├─ app/ai/call_log.py       # 调用日志（雪花 id: app/common/id_gen.py）
-   ├─ app/ai/prompts/          # system.md / rewrite/ / tag-suggest/
+   ├─ app/ai/prompts/          # system.md / tag-suggest/
    └─ INTERNAL_TOKEN           # agent → Java 内部接口鉴权
    ▼
 apps/server (Java SpringBoot 18080, MyBatis-Plus, Flyway V1 单基线)
@@ -81,12 +81,11 @@ SSE 帧扩展（新增两种，前端加渲染）：
 
 ### 三、内容创作辅助
 
-| #   | 场景          | 说明                           | Phase |
-| --- | ------------- | ------------------------------ | ----- |
-| 10  | 日记润写升级  | agent 化：带最近日记风格上下文 | B4    |
-| 11  | 照片配文      | 视觉模型→日记段落/文案         | B6    |
-| 12  | 生活周报/月报 | 全模块数据→图文报告            | B6    |
-| 13  | 那年今日导语  | 怀旧文案生成                   | B6    |
+| #   | 场景          | 说明                   | Phase |
+| --- | ------------- | ---------------------- | ----- |
+| 11  | 照片配文      | 视觉模型→日记段落/文案 | B6    |
+| 12  | 生活周报/月报 | 全模块数据→图文报告    | B6    |
+| 13  | 那年今日导语  | 怀旧文案生成           | B6    |
 
 ### 四、整理与洞察
 

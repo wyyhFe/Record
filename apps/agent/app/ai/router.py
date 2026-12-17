@@ -20,7 +20,6 @@ from app.ai.gateway import get_gateway
 from app.ai.provider_registry import get_registry
 from app.ai.schemas import (
     AiChatRequest,
-    AiRewriteRequest,
     CreateConversationRequest,
     RenameConversationRequest,
     TagSuggestRequest,
@@ -116,7 +115,7 @@ def rename_conversation(
     )
 
 
-# ── 流式聊天 / 润写 ──
+# ── 流式聊天 ──
 @router.post("/chat/stream")
 def chat_stream(account_id: AccountId, req: AiChatRequest) -> StreamingResponse:
     conversation_id = ConversationStore.normalize_conversation_id(req.conversation_id)
@@ -129,16 +128,6 @@ def chat_stream(account_id: AccountId, req: AiChatRequest) -> StreamingResponse:
 
     return _stream_with_resolve(account_id, resolve, build_gen)
 
-
-@router.post("/rewrite/stream")
-def rewrite_stream(account_id: AccountId, req: AiRewriteRequest) -> StreamingResponse:
-    def resolve() -> tuple[Any, Any]:
-        return service.resolve_for_request(get_registry(), get_gateway(), account_id, req.provider_id, req.model)
-
-    def build_gen(provider: Any, model: Any) -> Iterator[str]:
-        return service.stream_rewrite(account_id, provider, model, req.text, req.mode or "polish", req.model)
-
-    return _stream_with_resolve(account_id, resolve, build_gen)
 
 
 # ── AI 推荐标签 ──

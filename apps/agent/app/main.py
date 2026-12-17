@@ -54,7 +54,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="lifeRecord AI Agent",
     version=__version__,
-    description="AI 域服务：聊天 / 润写 / RAG / Provider 管理 / 导入 agent",
+    description="AI 域服务：聊天 / RAG / Provider 管理 / 导入 agent",
     # 文档也挂在前缀下，避免与业务路由混淆
     docs_url=f"{settings.api_prefix}/docs",
     redoc_url=None,

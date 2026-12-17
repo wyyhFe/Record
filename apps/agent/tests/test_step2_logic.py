@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from app.ai import crypto, service
 from app.ai import prompts_loader as pl
 from app.ai.conversation_store import ConversationStore
-from app.ai.schemas import AiChatRequest, AiRewriteRequest
+from app.ai.schemas import AiChatRequest
 from app.common.response import BusinessException, ErrorCode
 from app.config import settings
 
@@ -77,22 +77,9 @@ def test_describe_stream_error_truncates() -> None:
 
 
 # ── 提示词 ──
-def test_normalize_rewrite_mode_defaults() -> None:
-    assert pl.normalize_rewrite_mode(None) == "polish"
-    assert pl.normalize_rewrite_mode("garbage") == "polish"
-    assert pl.normalize_rewrite_mode("Expand") == "expand"
-
-
-def test_build_rewrite_prompt_contains_text() -> None:
-    prompt = pl.build_rewrite_prompt("原文内容", "polish")
-    assert "原文内容" in prompt
-    assert "【润写要求】" in prompt
-
-
 def test_system_prompts_loaded() -> None:
     # 提示词文件随包分发，读取非空
     assert pl.get_chat_system_prompt().strip()
-    assert pl.get_rewrite_system_prompt().strip()
 
 
 # ── DTO ──
@@ -106,11 +93,6 @@ def test_chat_request_alias_and_default() -> None:
 def test_chat_request_rejects_empty_message() -> None:
     with pytest.raises(ValidationError):
         AiChatRequest.model_validate({"message": ""})
-
-
-def test_rewrite_request_max_length() -> None:
-    with pytest.raises(ValidationError):
-        AiRewriteRequest.model_validate({"text": "x" * 5001})
 
 
 # ── 会话 ID 规范化 ──

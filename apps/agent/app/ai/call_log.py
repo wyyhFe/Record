@@ -18,7 +18,6 @@ from app.common.id_gen import next_id
 logger = logging.getLogger("record.ai.calllog")
 
 _SCENE_CHAT_STREAM = "CHAT_STREAM"
-_SCENE_DIARY_REWRITE = "DIARY_REWRITE"
 _SCENE_LIFE_REPORT = "LIFE_REPORT"
 _SCENE_TAG_SUGGEST = "TAG_SUGGEST"
 # Batch 2：LangGraph agent 工具调用（scene=AGENT_TOOL）。
@@ -87,29 +86,6 @@ def save_chat_call_log(
         provider=provider_tag,
         model=model,
         conversation_id=conversation_id,
-        success=success,
-        duration_ms=duration_ms,
-        error_message=error_message,
-    )
-
-
-def save_rewrite_call_log(
-    session_factory: Callable[[], Any],
-    *,
-    user_id: int,
-    provider_tag: str,
-    model: str | None,
-    success: bool,
-    duration_ms: int | None,
-    error_message: str | None,
-) -> None:
-    _insert(
-        session_factory,
-        account_id=user_id,
-        scene=_SCENE_DIARY_REWRITE,
-        provider=provider_tag,
-        model=model,
-        conversation_id=None,
         success=success,
         duration_ms=duration_ms,
         error_message=error_message,

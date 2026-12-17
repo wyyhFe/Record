@@ -3,7 +3,6 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import { useRoute, useRouter } from 'vue-router'
 
-import { streamAiRewrite } from '@/api/ai'
 import { createDiary, fetchDiaryDetail, updateDiary } from '@/api/diary'
 import { reverseGeocode } from '@/api/location'
 import { ApiError } from '@/api/request'
@@ -41,11 +40,8 @@ const showDatePicker = ref(false)
 const showWeatherPicker = ref(false)
 const showMoodPicker = ref(false)
 const showTagPicker = ref(false)
-const rewriting = ref(false)
-let rewriteController: { close(): void } | null = null
-let rewriteOriginal = ''
 
-/** 正文编辑/预览双态：AI 润写输出 markdown，textarea 显示裸符号，预览态用 AiMarkdown 渲染 */
+/** 正文编辑/预览双态：作者可手写 markdown，textarea 显示裸符号，预览态用 AiMarkdown 渲染 */
 const previewMode = ref(false)
 
 function toggleContentMode(): void {
@@ -166,44 +162,6 @@ async function onLocate(): Promise<void> {
   }
 }
 
-/** AI 润写：调后端流式接口，逐字替换正文；流式期间切预览态实时渲染 markdown */
-function onAiRewrite(): void {
-  const original = content.value.trim()
-  if (!original) {
-    showFailToast('先写点内容再润写')
-    return
-  }
-  rewriteOriginal = original
-  rewriting.value = true
-  content.value = ''
-  previewMode.value = true
-  rewriteController = streamAiRewrite({
-    text: original,
-    onMessage(chunk) {
-      content.value += chunk
-    },
-    onDone() {
-      rewriting.value = false
-      rewriteOriginal = ''
-      showSuccessToast('润写完成')
-    },
-    onError(message) {
-      rewriting.value = false
-      content.value = rewriteOriginal
-      rewriteOriginal = ''
-      showFailToast(message)
-    }
-  })
-}
-
-function onStopRewrite(): void {
-  rewriteController?.close()
-  rewriteController = null
-  rewriting.value = false
-  content.value = rewriteOriginal || content.value
-  rewriteOriginal = ''
-}
-
 async function onSubmit(): Promise<void> {
   if (content.value.trim().length === 0) {
     showFailToast('日记内容不能为空')
@@ -320,7 +278,7 @@ async function applyAiDraftPrefill(): Promise<void> {
     </AppNavbar>
 
     <div class="mt-3">
-      <!-- 正文卡：标题 + 谁可以看 + 内容 + AI 润写 -->
+      <!-- 正文卡：标题 + 谁可以看 + 内容 -->
       <div class="content-card">
         <div class="title-row">
           <input
@@ -367,19 +325,9 @@ async function applyAiDraftPrefill(): Promise<void> {
           <button
             type="button"
             class="mode-btn"
-            :disabled="rewriting"
             @click="toggleContentMode"
           >
             {{ previewMode ? '✏️ 编辑' : '👁️ 预览' }}
-          </button>
-          <button
-            type="button"
-            class="rewrite-btn"
-            :disabled="rewriting"
-            @click="rewriting ? onStopRewrite() : onAiRewrite()"
-          >
-            <span class="rewrite-ic">✨</span>
-            {{ rewriting ? '停止' : 'AI 润写' }}
           </button>
         </div>
       </div>
@@ -631,29 +579,6 @@ async function applyAiDraftPrefill(): Promise<void> {
   opacity: 0.5;
 }
 
-.rewrite-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 9px 14px;
-  margin-left: auto;
-  font-size: 13px;
-  font-weight: 600;
-  color: #fff;
-  background: var(--color-primary);
-  border: none;
-  border-radius: 18px;
-  box-shadow: 0 4px 12px rgb(79 70 229 / 40%);
-  cursor: pointer;
-}
-
-.rewrite-btn:disabled {
-  opacity: 0.7;
-}
-
-.rewrite-ic {
-  font-size: 14px;
-}
 
 .meta-row {
   display: flex;

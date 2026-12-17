@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from app.ai.provider_schemas import AiProviderSaveRequest, AiProviderTestRequest
-from app.ai.provider_service import AiProviderService
-from app.common.response import BusinessException
+from app.ai.providers.schemas import AiProviderSaveRequest, AiProviderTestRequest
+from app.ai.providers.service import AiProviderService
+from app.core.common.response import BusinessException
 
 
 def test_save_request_accepts_camel_case():

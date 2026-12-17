@@ -22,9 +22,9 @@ from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
-from app.ai.provider_registry import ResolvedAiProvider
-from app.common.response import BusinessException, ErrorCode
-from app.config import settings
+from app.ai.providers.registry import ResolvedAiProvider
+from app.core.common.response import BusinessException, ErrorCode
+from app.core.config import settings
 
 logger = logging.getLogger("record.ai.model_factory")
 

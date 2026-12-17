@@ -75,7 +75,7 @@ def _load_prompt(path: Path, default: str) -> str:
 def get_chat_system_prompt() -> str:
     """chat 系统提示词 = 业务规则（system.md）+ 内容排版规范（style-spec.md）。
 
-    排版规范原文见 app/ai/prompts/style-spec.md，作为附录拼在业务规则后，
+    排版规范原文见 app/ai/chat/prompts/style-spec.md，作为附录拼在业务规则后，
     让每次对话生成都遵循统一的 Markdown 排版/语气/事实约束。
     """
     base = _load_prompt(SYSTEM_PROMPT_PATH, DEFAULT_SYSTEM_PROMPT)

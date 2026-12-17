@@ -13,7 +13,7 @@ from typing import Any
 
 from sqlalchemy import text
 
-from app.common.id_gen import next_id
+from app.core.common.id_gen import next_id
 
 logger = logging.getLogger("record.ai.calllog")
 

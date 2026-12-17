@@ -37,6 +37,6 @@ class TagSuggestRequest(BaseModel):
 
 
 def ok(data: Any = None) -> dict[str, Any]:
-    from app.common.response import ApiResponse
+    from app.core.common.response import ApiResponse
 
     return ApiResponse.success(data)

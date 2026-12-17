@@ -10,14 +10,14 @@ from typing import Any
 
 from fastapi import APIRouter
 
-from app.ai.provider_schemas import (
+from app.ai.providers.schemas import (
     AiProviderModelsRequest,
     AiProviderSaveRequest,
     AiProviderTestRequest,
 )
-from app.ai.provider_service import get_provider_service
-from app.common.response import ApiResponse
-from app.deps import AdminId
+from app.ai.providers.service import get_provider_service
+from app.core.common.response import ApiResponse
+from app.core.deps import AdminId
 
 router = APIRouter(prefix="/ai/admin/providers", tags=["AI 系统供应商（admin）"])
 

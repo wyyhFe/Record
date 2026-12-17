@@ -11,7 +11,7 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
-from app.config import settings
+from app.core.config import settings
 
 config = context.config
 

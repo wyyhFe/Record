@@ -10,10 +10,10 @@ from typing import Any
 
 from fastapi import APIRouter, Query
 
-from app.ai.life_report_schemas import LifeReportRequest
-from app.ai.life_report_service import get_life_report_service
-from app.common.response import ApiResponse
-from app.deps import AccountId
+from app.ai.life_report.schemas import LifeReportRequest
+from app.ai.life_report.service import get_life_report_service
+from app.core.common.response import ApiResponse
+from app.core.deps import AccountId
 
 router = APIRouter(prefix="/ai", tags=["ai-life-report"])
 

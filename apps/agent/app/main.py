@@ -14,17 +14,17 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.ai import service
-from app.ai.admin_provider_router import router as admin_provider_router
-from app.ai.conversation_store import init_store
-from app.ai.life_report_router import router as life_report_router
-from app.ai.life_report_service import init_life_report_service
-from app.ai.provider_registry import init_registry
-from app.ai.provider_service import init_provider_service
-from app.ai.report_client import init_report_client
+from app.ai.chat.conversation_store import init_store
+from app.ai.life_report.report_client import init_report_client
+from app.ai.life_report.router import router as life_report_router
+from app.ai.life_report.service import init_life_report_service
+from app.ai.providers.admin_router import router as admin_provider_router
+from app.ai.providers.registry import init_registry
+from app.ai.providers.service import init_provider_service
 from app.ai.router import router as ai_router
-from app.common.response import register_exception_handlers
-from app.config import settings
-from app.db import SessionLocal
+from app.core.common.response import register_exception_handlers
+from app.core.config import settings
+from app.core.db import SessionLocal
 from app.knowledge.router import router as knowledge_router
 from app.knowledge.service import init_knowledge_service
 

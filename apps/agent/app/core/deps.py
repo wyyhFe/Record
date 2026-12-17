@@ -15,8 +15,8 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.db import get_db
-from app.security.jwt import JwtError, parse_token
+from app.core.db import get_db
+from app.core.security.jwt import JwtError, parse_token
 
 CREDENTIALS_EXCEPTION = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED,

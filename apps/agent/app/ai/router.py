@@ -15,16 +15,16 @@ from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
 from app.ai import service
-from app.ai.conversation_store import ConversationStore
-from app.ai.provider_registry import get_registry
+from app.ai.chat.conversation_store import ConversationStore
+from app.ai.providers.registry import get_registry
 from app.ai.schemas import (
     AiChatRequest,
     CreateConversationRequest,
     RenameConversationRequest,
     TagSuggestRequest,
 )
-from app.common.response import ApiResponse, BusinessException, ErrorCode
-from app.deps import AccountId
+from app.core.common.response import ApiResponse, BusinessException, ErrorCode
+from app.core.deps import AccountId
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 

@@ -15,12 +15,13 @@ import time
 from collections.abc import Iterator
 from typing import Any
 
-from app.ai import call_log as call_log_mod
-from app.ai import model_factory, prompts_loader
-from app.ai.conversation_store import get_store
-from app.ai.provider_registry import AiProviderRegistry, ResolvedAiProvider
-from app.common.response import BusinessException, ErrorCode
-from app.config import settings
+from app.ai.chat import call_log as call_log_mod
+from app.ai.chat import prompts_loader
+from app.ai.chat.conversation_store import get_store
+from app.ai.providers import model_factory
+from app.ai.providers.registry import AiProviderRegistry, ResolvedAiProvider
+from app.core.common.response import BusinessException, ErrorCode
+from app.core.config import settings
 
 logger = logging.getLogger("record.ai.service")
 

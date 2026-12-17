@@ -10,12 +10,13 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pydantic import ValidationError
 
-from app.ai import crypto, service
-from app.ai import prompts_loader as pl
-from app.ai.conversation_store import ConversationStore
+from app.ai import service
+from app.ai.chat import prompts_loader as pl
+from app.ai.chat.conversation_store import ConversationStore
+from app.ai.providers import crypto
 from app.ai.schemas import AiChatRequest
-from app.common.response import BusinessException, ErrorCode
-from app.config import settings
+from app.core.common.response import BusinessException, ErrorCode
+from app.core.config import settings
 
 KEK = "unit-test-kek"
 

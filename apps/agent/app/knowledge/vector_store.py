@@ -17,8 +17,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from app.common.response import BusinessException, ErrorCode
-from app.config import settings
+from app.core.common.response import BusinessException, ErrorCode
+from app.core.config import settings
 
 logger = logging.getLogger("record.ai.vector")
 

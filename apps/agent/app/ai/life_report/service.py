@@ -17,16 +17,17 @@ from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from app.ai import call_log, model_factory
-from app.ai.life_report_schemas import (
+from app.ai.chat import call_log
+from app.ai.chat.prompts_loader import PROMPTS_DIR
+from app.ai.life_report.report_client import ReportClient, ReportData
+from app.ai.life_report.schemas import (
     LifeReportHistoryItem,
     LifeReportRequest,
     LifeReportResponse,
 )
-from app.ai.prompts_loader import PROMPTS_DIR
-from app.ai.provider_registry import AiProviderRegistry, ResolvedAiProvider
-from app.ai.report_client import ReportClient, ReportData
-from app.common.response import BusinessException, ErrorCode
+from app.ai.providers import model_factory
+from app.ai.providers.registry import AiProviderRegistry, ResolvedAiProvider
+from app.core.common.response import BusinessException, ErrorCode
 
 logger = logging.getLogger("record.ai.report")
 
@@ -255,7 +256,7 @@ class LifeReportService:
     def _insert_record(self, user_id: int, output: LifeReportResponse) -> str:
         from sqlalchemy import text
 
-        from app.common.id_gen import next_id
+        from app.core.common.id_gen import next_id
 
         record_id = next_id()
         sql = text(

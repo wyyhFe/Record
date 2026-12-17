@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from app.deps import _is_admin
+from app.core.deps import _is_admin
 
 
 class _FakeResult:

@@ -23,9 +23,9 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
 
-from app.ai.call_log import save_agent_tool_call_log
-from app.ai.report_client import get_report_client
-from app.common.response import BusinessException
+from app.ai.chat.call_log import save_agent_tool_call_log
+from app.ai.life_report.report_client import get_report_client
+from app.core.common.response import BusinessException
 
 logger = logging.getLogger("record.ai.graph.tools")
 

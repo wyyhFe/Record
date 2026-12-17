@@ -14,14 +14,14 @@ from typing import Any
 
 from sqlalchemy import text
 
-from app.ai import crypto, model_factory
-from app.ai.provider_registry import (
+from app.ai.providers import crypto, model_factory
+from app.ai.providers.registry import (
     DEFAULT_PROTOCOL,
     SCOPE_SYSTEM,
     AiProviderRegistry,
     ResolvedAiProvider,
 )
-from app.ai.provider_schemas import (
+from app.ai.providers.schemas import (
     AiModelOptionVO,
     AiModelSpecOut,
     AiProviderModelsRequest,
@@ -30,7 +30,7 @@ from app.ai.provider_schemas import (
     AiProviderTestVO,
     AiProviderVO,
 )
-from app.common.response import BusinessException, ErrorCode
+from app.core.common.response import BusinessException, ErrorCode
 
 logger = logging.getLogger("record.ai.provider")
 

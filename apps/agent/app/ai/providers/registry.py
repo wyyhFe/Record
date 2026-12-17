@@ -15,8 +15,8 @@ from typing import Any
 
 from sqlalchemy import text
 
-from app.ai import crypto
-from app.common.response import BusinessException, ErrorCode
+from app.ai.providers import crypto
+from app.core.common.response import BusinessException, ErrorCode
 
 logger = logging.getLogger("record.ai.registry")
 

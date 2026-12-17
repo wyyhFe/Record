@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from app.ai.life_report_schemas import LifeReportRequest
-from app.ai.life_report_service import LifeReportService
-from app.ai.report_client import CheckinStat, DiarySummary, MemorialUpcoming, ReportData
+from app.ai.life_report.report_client import CheckinStat, DiarySummary, MemorialUpcoming, ReportData
+from app.ai.life_report.schemas import LifeReportRequest
+from app.ai.life_report.service import LifeReportService
 
 
 def _service() -> LifeReportService:
@@ -35,7 +35,7 @@ def test_resolve_window_month_is_last_full_month() -> None:
 def test_resolve_window_custom_requires_both_dates() -> None:
     import pytest
 
-    from app.common.response import BusinessException
+    from app.core.common.response import BusinessException
 
     service = _service()
     with pytest.raises(BusinessException):

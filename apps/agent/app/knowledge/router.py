@@ -7,9 +7,9 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Form, Query, UploadFile
 from sqlalchemy.orm import Session
 
-from app.common.response import ApiResponse
-from app.db import get_db
-from app.deps import AccountId
+from app.core.common.response import ApiResponse
+from app.core.db import get_db
+from app.core.deps import AccountId
 from app.knowledge import schemas
 from app.knowledge.service import get_knowledge_service
 

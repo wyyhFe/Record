@@ -17,7 +17,7 @@ from typing import Any
 
 import redis
 
-from app.config import settings
+from app.core.config import settings
 
 logger = logging.getLogger("record.ai.conversation")
 

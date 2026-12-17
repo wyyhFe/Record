@@ -8,8 +8,8 @@ import jwt
 from fastapi import Depends
 from fastapi.testclient import TestClient
 
-from app.config import settings
-from app.deps import get_account_id
+from app.core.config import settings
+from app.core.deps import get_account_id
 from app.main import app
 
 

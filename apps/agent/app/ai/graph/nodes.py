@@ -1,6 +1,6 @@
 """聊天图节点 —— chatbot + tool（Batch 1 骨架，Batch 2 按接缝说明接入工具层）。
 
-模型层：统一经 app.ai.model_factory 构造 ChatOpenAI / ChatAnthropic（OpenAI 兼容与 Anthropic 都走 LangChain）。
+模型层：统一经 providers.model_factory 构造 ChatOpenAI / ChatAnthropic，双协议均走 LangChain。
 
 流式：节点返回的 AIMessage 由 builder 层以 stream_mode="messages" 订阅，
 service.stream_chat 负责把增量桥接成 SSE message/reasoning 帧。
@@ -24,7 +24,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.config import get_stream_writer
 
 from app.ai.graph.state import GraphState
-from app.ai.model_factory import create_chat_model
+from app.ai.providers.model_factory import create_chat_model
 
 logger = logging.getLogger("record.ai.graph.nodes")
 

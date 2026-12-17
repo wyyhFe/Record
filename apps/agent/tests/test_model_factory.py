@@ -8,7 +8,7 @@ from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import AIMessageChunk
 from langchain_openai import ChatOpenAI
 
-from app.ai import model_factory as mf
+from app.ai.providers import model_factory as mf
 
 
 def _provider(protocol: str) -> SimpleNamespace:

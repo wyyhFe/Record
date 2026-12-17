@@ -110,7 +110,7 @@ class TestRegistry:
 
 class TestReadonlyTools:
     def test_query_diaries_filters_by_keyword(self, monkeypatch) -> None:
-        from app.ai.report_client import DiarySummary
+        from app.ai.life_report.report_client import DiarySummary
 
         class _Client:
             def fetch_diaries(self, user_id, start_date, end_date, limit=None):
@@ -126,7 +126,7 @@ class TestReadonlyTools:
         assert result.data["items"][0]["title"] == "去武汉"
 
     def test_query_checkins_and_memorials(self, monkeypatch) -> None:
-        from app.ai.report_client import CheckinStat, MemorialUpcoming
+        from app.ai.life_report.report_client import CheckinStat, MemorialUpcoming
 
         class _Client:
             def fetch_checkins(self, user_id, start_date, end_date):
@@ -142,7 +142,7 @@ class TestReadonlyTools:
         assert memorials.ok is True and memorials.data["items"][0]["daysUntil"] == 3
 
     def test_report_client_failure_is_ok_false(self, monkeypatch) -> None:
-        from app.common.response import BusinessException, ErrorCode
+        from app.core.common.response import BusinessException, ErrorCode
 
         class _FailClient:
             def fetch_diaries(self, *args, **kwargs):

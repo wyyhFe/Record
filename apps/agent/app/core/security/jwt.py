@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import jwt
 
-from app.config import settings
+from app.core.config import settings
 
 
 @dataclass(frozen=True)

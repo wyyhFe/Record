@@ -480,7 +480,7 @@ export interface StreamAiChatOptions {
   onMessage: (text: string) => void;
   /** 思考型模型的推理（reasoning）增量，可选 */
   onReasoning?: (text: string) => void;
-  /** 工具执行过程帧（B2 起：查账/意图解析等），可选 */
+  /** 工具执行过程帧（意图解析等），可选 */
   onToolFrame?: (frame: AiToolFrame) => void;
   /** 解析型工具结构化确认卡载荷（B3 两段式），可选 */
   onAiCard?: (frame: AiCardFrame) => void;

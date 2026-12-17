@@ -111,8 +111,8 @@ related: [spec.md, ../agent-integration-plan.md]
 
 ## 代码卫生（可随时做，不单独建分支）
 
-- [x] 死代码处置（2026-12-14，`chore/agent-cleanup`）：删除 `tools.sse_content_frame`（连带单测）与 `config.rag_embedding_dimension`；`call_log._SCENE_BILL_ANALYSIS` 改名 `_SCENE_LIFE_REPORT`（函数 `save_life_report_call_log`）；`gateway.chat_vision` 与 `_build_vision_payload` 一并删除——用户确认不做图片识别，`vision_model` 列随 `0005_merge_user_provider` 迁移下线，§2 P1「图片理解」取消
-- [x] 记账残留清理（2026-12-14）：admin `dashboard/index.vue` 的 `ledgerRows`/`dash-ledger*` 改名为 `statRows`/`dash-stat*`；纠正 `UserMergeServiceImpl` 关于 `biz_user_tag` 唯一键的过期注释（基线实际为 `(account_id, module_type, name)`）
+- [x] 死代码处置（2026-12-14，`chore/agent-cleanup`）：删除 `tools.sse_content_frame`（连带单测）与 `config.rag_embedding_dimension`；旧场景常量改名为 `_SCENE_LIFE_REPORT`（函数 `save_life_report_call_log`）；`gateway.chat_vision` 与 `_build_vision_payload` 一并删除——用户确认不做图片识别，`vision_model` 列随 `0005_merge_user_provider` 迁移下线，§2 P1「图片理解」取消
+- [x] 已下线功能残留清理（2026-12-14）：admin `dashboard/index.vue` 的 `statRows`/`dash-stat*` 命名统一；纠正 `UserMergeServiceImpl` 关于 `biz_user_tag` 唯一键的过期注释（基线实际为 `(account_id, module_type, name)`）
 - [x] 修正 `agent-integration-plan.md` §8 进度：Batch 2 标记为「部分失效，需重做」，并新增 §9 重做范围
 - [ ] 清理过期注释：各模块「对齐 Java AiServiceImpl / AiGateway」（Java 侧已无 AI 代码）—— 随阶段 0b 结构重排一并做
 

@@ -11,8 +11,7 @@ Flyway 侧保留原历史脚本不动（避免老库校验和/缺失脚本告警
 基线有而本文件缺的列/索引属 bug，必须补齐（见 0004_align_baseline 的由来）。
 
 已知取舍：
-- 本迁移曾建 `biz_ai_bill_analysis_record`（记账功能遗留），随记账下线已移除建表；
-  老库里若仍存在该空表，按「生产库严禁 DROP」保留，不写 DROP TABLE。
+- 已下线业务遗留的空表不在本迁移中建表；老库里若仍存在，按「生产库严禁 DROP」保留，不写 DROP TABLE。
 
 Revision ID: 0001_agent_ai_tables
 Revises:

@@ -93,7 +93,6 @@ SSE 帧扩展（新增两种，前端加渲染）：
 | #   | 场景           | 说明                  | Phase |
 | --- | -------------- | --------------------- | ----- |
 | 14  | 标签治理       | 重复/孤儿标签合并建议 | B6    |
-| 15  | 消费预警       | 趋势分析→主动通知     | B6    |
 | 16  | 情绪趋势       | 日记情感曲线          | B6    |
 | 17  | 回收站清理建议 | 过期内容批量建议      | B6    |
 
@@ -286,7 +285,7 @@ class ToolResult:
 ## 8. 执行进度（每批完成后更新）
 
 - [x] Batch 1 LangGraph 骨架（fix/langgraph-b1@27abce4，已并 main）
-- [ ] Batch 2 工具层 —— **部分失效，需重做**。原交付 `fix/langgraph-b2@6b9087c`（main@1e68c35）含 `query_bill_summary` 查账工具，该工具随 `b603567`（记账功能下线）一起删除；现 `apps/agent/app/ai/graph/tools.py` 注册表只剩 Batch 3 的 `draft_diary`，**没有任何读取业务数据的只读工具**，本批验收标准（问"我上次去武汉写了什么"能查日记）已无法通过。重做范围见 §9。
+- [ ] Batch 2 工具层 —— **部分失效，需重做**。原交付 `fix/langgraph-b2@6b9087c`（main@1e68c35）含的旧业务查询工具随对应功能下线（`b603567`）一起删除；现 `apps/agent/app/ai/graph/tools.py` 注册表只剩 Batch 3 的 `draft_diary`，**没有任何读取业务数据的只读工具**，本批验收标准（问"我上次去武汉写了什么"能查日记）已无法通过。重做范围见 §9。
 - [x] Batch 3 写工具 + 确认（fix/langgraph-b3@b57be96，已并 main；确认卡组件+解析型工具已交付）
 - [ ] Batch 4 会话状态升级（等 B1 已合并 ✓，可开工）
 - [ ] Batch 5 A2A Server

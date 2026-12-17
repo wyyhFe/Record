@@ -9,7 +9,7 @@ service.stream_chat 负责把增量桥接成 SSE message/reasoning 帧。
 工具循环（Batch 2 接缝变更，契约 6.1.1/6.1.2）：
 - chatbot 节点拼 tools 数组用 graph.tools.function_schemas()（LLM 自主决定是否调工具）；
 - 模型返回 tool_calls 时条件边进 tool 节点：调 graph.tools.run_tool 执行并写 AGENT_TOOL 日志，
-  执行前后帧（sse_tool_call/sse_tool_result）作为字符串放 state.pending_tool_frames，
+  执行前后帧（sse_tool_call/sse_tool_result）通过 LangGraph custom stream 实时下发，
   由 service 桥接层按顺序透传给前端（帧已按契约单行 JSON 组装好）；
 - 工具结果以 ToolMessage 回灌消息流，下一轮 chatbot 拿到结果继续组织回答；
 - MAX_TOOL_ROUNDS 防死循环：超限时强制结束循环（不再绑定 tools），并记录 warning。
@@ -23,6 +23,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_openai import ChatOpenAI
+from langgraph.config import get_stream_writer
 
 from app.ai.graph.state import GraphState
 from app.config import settings
@@ -107,7 +108,7 @@ def chatbot(state: GraphState, config: RunnableConfig) -> dict[str, Any]:
 
 
 def should_continue(state: GraphState) -> str:
-    """条件边：模型要求调工具（且有未消费的待执行帧）→ tool；否则结束。"""
+    """条件边：模型要求调工具 → tool；否则结束。"""
     last = state["messages"][-1]
     if isinstance(last, AIMessage) and getattr(last, "tool_calls", None):
         return "tools"
@@ -117,8 +118,8 @@ def should_continue(state: GraphState) -> str:
 def tool(state: GraphState, config: RunnableConfig) -> dict[str, Any]:
     """工具执行节点（Batch 2 接缝新增）：执行 LLM 请求的每个 tool_call 并回灌 ToolMessage。
 
-    - 每个调用先 yield sse_tool_call 帧、执行后 yield sse_tool_result 帧（契约 6.1.1 一一配对），
-      帧字符串写入 state.pending_tool_frames，由 service 桥接层透传；
+    - 每个调用先通过 LangGraph custom stream 写 tool_call 帧、执行后写 tool_result 帧
+      （契约 6.1.1 一一配对）；custom 通道实时下发，不依赖节点返回后的状态更新，帧不进 state；
     - 执行走 graph.tools.run_tool 收口（未知工具/异常统一 ok=False），userId 取 state.account_id，
       conversation_id/session_factory 传日志上下文（AGENT_TOOL scene）。
     """
@@ -139,12 +140,13 @@ def tool(state: GraphState, config: RunnableConfig) -> dict[str, Any]:
     if not (isinstance(last, AIMessage) and getattr(last, "tool_calls", None)):
         return {}
 
-    frames: list[str] = []
+    writer = get_stream_writer()
     replies: list[ToolMessage] = []
     for call in last.tool_calls:
         name = call.get("name") or ""
         args = call.get("args") or {}
-        frames.append(sse_tool_call(name, args))
+        # 执行前立即下发 tool_call（custom 通道边执行边透传，前端才能显示「执行中」）
+        writer({"sse_frame": sse_tool_call(name, args)})
         result = run_tool(
             user_id,
             name,
@@ -152,11 +154,11 @@ def tool(state: GraphState, config: RunnableConfig) -> dict[str, Any]:
             conversation_id=conversation_id,
             session_factory=session_factory,
         )
-        frames.append(sse_tool_result(result))
+        writer({"sse_frame": sse_tool_result(result)})
         if name in PARSE_TOOL_NAMES and result.ok:
             # 解析型工具（B3 两段式）：结构化意图经 ai_card 帧下发，
             # 前端渲染确认卡，用户确认后走普通 REST 落库（agent 永不写库）
-            frames.append(sse_ai_card(name, result.data))
+            writer({"sse_frame": sse_ai_card(name, result.data)})
             # 日记正文不在这里注入 message：否则短正文会和模型说明粘成一条。
             # 模型按「空行 + ## 标题」输出，前端从第一个标题起拆成带左侧竖线的正文块。
             # 卡片数据确定性来自工具出参；正文复述靠模型容易走样（金额/日期写错、
@@ -173,7 +175,7 @@ def tool(state: GraphState, config: RunnableConfig) -> dict[str, Any]:
                 name=name,
             )
         )
-    return {"messages": replies, "pending_tool_frames": frames}
+    return {"messages": replies}
 
 
 def json_dumps(data: dict[str, Any]) -> str:

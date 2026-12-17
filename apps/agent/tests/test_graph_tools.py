@@ -99,5 +99,56 @@ class TestRegistry:
         assert schemas and schemas[0]["type"] == "function"
         assert schemas[0]["function"]["name"] == gt.DRAFT_DIARY
 
-    def test_only_diary_tool_remains(self) -> None:
-        assert {spec.name for spec in gt.all_tools()} == {gt.DRAFT_DIARY}
+    def test_readonly_tools_registered(self) -> None:
+        assert {spec.name for spec in gt.all_tools()} == {
+            gt.DRAFT_DIARY,
+            gt.QUERY_DIARIES,
+            gt.QUERY_CHECKINS,
+            gt.QUERY_MEMORIALS,
+        }
+
+
+class TestReadonlyTools:
+    def test_query_diaries_filters_by_keyword(self, monkeypatch) -> None:
+        from app.ai.report_client import DiarySummary
+
+        class _Client:
+            def fetch_diaries(self, user_id, start_date, end_date, limit=None):
+                return [
+                    DiarySummary("去武汉", "在东湖边散步", "2026-12-01", "开心", "晴"),
+                    DiarySummary("在家", "看书", "2026-12-02", None, None),
+                ]
+
+        monkeypatch.setattr(gt, "get_report_client", lambda: _Client())
+        result = gt.query_diaries(1, {"keyword": "武汉", "startDate": "2026-11-01", "endDate": "2026-12-15"})
+        assert result.ok is True
+        assert result.data["count"] == 1
+        assert result.data["items"][0]["title"] == "去武汉"
+
+    def test_query_checkins_and_memorials(self, monkeypatch) -> None:
+        from app.ai.report_client import CheckinStat, MemorialUpcoming
+
+        class _Client:
+            def fetch_checkins(self, user_id, start_date, end_date):
+                return [CheckinStat("背单词", 5, 7, 71.4)]
+
+            def fetch_memorials(self, user_id, days):
+                return [MemorialUpcoming("妈妈生日", "2026-12-20", 3)]
+
+        monkeypatch.setattr(gt, "get_report_client", lambda: _Client())
+        checkins = gt.query_checkins(1, {})
+        assert checkins.ok is True and checkins.data["items"][0]["taskName"] == "背单词"
+        memorials = gt.query_memorials(1, {"days": 7})
+        assert memorials.ok is True and memorials.data["items"][0]["daysUntil"] == 3
+
+    def test_report_client_failure_is_ok_false(self, monkeypatch) -> None:
+        from app.common.response import BusinessException, ErrorCode
+
+        class _FailClient:
+            def fetch_diaries(self, *args, **kwargs):
+                raise BusinessException(ErrorCode.SYSTEM_ERROR, "生活数据服务暂时不可用")
+
+        monkeypatch.setattr(gt, "get_report_client", lambda: _FailClient())
+        result = gt.run_tool(1, gt.QUERY_DIARIES, {})
+        assert result.ok is False
+        assert "生活数据服务暂时不可用" in result.summary

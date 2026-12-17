@@ -20,9 +20,12 @@ import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date, timedelta
 from typing import Any
 
 from app.ai.call_log import save_agent_tool_call_log
+from app.ai.report_client import get_report_client
+from app.common.response import BusinessException
 
 logger = logging.getLogger("record.ai.graph.tools")
 
@@ -282,8 +285,180 @@ DRAFT_DIARY_SPEC = ToolSpec(
     exec=draft_diary,
 )
 
+
+
+# ── 只读业务查询工具（Batch 2 重做）：经 report_client → Java internal 只读接口，不直连业务表 ──
+
+QUERY_DIARIES = "query_diaries"
+QUERY_CHECKINS = "query_checkins"
+QUERY_MEMORIALS = "query_memorials"
+
+_DEFAULT_DIARY_DAYS = 180
+_DEFAULT_CHECKIN_DAYS = 7
+_DEFAULT_MEMORIAL_DAYS = 30
+
+
+def _parse_iso_date(value: object) -> date | None:
+    if value is None or str(value).strip() == "":
+        return None
+    try:
+        return date.fromisoformat(str(value).strip())
+    except ValueError:
+        return None
+
+
+def _int_arg(args: dict[str, Any], key: str, default: int, low: int, high: int) -> int:
+    raw = args.get(key)
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return default
+    return max(low, min(high, value))
+
+
+def query_diaries(user_id: int, args: dict[str, Any]) -> ToolResult:
+    """按日期区间/关键字查日记摘要（只读，走 Java internal）。"""
+    today = date.today()
+    end = _parse_iso_date(args.get("endDate")) or today
+    start = _parse_iso_date(args.get("startDate")) or (end - timedelta(days=_DEFAULT_DIARY_DAYS))
+    if args.get("startDate") and _parse_iso_date(args.get("startDate")) is None:
+        return ToolResult(QUERY_DIARIES, False, "startDate 格式应为 YYYY-MM-DD", {})
+    if args.get("endDate") and _parse_iso_date(args.get("endDate")) is None:
+        return ToolResult(QUERY_DIARIES, False, "endDate 格式应为 YYYY-MM-DD", {})
+    if start > end:
+        return ToolResult(QUERY_DIARIES, False, "开始日期不能晚于结束日期", {})
+    limit = _int_arg(args, "limit", 20, 1, 50)
+    keyword = str(args.get("keyword") or "").strip()
+
+    rows = get_report_client().fetch_diaries(user_id, start, end, limit=300)
+    if keyword:
+        kw = keyword.lower()
+        rows = [
+            r
+            for r in rows
+            if kw
+            in " ".join(
+                part for part in (r.title, r.summary, r.mood, r.weather) if part
+            ).lower()
+        ]
+    items = [
+        {"title": r.title, "summary": r.summary, "date": r.record_date, "mood": r.mood}
+        for r in rows[:limit]
+    ]
+    summary = f"找到 {len(items)} 条日记" if items else "未找到匹配的日记"
+    return ToolResult(
+        QUERY_DIARIES,
+        True,
+        summary,
+        {
+            "keyword": keyword or None,
+            "startDate": start.isoformat(),
+            "endDate": end.isoformat(),
+            "count": len(items),
+            "items": items,
+        },
+    )
+
+
+def query_checkins(user_id: int, args: dict[str, Any]) -> ToolResult:
+    """按日期区间查打卡任务完成统计（只读，走 Java internal）。"""
+    today = date.today()
+    end = _parse_iso_date(args.get("endDate")) or today
+    start = _parse_iso_date(args.get("startDate")) or (end - timedelta(days=_DEFAULT_CHECKIN_DAYS))
+    if args.get("startDate") and _parse_iso_date(args.get("startDate")) is None:
+        return ToolResult(QUERY_CHECKINS, False, "startDate 格式应为 YYYY-MM-DD", {})
+    if args.get("endDate") and _parse_iso_date(args.get("endDate")) is None:
+        return ToolResult(QUERY_CHECKINS, False, "endDate 格式应为 YYYY-MM-DD", {})
+    if start > end:
+        return ToolResult(QUERY_CHECKINS, False, "开始日期不能晚于结束日期", {})
+
+    rows = get_report_client().fetch_checkins(user_id, start, end)
+    items = [
+        {
+            "taskName": r.task_name,
+            "completedDays": r.completed_days,
+            "totalDays": r.total_days,
+            "completionRate": r.completion_rate,
+        }
+        for r in rows
+    ]
+    summary = f"查询到 {len(items)} 个打卡任务"
+    return ToolResult(
+        QUERY_CHECKINS,
+        True,
+        summary,
+        {"startDate": start.isoformat(), "endDate": end.isoformat(), "count": len(items), "items": items},
+    )
+
+
+def query_memorials(user_id: int, args: dict[str, Any]) -> ToolResult:
+    """查未来 N 天内的纪念日（只读，走 Java internal）。"""
+    days = _int_arg(args, "days", _DEFAULT_MEMORIAL_DAYS, 1, 365)
+    rows = get_report_client().fetch_memorials(user_id, days)
+    items = [
+        {"title": r.title, "memorialDate": r.memorial_date, "daysUntil": r.days_until}
+        for r in rows
+    ]
+    summary = f"未来 {days} 天内有 {len(items)} 个纪念日"
+    return ToolResult(QUERY_MEMORIALS, True, summary, {"days": days, "count": len(items), "items": items})
+
+
+QUERY_DIARIES_SPEC = ToolSpec(
+    name=QUERY_DIARIES,
+    description=(
+        "按日期区间或关键字查询用户的日记摘要（只读）。适用于“我上次去武汉写了什么”"
+        "“最近写了哪些日记”等查询；返回标题、摘要、日期、心情，不返回全文。"
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "keyword": {"type": "string", "description": "可选关键字，匹配标题/摘要/心情/天气"},
+            "startDate": {"type": "string", "description": "开始日期 YYYY-MM-DD，可选"},
+            "endDate": {"type": "string", "description": "结束日期 YYYY-MM-DD，可选"},
+            "limit": {"type": "integer", "description": "最多返回条数，默认 20"},
+        },
+    },
+    exec=query_diaries,
+)
+
+QUERY_CHECKINS_SPEC = ToolSpec(
+    name=QUERY_CHECKINS,
+    description=(
+        "按日期区间查询用户各打卡任务的完成天数与完成率（只读）。"
+        "适用于“这周背单词坚持几天”“最近打卡情况怎么样”等查询。"
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "startDate": {"type": "string", "description": "开始日期 YYYY-MM-DD，默认 7 天前"},
+            "endDate": {"type": "string", "description": "结束日期 YYYY-MM-DD，默认今天"},
+        },
+    },
+    exec=query_checkins,
+)
+
+QUERY_MEMORIALS_SPEC = ToolSpec(
+    name=QUERY_MEMORIALS,
+    description=(
+        "查询未来 N 天内的纪念日及倒计时天数（只读）。适用于“爸妈生日还有多久”"
+        "“最近有什么纪念日”等查询。"
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "days": {"type": "integer", "description": "未来天数范围 1~365，默认 30"},
+        },
+    },
+    exec=query_memorials,
+)
+
 # 工具注册表
-_TOOLS: dict[str, ToolSpec] = {spec.name: spec for spec in (DRAFT_DIARY_SPEC,)}
+_TOOLS: dict[str, ToolSpec] = {
+    spec.name: spec
+    for spec in (DRAFT_DIARY_SPEC, QUERY_DIARIES_SPEC, QUERY_CHECKINS_SPEC, QUERY_MEMORIALS_SPEC)
+}
 
 # 此处工具名常量均已定义，回填解析型工具集合与卡种类映射（供 sse_ai_card / nodes.py 使用）
 PARSE_TOOL_NAMES = frozenset({DRAFT_DIARY})
@@ -352,6 +527,8 @@ def run_tool(
         safe_args = args if isinstance(args, dict) else {}
         try:
             result = spec.exec(user_id, safe_args)
+        except BusinessException as exc:
+            result = ToolResult(name=name, ok=False, summary=exc.message, data={})
         except Exception:  # noqa: BLE001 - 工具失败不穿透到图循环
             logger.exception("工具执行异常: %s", name)
             result = ToolResult(name=name, ok=False, summary="工具执行失败，请稍后重试", data={})

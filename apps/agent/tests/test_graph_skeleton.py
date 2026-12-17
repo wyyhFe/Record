@@ -187,3 +187,43 @@ def test_stream_chat_fallback_path_when_disabled(monkeypatch):
     )
     assert called["path"] == "gateway"
     assert "直连回答" in "".join(frames)
+
+
+def test_tool_frames_emit_via_custom_stream_in_order(monkeypatch):
+    """tool_call 必须在执行前写 custom 通道，tool_result/ai_card 在执行后写；不再用 state 暂存帧。"""
+    from langchain_core.messages import AIMessage, ToolMessage
+
+    import app.ai.graph.nodes as nodes
+    import app.ai.graph.tools as gt
+
+    events: list[str] = []
+
+    class _FakeToolModel:
+        def invoke(self, messages):
+            if any(isinstance(m, ToolMessage) for m in messages):
+                return AIMessage(content="已生成草稿")
+            return AIMessage(
+                content="",
+                tool_calls=[{"name": "draft_diary", "args": {"text": "和朋友爬山，累但开心"}, "id": "call_1"}],
+            )
+
+    monkeypatch.setattr(nodes, "build_chat_model", lambda provider, tools=None: _FakeToolModel())
+
+    def _fake_run_tool(*args, **kwargs):
+        events.append("run_tool")
+        data = {"title": "爬山", "body": "今天，和朋友爬山。"}
+        return gt.ToolResult(gt.DRAFT_DIARY, True, "已生成草稿《爬山》", data)
+
+    monkeypatch.setattr(gt, "run_tool", _fake_run_tool)
+    monkeypatch.setattr(gt, "save_agent_tool_call_log", lambda *a, **k: None)
+
+    graph = build_graph()
+    state = initial_state(1, "c1", "帮我记日记", None)
+    config = {"configurable": {"graph_provider": _FakeProvider(), "graph_session_factory": None}}
+    chunks = list(graph.stream(state, config=config, stream_mode="custom"))
+    kinds = [c["sse_frame"].split("\n", 1)[0].removeprefix("event: ") for c in chunks]
+    assert kinds == ["tool_call", "tool_result", "ai_card"]
+    assert events == ["run_tool"]
+
+    result = graph.invoke(state, config=config)
+    assert "pending_tool_frames" not in result

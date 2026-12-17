@@ -232,9 +232,12 @@ class ToolResult:
     data: dict            # 结构化结果，供 LLM 组织最终回答
 ```
 
-| 工具名        | 批次 | 类型 | 入参 schema                                         | 出参（ToolResult.data）                                |
-| ------------- | ---- | ---- | --------------------------------------------------- | ------------------------------------------------------ |
-| `draft_diary` | B3   | 解析 | `{text: str}`（用户口语，如"和朋友爬山，累但开心"） | `{title, body, suggestedTags?: [str], moodHint?: str}` |
+| 工具名            | 批次    | 类型 | 入参 schema                                         | 出参（ToolResult.data）                                                                      |
+| ----------------- | ------- | ---- | --------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `draft_diary`     | B3      | 解析 | `{text: str}`（用户口语，如"和朋友爬山，累但开心"） | `{title, body, suggestedTags?: [str], moodHint?: str}`                                       |
+| `query_diaries`   | B2 重做 | 只读 | `{keyword?, startDate?, endDate?, limit?}`          | `{keyword, startDate, endDate, count, items: [{title, summary, date, mood}]}`                |
+| `query_checkins`  | B2 重做 | 只读 | `{startDate?, endDate?}`                            | `{startDate, endDate, count, items: [{taskName, completedDays, totalDays, completionRate}]}` |
+| `query_memorials` | B2 重做 | 只读 | `{days?}`                                           | `{days, count, items: [{title, memorialDate, daysUntil}]}`                                   |
 
 实现依据：
 
@@ -284,7 +287,7 @@ class ToolResult:
 ## 8. 执行进度（每批完成后更新）
 
 - [x] Batch 1 LangGraph 骨架（fix/langgraph-b1@27abce4，已并 main）
-- [ ] Batch 2 工具层 —— **部分失效，需重做**。原交付 `fix/langgraph-b2@6b9087c`（main@1e68c35）含的旧业务查询工具随对应功能下线（`b603567`）一起删除；现 `apps/agent/app/ai/graph/tools.py` 注册表只剩 Batch 3 的 `draft_diary`，**没有任何读取业务数据的只读工具**，本批验收标准（问"我上次去武汉写了什么"能查日记）已无法通过。重做范围见 §9。
+- [x] Batch 2 工具层 —— 已重做：新增 `query_diaries` / `query_checkins` / `query_memorials` 只读工具（经 report_client）。原始说明：原交付 `fix/langgraph-b2@6b9087c`（main@1e68c35）含的旧业务查询工具随对应功能下线（`b603567`）一起删除；现 `apps/agent/app/ai/graph/tools.py` 注册表只剩 Batch 3 的 `draft_diary`，**没有任何读取业务数据的只读工具**，本批验收标准（问"我上次去武汉写了什么"能查日记）已无法通过。重做范围见 §9。
 - [x] Batch 3 写工具 + 确认（fix/langgraph-b3@b57be96，已并 main；确认卡组件+解析型工具已交付）
 - [ ] Batch 4 会话状态升级（等 B1 已合并 ✓，可开工）
 - [ ] Batch 5 A2A Server
@@ -294,11 +297,11 @@ class ToolResult:
 
 域分割要求：agent 不直连业务表，只走 `report_client` → Java internal 只读接口。现有 `apps/agent/app/ai/report_client.py` 已封装 `/internal/report/{diaries,checkins,memorials}` 三个端点，但只被周报服务使用，未进图工具注册表。
 
-- [ ] `graph/tools.py` 新增只读工具（统一 `ToolResult`、失败收口 `ok=False`）：
+- [x] `graph/tools.py` 新增只读工具（统一 `ToolResult`、失败收口 `ok=False`）：
   - `query_diaries`（关键字/日期区间，返回摘要+日期，不返回全文以免撑爆上下文）
   - `query_checkins`（任务名 + 完成率）
   - `query_memorials`（未来 N 天）
-- [ ] userId 由 `run_tool` 后端注入，模型不可指定
-- [ ] 工具出参走 `ToolMessage` 回灌；无需确认卡（纯只读）
-- [ ] 单测：工具注册表可见性、report_client 失败时 `ok=False` 不抛穿透
-- [ ] 更新 §6.1 契约节：新增只读工具名清单
+- [x] userId 由 `run_tool` 后端注入，模型不可指定
+- [x] 工具出参走 `ToolMessage` 回灌；无需确认卡（纯只读）
+- [x] 单测：工具注册表可见性、report_client 失败时 `ok=False` 不抛穿透
+- [x] 更新 §6.1 契约节：新增只读工具名清单

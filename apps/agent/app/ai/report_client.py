@@ -64,23 +64,35 @@ class ReportClient:
 
     def collect(self, user_id: int, start_date: date, end_date: date, memorial_days: int = 30) -> ReportData:
         """一次性拉齐三类数据；任一失败向上抛，由 service 决定是否降级。"""
-        diaries = self._get_list(
-            "/internal/report/diaries",
-            {"userId": user_id, "startDate": start_date.isoformat(), "endDate": end_date.isoformat()},
+        return ReportData(
+            diaries=self.fetch_diaries(user_id, start_date, end_date),
+            checkins=self.fetch_checkins(user_id, start_date, end_date),
+            memorials=self.fetch_memorials(user_id, memorial_days),
         )
-        checkins = self._get_list(
+
+    def fetch_diaries(
+        self, user_id: int, start_date: date, end_date: date, limit: int | None = None
+    ) -> list[DiarySummary]:
+        params: dict[str, str | int] = {
+            "userId": user_id,
+            "startDate": start_date.isoformat(),
+            "endDate": end_date.isoformat(),
+        }
+        if limit is not None:
+            params["limit"] = limit
+        rows = self._get_list("/internal/report/diaries", params)
+        return [_parse_diary(item) for item in rows]
+
+    def fetch_checkins(self, user_id: int, start_date: date, end_date: date) -> list[CheckinStat]:
+        rows = self._get_list(
             "/internal/report/checkins",
             {"userId": user_id, "startDate": start_date.isoformat(), "endDate": end_date.isoformat()},
         )
-        memorials = self._get_list(
-            "/internal/report/memorials",
-            {"userId": user_id, "days": memorial_days},
-        )
-        return ReportData(
-            diaries=[_parse_diary(item) for item in diaries],
-            checkins=[_parse_checkin(item) for item in checkins],
-            memorials=[_parse_memorial(item) for item in memorials],
-        )
+        return [_parse_checkin(item) for item in rows]
+
+    def fetch_memorials(self, user_id: int, days: int = 30) -> list[MemorialUpcoming]:
+        rows = self._get_list("/internal/report/memorials", {"userId": user_id, "days": days})
+        return [_parse_memorial(item) for item in rows]
 
     # ── HTTP ──
     def _get_list(self, path: str, params: dict[str, str | int]) -> list[dict[str, Any]]:

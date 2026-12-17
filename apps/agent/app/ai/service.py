@@ -213,9 +213,9 @@ def _stream_graph_frames(
       session_factory 经 configurable.graph_session_factory 注入 tool 节点写 AGENT_TOOL 日志。
     - system prompt 作为 SystemMessage 放进消息流头部；历史上下文拼在 user_prompt 里
       （与旧路径 _build_chat_prompt 的产物相同，保证多轮行为一致）。
-    - 双流模式（messages + updates）：messages 通道吐 AIMessageChunk 增量，
-      updates 通道在 tool 节点后吐 state 差量，从中取 pending_tool_frames 透传
-      （tool 帧按契约已单行组装，tool_call 在 tool_result 前，顺序保真）。
+    - 双流模式（messages + custom）：messages 通道吐 AIMessageChunk 增量；
+      custom 通道实时接收 tool 节点用 get_stream_writer 发出的 SSE 帧
+      （tool_call 在执行前写、tool_result 在执行后写，顺序与时机保真）。
     """
     from langchain_core.messages import AIMessageChunk, SystemMessage
     from langchain_core.runnables import RunnableConfig
@@ -237,13 +237,13 @@ def _stream_graph_frames(
             "graph_session_factory": session_factory,
         }
     }
-    for mode, payload in get_graph().stream(state, config=config, stream_mode=["messages", "updates"]):
+    for mode, payload in get_graph().stream(state, config=config, stream_mode=["messages", "custom"]):
         if mode == "messages" and isinstance(payload[0], AIMessageChunk):
             yield from _extract_graph_frame_kind(payload[0])
-        elif mode == "updates" and isinstance(payload, dict):
-            for node_output in payload.values():
-                for frame in node_output.get("pending_tool_frames") or []:
-                    yield _parse_tool_frame(frame)
+        elif mode == "custom" and isinstance(payload, dict):
+            frame = payload.get("sse_frame")
+            if isinstance(frame, str):
+                yield _parse_tool_frame(frame)
 
 
 def _parse_tool_frame(frame: str) -> tuple[str, str]:

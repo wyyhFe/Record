@@ -45,12 +45,11 @@ def _describe_stream_error(error: Exception) -> str:
 def resolve_for_request(
     registry: AiProviderRegistry,
     gateway: AiGateway,
-    account_id: int,
     provider_id: int | None,
     model: str | None,
 ) -> tuple[ResolvedAiProvider, str]:
-    """在进入 SSE 前解析 provider+model；未绑定/未配置时抛 JSON 错误。"""
-    provider = registry.resolve_chat_provider(account_id, provider_id)
+    """解析系统内置 provider+model；未绑定/未配置时抛业务异常。"""
+    provider = registry.resolve_chat_provider(provider_id)
     resolved_model = gateway.require_chat_model(provider, model)
     return provider, resolved_model
 

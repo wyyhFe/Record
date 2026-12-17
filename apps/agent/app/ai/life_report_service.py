@@ -66,7 +66,7 @@ class LifeReportService:
         provider: ResolvedAiProvider | None = None
         model: str | None = None
         try:
-            provider = self._registry.resolve_chat_provider(user_id, request.provider_id)
+            provider = self._registry.resolve_chat_provider(request.provider_id)
             model = self._gateway.require_chat_model(provider, request.model)
             reply = self._gateway.chat_text(
                 provider,

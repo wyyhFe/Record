@@ -1,9 +1,7 @@
-"""供应商管理 —— 用户级绑定 + 系统级内置（admin 维护），同表 biz_ai_provider。
+"""系统内置供应商管理（admin 维护，user_id=0），所有用户共享兜底。
 
-- 用户级（user_id > 0）：save/list/delete/set_default/list_models/test，按 user_id 归属。
-- 系统级（user_id = 0）：admin 专用 save_system/list_system/delete_system/set_system_default，
-  作为全局兜底；由 admin_provider_router（AdminId 守卫）暴露。
-写操作后统一 registry.invalidate 保证缓存一致性。
+由 admin_provider_router（AdminId 守卫）暴露 save_system/list_system/delete_system/
+set_system_default/test/list_models；写操作后统一 registry.invalidate 保证缓存一致性。
 """
 
 from __future__ import annotations
@@ -21,7 +19,6 @@ from app.ai.gateway import PROTOCOL_ANTHROPIC, AiGateway
 from app.ai.provider_registry import (
     DEFAULT_PROTOCOL,
     SCOPE_SYSTEM,
-    SCOPE_USER,
     AiProviderRegistry,
     ResolvedAiProvider,
 )
@@ -59,147 +56,8 @@ class AiProviderService:
         self._registry = registry
         self._gateway = gateway
 
-    # ── 列表（用户级 + 系统级）──
-    def list_providers(self, user_id: int) -> list[AiProviderVO]:
-        result: list[AiProviderVO] = []
-        for row in self._select_user_rows(user_id):
-            result.append(self._to_vo(row, SCOPE_USER))
-        for row in self._select_system_rows():
-            result.append(self._to_vo(row, SCOPE_SYSTEM))
-        return result
-
-    # ── 新建/编辑 ──
-    def save(self, user_id: int, request: AiProviderSaveRequest) -> AiProviderVO:
-        protocol = self._normalize_protocol(request.protocol)
-        is_create = request.id is None
-
-        if is_create:
-            if not (request.api_key and request.api_key.strip()):
-                raise BusinessException(ErrorCode.BAD_REQUEST, "API Key 不能为空")
-        else:
-            entity = self._select_user_row_by_id(request.id)
-            if entity is None or entity["user_id"] != user_id:
-                raise BusinessException(ErrorCode.NOT_FOUND, "绑定不存在")
-
-        self._ensure_name_unique(user_id, request.name, request.id)
-
-        now = time.strftime("%Y-%m-%d %H:%M:%S")
-        cipher = crypto.encrypt(request.api_key) if request.api_key and request.api_key.strip() else None
-        key_hint = crypto.hint(request.api_key) if request.api_key and request.api_key.strip() else None
-
-        if is_create:
-            existing = self._count_user_rows(user_id)
-            is_default = 1 if (existing == 0 or bool(request.is_default)) else 0
-            sql = text(
-                "INSERT INTO biz_ai_provider "
-                "(user_id, name, protocol, base_url, api_key_cipher, key_hint, chat_model, "
-                "embedding_model, embedding_dimensions, models_json, headers_json, is_default, "
-                "created_at, updated_at, created_by, updated_by) "
-                "VALUES (:uid, :name, :protocol, :base_url, :cipher, :hint, :chat, "
-                ":emb, :dims, :models, :headers, :is_default, :now, :now, :uid, :uid)"
-            )
-            params: dict[str, Any] = {
-                "uid": user_id,
-                "name": request.name.strip(),
-                "protocol": protocol,
-                "base_url": request.base_url.strip(),
-                "cipher": cipher,
-                "hint": key_hint,
-                "chat": self._trim_to_null(request.chat_model),
-                "emb": self._trim_to_null(request.embedding_model),
-                "dims": request.embedding_dimensions,
-                "models": self._to_json(request.models),
-                "headers": self._to_json(request.headers),
-                "is_default": is_default,
-                "now": now,
-            }
-            with self._session_factory() as session, session.begin():
-                cursor = session.execute(sql, params)
-                new_id = int(cursor.lastrowid)
-            self._clear_other_defaults(user_id, new_id) if is_default else None
-            self._registry.invalidate(user_id)
-            row = self._select_user_row_by_id(new_id)
-            if row is None:
-                raise BusinessException(ErrorCode.SYSTEM_ERROR, "绑定创建后读取失败")
-            return self._to_vo(row, SCOPE_USER)
-
-        # 编辑：apiKey 留空沿用旧 Key
-        sets: list[str] = [
-            "name=:name", "protocol=:protocol", "base_url=:base_url",
-            "chat_model=:chat", "embedding_model=:emb", "embedding_dimensions=:dims",
-            "models_json=:models", "headers_json=:headers", "updated_at=:now", "updated_by=:uid",
-        ]
-        params = {
-            "id": request.id,
-            "name": request.name.strip(),
-            "protocol": protocol,
-            "base_url": request.base_url.strip(),
-            "chat": self._trim_to_null(request.chat_model),
-            "emb": self._trim_to_null(request.embedding_model),
-            "dims": request.embedding_dimensions,
-            "models": self._to_json(request.models),
-            "headers": self._to_json(request.headers),
-            "now": now,
-            "uid": user_id,
-        }
-        if cipher is not None:
-            sets.append("api_key_cipher=:cipher")
-            sets.append("key_hint=:hint")
-            params["cipher"] = cipher
-            params["hint"] = key_hint
-        if request.is_default:
-            sets.append("is_default=1")
-        params["sets"] = None  # placeholder to keep ordering clear
-        update_sql = text(f"UPDATE biz_ai_provider SET {', '.join(sets)} WHERE id=:id AND user_id=:uid")
-        params.pop("sets", None)
-        # 非创建分支 id 必非空（is_create=False 已保证），显式断言帮 mypy 收窄
-        assert request.id is not None, "编辑分支 request.id 不能为空"
-        edit_id = int(request.id)
-        with self._session_factory() as session, session.begin():
-            session.execute(update_sql, params)
-        if request.is_default:
-            self._clear_other_defaults(user_id, edit_id)
-        self._registry.invalidate(user_id)
-        row = self._select_user_row_by_id(edit_id)
-        if row is None:
-            raise BusinessException(ErrorCode.SYSTEM_ERROR, "绑定更新后读取失败")
-        return self._to_vo(row, SCOPE_USER)
-
-    # ── 删除 ──
-    def delete(self, user_id: int, provider_id: int) -> None:
-        entity = self._select_user_row_by_id(provider_id)
-        if entity is None or entity["user_id"] != user_id:
-            raise BusinessException(ErrorCode.NOT_FOUND, "绑定不存在")
-        with self._session_factory() as session, session.begin():
-            session.execute(
-                text("DELETE FROM biz_ai_provider WHERE id=:id AND user_id=:uid"),
-                {"id": provider_id, "uid": user_id},
-            )
-        if bool(entity.get("is_default")):
-            next_row = self._select_first_user_row(user_id)
-            if next_row is not None:
-                with self._session_factory() as session, session.begin():
-                    session.execute(
-                        text("UPDATE biz_ai_provider SET is_default=1 WHERE id=:id AND user_id=:uid"),
-                        {"id": next_row["id"], "uid": user_id},
-                    )
-        self._registry.invalidate(user_id)
-
-    # ── 设为默认 ──
-    def set_default(self, user_id: int, provider_id: int) -> None:
-        entity = self._select_user_row_by_id(provider_id)
-        if entity is None or entity["user_id"] != user_id:
-            raise BusinessException(ErrorCode.NOT_FOUND, "绑定不存在")
-        self._clear_other_defaults(user_id, provider_id)
-        with self._session_factory() as session, session.begin():
-            session.execute(
-                text("UPDATE biz_ai_provider SET is_default=1 WHERE id=:id AND user_id=:uid"),
-                {"id": provider_id, "uid": user_id},
-            )
-        self._registry.invalidate(user_id)
-
     # ── 连通性测试 ──
-    def test(self, user_id: int, request: AiProviderTestRequest) -> AiProviderTestVO:
+    def test(self, request: AiProviderTestRequest) -> AiProviderTestVO:
         start = time.monotonic()
 
         def fail(model: str | None, error: str) -> AiProviderTestVO:
@@ -210,7 +68,7 @@ class AiProviderService:
 
         provider: ResolvedAiProvider
         if request.provider_id is not None:
-            provider = self._registry.resolve_chat_provider(user_id, request.provider_id)
+            provider = self._registry.resolve_chat_provider(request.provider_id)
             model = provider.effective_chat_model(request.model)
             if not model:
                 return fail(None, "该绑定未配置默认聊天模型，请在表单中填写 model")
@@ -245,22 +103,16 @@ class AiProviderService:
             logger.info("供应商测试异常：%s", exc)
             return fail(model, exc.__class__.__name__)
 
-    # ── 拉取厂商可用模型（用户级 + 系统级共用；草稿或已存均可）──
-    def list_models(self, user_id: int, request: AiProviderModelsRequest) -> list[AiModelOptionVO]:
-        """按协议调厂商 /models，返回可选模型下拉项。provider_id 传则用已存配置，否则用草稿。
-
-        user_id：用户级已存 provider 的归属（系统级/草稿忽略此值）。
-        """
-        provider = self._resolve_for_models(user_id, request)
+    # ── 拉取厂商可用模型（草稿或已存均可）──
+    def list_models(self, request: AiProviderModelsRequest) -> list[AiModelOptionVO]:
+        """按协议调厂商 /models，返回可选模型下拉项。provider_id 传则用已存配置，否则用草稿。"""
+        provider = self._resolve_for_models(request)
         options = self._gateway.list_models(provider)
         return [AiModelOptionVO(id=opt["id"], name=opt["name"]) for opt in options]
 
-    def _resolve_for_models(
-        self, user_id: int, request: AiProviderModelsRequest
-    ) -> ResolvedAiProvider:
+    def _resolve_for_models(self, request: AiProviderModelsRequest) -> ResolvedAiProvider:
         if request.provider_id is not None:
-            # 先按用户级找，再回落系统级（与 registry 解析优先级一致）
-            for row in self._registry.resolve_all_for_owner(user_id):
+            for row in self._registry.resolve_all():
                 if row.id == request.provider_id:
                     return row
             raise BusinessException(ErrorCode.NOT_FOUND, "模型供应商不存在或不可用")
@@ -279,7 +131,7 @@ class AiProviderService:
 
     # ── 系统级内置供应商（admin 维护，全局兜底）──
     def list_system(self) -> list[AiProviderVO]:
-        return [self._to_vo(row, SCOPE_SYSTEM) for row in self._select_system_rows()]
+        return [self._to_vo(row) for row in self._select_system_rows()]
 
     def save_system(self, request: AiProviderSaveRequest) -> AiProviderVO:
         protocol = self._normalize_protocol(request.protocol)
@@ -339,7 +191,7 @@ class AiProviderService:
         row = self._select_system_row_by_id(new_id)
         if row is None:
             raise BusinessException(ErrorCode.SYSTEM_ERROR, "系统供应商保存后读取失败")
-        return self._to_vo(row, SCOPE_SYSTEM)
+        return self._to_vo(row)
 
     def delete_system(self, provider_id: int) -> None:
         entity = self._select_system_row_by_id(provider_id)
@@ -394,66 +246,18 @@ class AiProviderService:
             return dict(row) if row else None
 
     # ── 内部查询 ──
-    def _select_user_rows(self, user_id: int) -> list[Row]:
-        sql = text(
-            "SELECT * FROM biz_ai_provider WHERE user_id=:uid AND enabled=1 "
-            "ORDER BY is_default DESC, id ASC"
-        )
-        with self._session_factory() as session:
-            return [dict(r) for r in session.execute(sql, {"uid": user_id}).mappings()]
-
     def _select_system_rows(self) -> list[Row]:
         sql = text("SELECT * FROM biz_ai_provider WHERE user_id=0 AND enabled=1 ORDER BY is_default DESC, id ASC")
         with self._session_factory() as session:
             return [dict(r) for r in session.execute(sql).mappings()]
 
-    def _select_user_row_by_id(self, provider_id: int | None) -> Row | None:
-        if provider_id is None:
-            return None
-        sql = text("SELECT * FROM biz_ai_provider WHERE id=:id AND user_id > 0")
-        with self._session_factory() as session:
-            row = session.execute(sql, {"id": provider_id}).mappings().first()
-            return dict(row) if row else None
-
-    def _select_first_user_row(self, user_id: int) -> Row | None:
-        sql = text(
-            "SELECT * FROM biz_ai_provider WHERE user_id=:uid ORDER BY id ASC LIMIT 1"
-        )
-        with self._session_factory() as session:
-            row = session.execute(sql, {"uid": user_id}).mappings().first()
-            return dict(row) if row else None
-
-    def _count_user_rows(self, user_id: int) -> int:
-        sql = text("SELECT COUNT(*) FROM biz_ai_provider WHERE user_id=:uid")
-        with self._session_factory() as session:
-            return int(session.execute(sql, {"uid": user_id}).scalar_one())
-
-    def _ensure_name_unique(self, user_id: int, name: str, exclude_id: int | None) -> None:
-        sql = text(
-            "SELECT COUNT(*) FROM biz_ai_provider "
-            "WHERE user_id=:uid AND name=:name AND id<>:eid"
-        )
-        with self._session_factory() as session:
-            count = int(session.execute(sql, {"uid": user_id, "name": name.strip(), "eid": exclude_id}).scalar_one())
-        if count > 0:
-            raise BusinessException(ErrorCode.BAD_REQUEST, f"已存在同名绑定：{name}")
-
-    def _clear_other_defaults(self, user_id: int, keep_id: int) -> None:
-        sql = text(
-            "UPDATE biz_ai_provider SET is_default=0 "
-            "WHERE user_id=:uid AND is_default=1 AND id<>:kid"
-        )
-        with self._session_factory() as session, session.begin():
-            session.execute(sql, {"uid": user_id, "kid": keep_id})
-
-    # ── 行 -> VO ──
-    def _to_vo(self, row: Row, scope: str) -> AiProviderVO:
+    def _to_vo(self, row: Row) -> AiProviderVO:
         protocol = (row.get("protocol") or "").strip() or DEFAULT_PROTOCOL
         cipher = row.get("api_key_cipher") or ""
         models_json = row.get("models_json") or ""
         return AiProviderVO(
             id=int(row["id"]),
-            scope=scope,
+            scope=SCOPE_SYSTEM,
             name=str(row.get("name", "")),
             protocol=protocol,
             base_url=str(row.get("base_url", "")),
@@ -465,8 +269,7 @@ class AiProviderService:
             models=self._parse_models(models_json),
             headers=self._parse_headers(row.get("headers_json") or ""),
             is_default=bool(row.get("is_default")),
-            # 用户级表无 enabled 列 -> 默认启用；系统级读实际值
-            enabled=bool(row.get("enabled", 1)) if "enabled" in row else True,
+            enabled=bool(row.get("enabled", 1)),
         )
 
     # ── 工具 ──
@@ -481,14 +284,6 @@ class AiProviderService:
         return value
 
     @staticmethod
-    def _to_json(value: Any) -> str | None:
-        if value is None:
-            return None
-        try:
-            return json.dumps(value, ensure_ascii=False)
-        except (TypeError, ValueError) as exc:
-            raise BusinessException(ErrorCode.BAD_REQUEST, f"配置序列化失败：{exc}") from exc
-
     @staticmethod
     def _parse_models(raw: str) -> list[AiModelSpecOut]:
         if not raw:
@@ -512,11 +307,6 @@ class AiProviderService:
         return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
 
     @staticmethod
-    def _trim_to_null(value: str | None) -> str | None:
-        if value and value.strip():
-            return value.strip()
-        return None
-
     @staticmethod
     def _elapsed_ms(start: float) -> int:
         return int((time.monotonic() - start) * 1000)

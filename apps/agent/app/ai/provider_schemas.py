@@ -1,4 +1,4 @@
-"""供应商管理 DTO/VO —— 对齐 Java AiProviderSaveRequest / AiProviderTestRequest / AiProviderVO / AiProviderTestVO。"""
+"""系统内置供应商管理 DTO/VO（admin 维护）。"""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ class AiModelSpecOut(BaseModel):
 
 
 class AiProviderSaveRequest(BaseModel):
-    """新建/编辑用户级绑定。id 为空新建；apiKey 编辑留空沿用旧 Key。"""
+    """新建/编辑系统内置供应商。id 为空新建；apiKey 编辑留空沿用旧 Key。"""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -30,7 +30,7 @@ class AiProviderSaveRequest(BaseModel):
     models: list[AiModelSpecOut] | None = None
     headers: dict[str, str] | None = None
     is_default: bool | None = Field(default=None, alias="isDefault")
-    # 系统级供应商的启用开关（用户级表无此列，仅 admin 保存用）
+    # 启用开关（admin 表单）
     enabled: bool | None = Field(default=None)
 
 
@@ -81,7 +81,7 @@ class AiProviderVO(BaseModel):
     models: list[AiModelSpecOut] = []
     headers: dict[str, str] = {}
     is_default: bool | None = Field(default=None, alias="isDefault")
-    # 系统级供应商的启用开关（用户级恒为启用 true）
+    # 启用开关
     enabled: bool = True
 
 

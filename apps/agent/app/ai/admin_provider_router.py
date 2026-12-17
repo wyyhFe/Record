@@ -1,6 +1,6 @@
 """系统级内置供应商管理路由（admin 专用）—— 操作 biz_ai_provider（全局兜底）。
 
-与用户级 provider_router 区分：本路由全部要求 AdminId（sys_account.is_admin = 1）。
+全路由要求 AdminId（sys_account.is_admin = 1）。
 挂载在 /agent/ai/admin/providers，供 admin 前端经 /agent 代理调用。
 """
 
@@ -51,12 +51,10 @@ def set_system_default(provider_id: int, _admin: AdminId) -> dict[str, Any]:
 @router.post("/models")
 def list_system_provider_models(request: AiProviderModelsRequest, _admin: AdminId) -> dict[str, Any]:
     svc = get_provider_service()
-    # 系统级场景 user_id 传 0（草稿/系统行不依赖 user 归属）
-    return ApiResponse.success(svc.list_models(0, request))
+    return ApiResponse.success(svc.list_models(request))
 
 
 @router.post("/test")
 def test_system_provider(request: AiProviderTestRequest, _admin: AdminId) -> dict[str, Any]:
     svc = get_provider_service()
-    # 系统级场景 user_id 传 0，使 test 可用系统行/草稿
-    return ApiResponse.success(svc.test(0, request))
+    return ApiResponse.success(svc.test(request))

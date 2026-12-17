@@ -60,9 +60,3 @@ def test_normalize_protocol_rejects_unknown():
     with pytest.raises(BusinessException) as exc:
         svc._normalize_protocol("gemini")
     assert "不支持的协议" in exc.value.message
-
-
-def test_trim_to_null():
-    assert AiProviderService._trim_to_null("  x  ") == "x"
-    assert AiProviderService._trim_to_null("   ") is None
-    assert AiProviderService._trim_to_null(None) is None

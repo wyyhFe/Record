@@ -220,12 +220,6 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/ai/life-report/detail.vue'),
     meta: { title: '生活回顾' }
   },
-  {
-    path: '/ai/model-settings',
-    name: 'ai-model-settings',
-    component: () => import('@/views/ai/model-settings/index.vue'),
-    meta: { title: '模型设置' }
-  },
 
   // ==================== 兜底 ====================
   {

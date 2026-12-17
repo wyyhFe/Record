@@ -185,7 +185,7 @@ class KnowledgeService:
             if not chunks:
                 raise BusinessException(ErrorCode.KNOWLEDGE_ERROR, "文档解析后无有效内容")
 
-            embedding_provider = self._registry.resolve_embedding_provider(user_id, None)
+            embedding_provider = self._registry.resolve_embedding_provider(None)
             self._check_dimension_match(embedding_provider)
 
             vectors = self._gateway.embed_all(embedding_provider, chunks)
@@ -246,7 +246,7 @@ class KnowledgeService:
         if not query or not query.strip():
             return {"hits": [], "totalHits": 0}
         safe_top_k = min(max(top_k, 1), 20)
-        embedding_provider = self._registry.resolve_embedding_provider(user_id, None)
+        embedding_provider = self._registry.resolve_embedding_provider(None)
         query_vector = self._gateway.embed_all(embedding_provider, [query.strip()])[0]
         vector_store = get_vector_store()
         fetch_size = min(safe_top_k * 4, 64)
@@ -292,7 +292,7 @@ class KnowledgeService:
             f"用户问题：{question}\n\n"
             "请基于以上上下文回答问题。\n如果引用到了某篇文档的内容，请在回答末尾标注引用来源 [文档：xxx]。"
         )
-        chat_provider = self._registry.resolve_chat_provider(user_id, None)
+        chat_provider = self._registry.resolve_chat_provider(None)
         try:
             answer = self._gateway.chat_text(chat_provider, None, _RAG_SYSTEM_PROMPT, user_prompt)
         except BusinessException as exc:

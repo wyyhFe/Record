@@ -1,7 +1,6 @@
 """供应商解析 —— 对齐 Java AiProviderRegistry + ResolvedAiProvider。
 
-职责：从 MySQL（biz_ai_provider，user_id=0 系统内置 / >0 用户自建）解析出可直接调用的供应商对象。
-错误串、缓存 TTL、指纹算法均对齐 Java，保证前端行为一致。
+职责：从 MySQL（biz_ai_provider，user_id=0 系统内置，由 admin 维护）解析出可直接调用的供应商对象。
 """
 
 from __future__ import annotations
@@ -21,7 +20,6 @@ from app.common.response import BusinessException, ErrorCode
 
 logger = logging.getLogger("record.ai.registry")
 
-SCOPE_USER = "USER"
 SCOPE_SYSTEM = "SYSTEM"
 CACHE_TTL_SECONDS = 30
 DEFAULT_PROTOCOL = "openai-compatible"
@@ -81,24 +79,16 @@ class AiProviderRegistry:
 
     def __init__(self, session_factory: Callable[[], Any]) -> None:
         self._session_factory = session_factory
-        # (uid, scope_key) -> (timestamp, rows)
-        self._user_cache: dict[int, tuple[float, list[ResolvedAiProvider]]] = {}
         self._system_cache: tuple[float, list[ResolvedAiProvider]] | None = None
 
-    # ── 对外解析 ──
-    def resolve_chat_provider(self, user_id: int, requested_provider_id: int | None) -> ResolvedAiProvider:
+    # ── 对外解析（只使用 admin 维护的系统内置供应商）──
+    def resolve_chat_provider(self, requested_provider_id: int | None) -> ResolvedAiProvider:
+        system_rows = self._load_system_rows()
         if requested_provider_id:
-            for row in self._load_user_rows(user_id):
-                if row.id == requested_provider_id:
-                    return row
-            for row in self._load_system_rows():
+            for row in system_rows:
                 if row.id == requested_provider_id:
                     return row
             raise BusinessException(ErrorCode.NOT_FOUND, "模型供应商不存在或不可用")
-        user_rows = self._load_user_rows(user_id)
-        if user_rows:
-            return user_rows[0]
-        system_rows = self._load_system_rows()
         if system_rows:
             return system_rows[0]
         raise BusinessException(
@@ -106,14 +96,14 @@ class AiProviderRegistry:
             "请先在「模型设置」中绑定模型供应商后再使用 AI 功能",
         )
 
-    def resolve_all_for_owner(self, user_id: int) -> list[ResolvedAiProvider]:
-        """用户级 + 系统级全部可用供应商（拉模型/管理场景按 id 定位用）。"""
-        return self._load_user_rows(user_id) + self._load_system_rows()
+    def resolve_all(self) -> list[ResolvedAiProvider]:
+        """全部可用系统内置供应商（拉模型/管理场景按 id 定位用）。"""
+        return self._load_system_rows()
 
-    def resolve_embedding_provider(self, user_id: int, requested_provider_id: int | None) -> ResolvedAiProvider:
+    def resolve_embedding_provider(self, requested_provider_id: int | None) -> ResolvedAiProvider:
+        system_rows = self._load_system_rows()
         if requested_provider_id:
-            candidates = self._load_user_rows(user_id) + self._load_system_rows()
-            for row in candidates:
+            for row in system_rows:
                 if row.id == requested_provider_id:
                     if not row.has_embedding():
                         raise BusinessException(
@@ -122,34 +112,18 @@ class AiProviderRegistry:
                         )
                     return row
             raise BusinessException(ErrorCode.NOT_FOUND, "模型供应商不存在或不可用")
-        user_rows = [r for r in self._load_user_rows(user_id) if r.has_embedding()]
-        if user_rows:
-            return user_rows[0]
-        system_rows = [r for r in self._load_system_rows() if r.has_embedding()]
-        if system_rows:
-            return system_rows[0]
+        with_embedding = [r for r in system_rows if r.has_embedding()]
+        if with_embedding:
+            return with_embedding[0]
         raise BusinessException(
             ErrorCode.AI_PROVIDER_NOT_BOUND,
             "请先绑定支持向量（embedding）模型的供应商后再使用知识库功能",
         )
 
-    def invalidate(self, user_id: int | None = None) -> None:
-        if user_id is None:
-            self._user_cache.clear()
-            self._system_cache = None
-            return
-        self._user_cache.pop(user_id, None)
+    def invalidate(self) -> None:
         self._system_cache = None
 
     # ── 行加载 ──
-    def _load_user_rows(self, user_id: int) -> list[ResolvedAiProvider]:
-        cached = self._user_cache.get(user_id)
-        if cached and time.monotonic() - cached[0] < CACHE_TTL_SECONDS:
-            return cached[1]
-        rows = self._query_user_rows(user_id)
-        self._user_cache[user_id] = (time.monotonic(), rows)
-        return rows
-
     def _load_system_rows(self) -> list[ResolvedAiProvider]:
         cached = self._system_cache
         if cached and time.monotonic() - cached[0] < CACHE_TTL_SECONDS:
@@ -157,17 +131,6 @@ class AiProviderRegistry:
         rows = self._query_system_rows()
         self._system_cache = (time.monotonic(), rows)
         return rows
-
-    def _query_user_rows(self, user_id: int) -> list[ResolvedAiProvider]:
-        sql = text(
-            "SELECT * FROM biz_ai_provider WHERE user_id = :uid AND enabled = 1 "
-            "ORDER BY is_default DESC, id ASC"
-        )
-        out: list[ResolvedAiProvider] = []
-        with self._session_factory() as session:
-            for row in session.execute(sql, {"uid": user_id}).mappings():
-                out.append(self._to_resolved(row, SCOPE_USER))
-        return out
 
     def _query_system_rows(self) -> list[ResolvedAiProvider]:
         sql = text(
@@ -177,11 +140,11 @@ class AiProviderRegistry:
         out: list[ResolvedAiProvider] = []
         with self._session_factory() as session:
             for row in session.execute(sql).mappings():
-                out.append(self._to_resolved(row, SCOPE_SYSTEM))
+                out.append(self._to_resolved(row))
         return out
 
     # ── 行 -> Resolved ──
-    def _to_resolved(self, row: Any, scope: str) -> ResolvedAiProvider:
+    def _to_resolved(self, row: Any) -> ResolvedAiProvider:
         d = dict(row)
         name = str(d.get("name", ""))
         protocol = (d.get("protocol") or "").strip() or DEFAULT_PROTOCOL
@@ -211,7 +174,7 @@ class AiProviderRegistry:
 
         return ResolvedAiProvider(
             id=int(d["id"]),
-            scope=scope,
+            scope=SCOPE_SYSTEM,
             name=name,
             protocol=protocol,
             base_url=base_url,

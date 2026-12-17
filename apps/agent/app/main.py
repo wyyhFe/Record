@@ -20,7 +20,6 @@ from app.ai.gateway import init_gateway
 from app.ai.life_report_router import router as life_report_router
 from app.ai.life_report_service import init_life_report_service
 from app.ai.provider_registry import init_registry
-from app.ai.provider_router import router as provider_router
 from app.ai.provider_service import init_provider_service
 from app.ai.report_client import init_report_client
 from app.ai.router import router as ai_router
@@ -76,7 +75,6 @@ app.add_middleware(
 register_exception_handlers(app)
 app.include_router(ai_router, prefix=settings.api_prefix)
 app.include_router(knowledge_router, prefix=settings.api_prefix)
-app.include_router(provider_router, prefix=settings.api_prefix)
 app.include_router(admin_provider_router, prefix=settings.api_prefix)
 app.include_router(life_report_router, prefix=settings.api_prefix)
 

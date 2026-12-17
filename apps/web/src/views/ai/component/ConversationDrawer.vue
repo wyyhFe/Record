@@ -6,7 +6,6 @@
  */
 import { ref } from 'vue'
 import { showConfirmDialog } from 'vant'
-import { useRouter } from 'vue-router'
 
 import LineIcon from '@/components/ui/LineIcon.vue'
 import type { AiConversationSummary } from '@/types/domain'
@@ -30,8 +29,6 @@ const emit = defineEmits<{
   delete: [conversationId: string]
   rename: [payload: { id: string; title: string }]
 }>()
-
-const router = useRouter()
 
 /** 重命名弹窗状态 */
 const renameShow = ref(false)
@@ -60,11 +57,6 @@ function toggleMenu(id: string): void {
 
 function closeMenu(): void {
   menuId.value = ''
-}
-
-function goSettings(): void {
-  close()
-  router.push('/ai/model-settings')
 }
 
 function onRename(item: AiConversationSummary): void {
@@ -209,16 +201,6 @@ async function onDelete(item: AiConversationSummary): Promise<void> {
           </div>
         </template>
       </div>
-
-      <!-- 底部：设置入口（从导航栏移入） -->
-      <button
-        type="button"
-        class="pressable flex shrink-0 items-center gap-2.5 border-t border-line px-4 py-3.5 text-body text-ink-2"
-        @click="goSettings"
-      >
-        <LineIcon name="settings" :size="18" />
-        模型设置
-      </button>
     </div>
 
     <!-- 重命名弹窗（teleport 到 body，独立于抽屉渲染） -->

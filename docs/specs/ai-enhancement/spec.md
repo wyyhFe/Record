@@ -28,7 +28,7 @@ apps/agent (FastAPI, 18100, 前缀 /agent)
   ├─ deps.get_account_id          # JWT HS256 自验签（与 Java 同一把 APP_JWT_SECRET）
   ├─ ai/router.py                 # /ai/chat/stream、/ai/tags/suggest、会话 CRUD
   │    └─ _stream_with_resolve    # 解析期异常也转 SSE error 帧，保持流式契约
-  ├─ ai/provider_registry.py      # 30s 进程内缓存；user rows 优先，system rows 兜底；DB 唯一事实源
+  ├─ ai/provider_registry.py      # 30s 进程内缓存；仅系统内置供应商（user_id=0）；DB 唯一事实源
   ├─ ai/service.py stream_chat
   │    ├─ conversation_store.load_chat_history   # Redis 取最近 20 条拼成字符串 prompt
   │    ├─ store.save_turn(user)
@@ -54,7 +54,7 @@ LLM 供应商（OpenAI 兼容 / Anthropic Messages，每请求按 provider 解�
 
 ### 1.3 供应商模型元数据
 
-- `biz_ai_provider.models_json` / `biz_ai_user_provider.models_json` 存 `[{id,name,contextWindow,maxTokens}]`。
+- `biz_ai_provider.models_json` 存 `[{id,name,contextWindow,maxTokens}]`。
 - agent 侧 `AiModelSpec.parse()` 只取 `id/name/supports_chat/supports_embedding`，**contextWindow/maxTokens 被丢弃**；`AiModelSpecOut` DTO 有这两个字段，但从未被聊天链路使用。
 - `ResolvedAiProvider.effective_chat_model()`：请求 model > 供应商默认 model > 报错。
 

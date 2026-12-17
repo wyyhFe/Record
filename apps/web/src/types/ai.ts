@@ -1,5 +1,5 @@
 /**
- * AI Agent 工具契约类型（对应 docs/agent-integration-plan.md §6.1.2）
+ * AI Agent 工具契约类型（对应 todos/agent/agent-integration-plan.md §6.1.2）
  *
  * B3 两个解析型工具的前端出参：
  * agent 在 SSE 文本中以 JSON 代码块（```ai_intent```）携带结构化意图，

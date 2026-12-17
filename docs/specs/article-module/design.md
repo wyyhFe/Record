@@ -9,7 +9,7 @@ summary: 文章/评论/点赞表结构设计与建表迁移策略（精简版：
 scope: [apps/server, apps/admin, apps/web]
 repos: [Record]
 batch: fix/article-module
-related: [spec.md, tasks.md, ../ops/article-module.sql]
+related: [spec.md, ../../ops/article-module.sql]
 ---
 
 # 文章（博客）模块 · 设计

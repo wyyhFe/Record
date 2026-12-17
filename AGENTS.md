@@ -30,7 +30,8 @@ lifeRecord-multi/
 │   ├── CONVENTIONS.md   # git 纪律与协作规范
 │   ├── guide/           # 操作教程
 │   ├── ops/             # 运维手册
-│   └── specs/           # 规划与跨会话契约（agent-integration-plan.md）
+│   ├── specs/           # 项目方案与设计文档
+├── todos/               # 各端待办（agent / server / web / admin）
 ├── docker-compose.yml   # 全栈编排（MySQL/Redis/server/agent/web/admin + edge profile）
 └── .github/workflows/   # CI（按路径过滤）+ docker-image + semantic-release
 ```
@@ -42,7 +43,7 @@ lifeRecord-multi/
 3. **skip-worktree 3 文件永不提交**：admin/web 登录预填、server `application.yaml`（本地预填凭据）。
 4. **请求必须走封装层**：web 一律经 `src/api/*` + `request.ts`；agent 调 Java 走 `report_client`/`INTERNAL_TOKEN`；禁止散落裸 fetch/httpx。
 5. **雪花 id**：无自增主键的表（如 `biz_ai_call_log`）由 `apps/agent/app/common/id_gen.py` 的 `next_id()` 生成，对齐 Java MyBatis-Plus ASSIGN_ID。
-6. **SSE 帧协议是前后端契约**：`message / reasoning / tool_call / tool_result / error`，改协议先改 `docs/specs/agent-integration-plan.md` 契约节。
+6. **SSE 帧协议是前后端契约**：`message / reasoning / tool_call / tool_result / error`，改协议先改 `todos/agent/agent-integration-plan.md` 契约节。
 7. **env 改动必须 `up -d`**（重建容器），`restart` 不生效。
 8. 提交信息 gitmoji + Conventional Commits（commitlint 强制），文件 UTF-8 无中文乱码。
 9. **跨端同步**：改 server 或 agent 的库表/接口/DTO/文案，必须同批改完 admin 与 web(H5)，不许只改一端让前端落后。用户明确限定"只做某端"时除外，但交付里必须列出「未同步项」。细则见 §8。
@@ -88,8 +89,8 @@ H5 (views/ai/index.vue, reactive ChatLine + parseSseBuffer)
 
 ## 6. 跨会话协作
 
-- **开工指令**：`读 AGENTS.md、docs/CONVENTIONS.md、docs/specs/agent-integration-plan.md，执行 Batch N`
-- **并行开发**：文件所有权与接缝规约见 `docs/specs/agent-integration-plan.md` 第 6 节；用 Git worktrees 隔离，合并顺序 B1→B2→B3
+- **开工指令**：`读 AGENTS.md、docs/CONVENTIONS.md、todos/agent/agent-integration-plan.md，执行 Batch N`
+- **并行开发**：文件所有权与接缝规约见 `todos/agent/agent-integration-plan.md` 第 6 节；用 Git worktrees 隔离，合并顺序 B1→B2→B3
 - **查历史决策**：Session search（同工作区会话）+ Hindsight 记忆 + git log
 
 ## 7. 已知坑（历史事故，勿重蹈）

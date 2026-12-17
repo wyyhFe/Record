@@ -1,6 +1,6 @@
 """LangGraph 工具层 —— 工具注册表 + 解析型工具（B3）。
 
-职责边界（见 docs/specs/agent-integration-plan.md）：
+职责边界（见 todos/agent/agent-integration-plan.md）：
 - 工具即 LangGraph ToolNode 可调用的 Python 函数，统一返回 ToolResult，节点层负责转 SSE 帧。
 - userId 由后端会话上下文注入（run_tool/execute_tool 的 user_id 参数），不由 LLM 生成。
 - 工具失败不抛异常穿透：统一收口为 ok=False 的 ToolResult，summary 写用户可读原因。

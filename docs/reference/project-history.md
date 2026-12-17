@@ -134,5 +134,5 @@ related: [product-direction.md]
 ## 相关文档
 
 - 产品定位与边界：[`docs/specs/product-direction.md`](../specs/product-direction.md)
-- 当前待办：[`docs/TODO.md`](../TODO.md)
+- 各端待办：[`todos/README.md`](../../todos/README.md)
 - 自动发布日志：[`CHANGELOG.md`](../../CHANGELOG.md)

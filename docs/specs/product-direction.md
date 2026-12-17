@@ -9,7 +9,7 @@ summary: 定义 lifeRecord 的产品定位、功能边界与两端信息架构�
 scope: [apps/web, apps/admin, apps/server]
 repos: [Record]
 batch: feat/admin-ui-warm
-related: [agent-integration-plan.md]
+related: [../../todos/agent/agent-integration-plan.md]
 ---
 
 # 产品方向：个人生活档案

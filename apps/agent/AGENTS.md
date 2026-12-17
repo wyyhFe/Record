@@ -1,6 +1,6 @@
 # apps/agent/AGENTS.md — AI 域服务（AI 代理细则）
 
-> 通用规则、红线、命令速查在根 [AGENTS.md](../../AGENTS.md)；Agent 批次计划与接口契约在 [docs/specs/agent-integration-plan.md](../../docs/specs/agent-integration-plan.md)。本文件只放 agent 特有的内容。
+> 通用规则、红线、命令速查在根 [AGENTS.md](../../AGENTS.md)；Agent 待办在 [todos/agent/TODO.md](../../todos/agent/TODO.md)，批次计划与接口契约在 [todos/agent/agent-integration-plan.md](../../todos/agent/agent-integration-plan.md)。本文件只放 agent 特有的内容。
 
 ## 改代码前
 

@@ -6,7 +6,7 @@ Claude Code 在本仓库工作时读这份；通用规则与全仓地图在 [AGE
 
 1. 先读 [AGENTS.md](./AGENTS.md)（仓库地图、红线、命令速查、关键链路、已知坑）
 2. 协作纪律：[docs/CONVENTIONS.md](./docs/CONVENTIONS.md)（分支验证制、一个批次一个提交、发版规则）
-3. AI Agent 相关任务：[docs/specs/agent-integration-plan.md](./docs/specs/agent-integration-plan.md)（批次计划 + 接口契约 + 并行协作规约）
+3. 各端待办：[todos/README.md](./todos/README.md)；AI Agent 规划与契约：[todos/agent/agent-integration-plan.md](./todos/agent/agent-integration-plan.md)
 4. 各端细则：`apps/<端>/AGENTS.md`
 
 ## Claude 特有约定

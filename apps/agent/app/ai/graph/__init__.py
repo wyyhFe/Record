@@ -6,7 +6,7 @@
 - tools.py: 工具注册表 + SSE tool_call/tool_result 帧输出 —— B2
   （节点接线按 §6.1.3 接缝变更说明交付）
 
-模块定位说明见 docs/specs/agent-integration-plan.md。
+模块定位说明见 todos/agent/agent-integration-plan.md。
 """
 
 from app.ai.graph.builder import build_graph, get_graph, invalidate_graph

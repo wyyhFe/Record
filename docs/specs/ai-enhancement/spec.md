@@ -8,8 +8,8 @@ updated: 2026-12-13
 summary: agent 端 AI 链路全量梳理（聊天/供应商/会话/日志/RAG），识别 token 计量、模型与推理程度切换、检索增强等扩展点，给出分批落地口径与契约变更。
 scope: [apps/agent, apps/web, apps/admin]
 repos: [Record]
-batch: TBD（按 tasks.md 分阶段建分支）
-related: [tasks.md, ../agent-integration-plan.md]
+batch: TBD（按 todos/agent/TODO.md 分阶段建分支）
+related: [../../../todos/agent/TODO.md, ../../../todos/agent/agent-integration-plan.md]
 ---
 
 # AI 能力完善 · 现状梳理与扩展规划
@@ -86,7 +86,7 @@ LLM 供应商（OpenAI 兼容 / Anthropic Messages，每请求按 provider 解�
 
 > 状态：2026-12-14 复核，`chore/agent-cleanup` 分支已处理第 2、4、5 条；第 1 条转 §9 重做；第 3 条随结构重排一并清理。
 
-1. 「查日记工具」不存在：`graph/tools.py` 注册表**只有 `draft_diary`**，旧业务查询工具随对应功能下线被删。查日记/打卡/纪念日工具需按 `agent-integration-plan.md` §9 重做。
+1. 「查日记工具」不存在：`graph/tools.py` 注册表**只有 `draft_diary`**，旧业务查询工具随对应功能下线被删。查日记/打卡/纪念日工具需按 `todos/agent/agent-integration-plan.md` §9 重做。
 2. ~~旧模型网关的 `chat_vision`、`tools.sse_content_frame` 无任何调用方，是死代码。~~ 已处理：两者均已删除；旧网关也已整体移除，模型调用统一至 `providers/model_factory.py`。`vision_model` 列随 `0005_merge_user_provider` 下线。
 3. 多个模块注释写「对齐 Java AiServiceImpl / AiGateway」，但 **Java 侧已无 AI 代码**（pom 无 AI 依赖、modules 无 ai/knowledge 目录）——注释过期，随结构重排清理。
 4. ~~`config.rag_embedding_dimension` 未被使用（实际校验用 `milvus_dimension`）。~~ 已删除。
@@ -135,7 +135,7 @@ LLM 供应商（OpenAI 兼容 / Anthropic Messages，每请求按 provider 解�
 | 配额与限流 | 按用户/供应商的每分钟/每日调用与 token 上限                                  |
 | 混合检索   | 向量 + 关键词（MySQL FULLTEXT/ngram）融合，再 rerank                         |
 
-## 3. 契约变更（需同步到 agent-integration-plan.md §6.1）
+## 3. 契约变更（需同步到 todos/agent/agent-integration-plan.md §6.1）
 
 1. **SSE 新帧 `usage`**：`data` 单行 JSON，`{promptTokens, completionTokens, reasoningTokens?, totalTokens}`；在 `done` 之前发一次。
 2. **SSE 新帧 `sources`**：RAG 回答时在 `done` 前发，`{items: [{documentId, title, chunkIndex, score}]}`，≤10 条。
@@ -165,9 +165,9 @@ LLM 供应商（OpenAI 兼容 / Anthropic Messages，每请求按 provider 解�
 - [ ] 聊天页可选择供应商/模型与推理程度，选择随请求生效并可在会话中切换。
 - [ ] 绑定知识库的会话可回答"根据我的笔记…"，回答附带可展开的引用来源。
 - [ ] 存量文档可重建索引（token 切分），重建前后检索结果有对照记录。
-- [ ] 上述契约节更新到 `agent-integration-plan.md`，旧前端不认识新帧仍可正常聊天。
+- [ ] 上述契约节更新到 `todos/agent/agent-integration-plan.md`，旧前端不认识新帧仍可正常聊天。
 
 ## 7. 追溯
 
 - 现状取证：2026-12-13，基于 `refactor/personal-archive` 分支代码。
-- 执行清单见 [tasks.md](./tasks.md)。
+- 执行清单见 [todos/agent/TODO.md](../../../todos/agent/TODO.md)。

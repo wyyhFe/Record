@@ -9,7 +9,7 @@ summary: 新增文章（Markdown 博客）+ 通用评论/点赞；编辑在 admi
 scope: [apps/server, apps/admin, apps/web]
 repos: [Record]
 batch: fix/article-module
-related: [design.md, tasks.md, ../ops/article-module.sql]
+related: [design.md, ../../ops/article-module.sql, ../../../todos/server/TODO.md]
 ---
 
 # 文章（博客）模块
@@ -27,7 +27,7 @@ related: [design.md, tasks.md, ../ops/article-module.sql]
 ## 非目标
 
 - 本期**不做**浏览量按账号去重（用户明确：浏览量简单 +1）。
-- 本期**不做** AI 草稿辅助（涉及 apps/agent 域，见 tasks.md 后续批次）。
+- 本期**不做** AI 草稿辅助（涉及 apps/agent 域，见 `todos/agent/TODO.md`）。
 - 文章不做独立媒体表（正文 Markdown 内嵌图片链接，封面走 `cover_path`）。
 - 文章不进回收站（admin 直接软删）。
 

@@ -1,10 +1,11 @@
 {
   "$comment": "lifeRecord 文档规则（机器可读），AI 生成新文档时先读本文件。借鉴 Magic-Resume/Magic-Resume docs/_meta/rules.json。",
-  "types": ["adr", "spec", "tasks", "architecture", "reference", "review", "guide", "ops"],
+  "types": ["adr", "spec", "tasks", "architecture", "reference", "review", "guide", "ops", "todo"],
   "dir": {
     "adr": "adr",
     "spec": "specs",
-    "tasks": "specs",
+    "tasks": "todos",
+    "todo": "todos",
     "architecture": "architecture",
     "reference": "reference",
     "review": "reviews",
@@ -15,6 +16,7 @@
     "adr": ["Draft", "Proposed", "Accepted", "Implemented", "Superseded", "Deprecated"],
     "spec": ["Draft", "Proposed", "Accepted", "Implemented", "Superseded", "Deprecated"],
     "tasks": ["Draft", "Implemented", "Superseded", "Deprecated"],
+    "todo": ["Living", "Deprecated"],
     "architecture": ["Living", "Deprecated"],
     "reference": ["Living", "Deprecated"],
     "review": ["Accepted", "Deprecated"],
@@ -36,6 +38,7 @@
     "adr": "Proposed",
     "spec": "Draft",
     "tasks": "Draft",
+    "todo": "Living",
     "architecture": "Living",
     "reference": "Living",
     "review": "Accepted",
@@ -44,10 +47,11 @@
   },
   "naming": {
     "adr": "^\\d{4}-[a-z0-9-]+\\.md$",
-    "spec": "^[a-z0-9-]+/(spec|design|tasks)\\.md$",
+    "spec": "^[a-z0-9-]+/(spec|design)\\.md$",
+    "todo": "^TODO\\.md$",
     "default": "^[a-z0-9-]+\\.md$"
   },
-  "exempt": ["README.md", "CONVENTIONS.md"],
+  "exempt": ["README.md", "CONVENTIONS.md", "TODO.md"],
   "templates": {
     "spec": "docs/templates/spec.md",
     "adr": "docs/templates/adr.md",

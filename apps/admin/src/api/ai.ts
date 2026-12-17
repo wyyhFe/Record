@@ -47,7 +47,7 @@ export const fetchAiConversationMessages = (conversationId: string) => {
  * 解析 SSE 缓冲：返回未消费的尾部，逐帧回调。
  *
  * 帧格式沿用 agent 契约（message / reasoning / tool_call / tool_result / error / done），
- * 与 H5 端同一套，改协议要先改 docs/specs/agent-integration-plan.md。
+ * 与 H5 端同一套，改协议要先改 todos/agent/agent-integration-plan.md。
  */
 function parseSseBuffer(
   buffer: string,

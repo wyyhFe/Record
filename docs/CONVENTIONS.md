@@ -71,36 +71,37 @@ git push origin main
 
 生成新文档**直接套用模板**，不要从零编结构：
 
-| 类型  | 模板                                         | 用途                                                           |
-| ----- | -------------------------------------------- | -------------------------------------------------------------- |
-| spec  | [`templates/spec.md`](./templates/spec.md)   | 功能规划：需求/非目标/设计要点/验收标准/追溯                   |
-| adr   | [`templates/adr.md`](./templates/adr.md)     | 架构决策记录：背景/决策/备选/影响（`adr/NNNN-kebab-title.md`） |
-| tasks | [`templates/tasks.md`](./templates/tasks.md) | 分阶段可执行清单：阶段 0 闸门 → 勾选推进 → 回滚                |
+| 类型 | 模板                                       | 用途                                                           |
+| ---- | ------------------------------------------ | -------------------------------------------------------------- |
+| spec | [`templates/spec.md`](./templates/spec.md) | 功能规划：需求/非目标/设计要点/验收标准/追溯                   |
+| adr  | [`templates/adr.md`](./templates/adr.md)   | 架构决策记录：背景/决策/备选/影响（`adr/NNNN-kebab-title.md`） |
+| todo | 各端 `todos/<端>/TODO.md`                  | 分端待办清单：勾选推进、完成归档；阶段说明可复用 tasks 模板    |
 
 ### Front-matter
 
 每篇正式文档以 YAML front-matter 开头：`title / type / status / owner / created / updated / summary / scope / repos / related`（spec 另有 `batch` 对应 fix 分支）。
 
-- `type`：`adr / spec / tasks / architecture / reference / review / guide / ops`
+- `type`：`adr / spec / architecture / reference / review / guide / ops`；各端待办统一放 `todos/<端>/TODO.md`（不套 front-matter）
 - `status` 生命周期：`Draft → Proposed → Accepted → Implemented/Living`，废弃走 `Superseded / Deprecated`（禁止跳状态，见 rules.json `transitions`）
 - 被取代的文档移入 `docs/archive/` 并把 status 改为 `Superseded`
 
 ### 放置与命名
 
-| 问题                         | 目录                                          |
-| ---------------------------- | --------------------------------------------- |
-| 一个功能的需求/设计/任务拆解 | `specs/<feature-slug>/{spec,design,tasks}.md` |
-| 硬性的架构或技术决策         | `adr/`（`NNNN-kebab-title.md`）               |
-| 一次具体评审的结论快照       | `reviews/`                                    |
-| 描述当前真实结构，随代码更新 | `architecture/`                               |
-| 照着做就能完成的操作         | `guide/`                                      |
-| 线上排障与流程 runbook       | `ops/`                                        |
+| 问题                         | 目录                                                  |
+| ---------------------------- | ----------------------------------------------------- |
+| 一个功能的需求/设计          | `specs/<feature-slug>/{spec,design}.md`               |
+| 各端待办（未完成事项）       | 仓库根 `todos/<端>/TODO.md`（agent/server/web/admin） |
+| 硬性的架构或技术决策         | `adr/`（`NNNN-kebab-title.md`）                       |
+| 一次具体评审的结论快照       | `reviews/`                                            |
+| 描述当前真实结构，随代码更新 | `architecture/`                                       |
+| 照着做就能完成的操作         | `guide/`                                              |
+| 线上排障与流程 runbook       | `ops/`                                                |
 
 文件名一律英文 kebab-case，不在文件名里写版本、状态或中文。
 
 ### 权威归属
 
-一个跨切面主题只保留一份权威文档；与外部系统的契约以后端/协议实际行为为准，本文档只写「如何消费」，不复制会漂移的正文（SSE 帧契约等先改 `specs/agent-integration-plan.md` 再动代码）。
+一个跨切面主题只保留一份权威文档；与外部系统的契约以后端/协议实际行为为准，本文档只写「如何消费」，不复制会漂移的正文（SSE 帧契约等先改 `todos/agent/agent-integration-plan.md` 再动代码）。
 
 ### 完成检查
 

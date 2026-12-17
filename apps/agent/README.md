@@ -61,4 +61,4 @@ apps/agent/
 
 ## 细则
 
-AI 编码代理工作方式见 [AGENTS.md](./AGENTS.md)；Agent 批次计划与契约见 [docs/specs/agent-integration-plan.md](../../docs/specs/agent-integration-plan.md)。
+AI 编码代理工作方式见 [AGENTS.md](./AGENTS.md)；Agent 待办见 [todos/agent/TODO.md](../../todos/agent/TODO.md)，批次计划与契约见 [todos/agent/agent-integration-plan.md](../../todos/agent/agent-integration-plan.md)。

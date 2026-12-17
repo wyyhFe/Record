@@ -16,7 +16,6 @@ from app import __version__
 from app.ai import service
 from app.ai.admin_provider_router import router as admin_provider_router
 from app.ai.conversation_store import init_store
-from app.ai.gateway import init_gateway
 from app.ai.life_report_router import router as life_report_router
 from app.ai.life_report_service import init_life_report_service
 from app.ai.provider_registry import init_registry
@@ -34,13 +33,12 @@ from app.knowledge.service import init_knowledge_service
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # 初始化供应商解析器 / 网关 / 会话存储 / 调用日志的 DB 会话工厂
     registry = init_registry(SessionLocal)
-    gateway = init_gateway()
     service.set_session_factory(SessionLocal)
-    init_knowledge_service(registry, gateway)
-    init_provider_service(SessionLocal, registry, gateway)
+    init_knowledge_service(registry)
+    init_provider_service(SessionLocal, registry)
     # 生活周报/月报复用同一套跨域只读通道（report_client）
     report_client = init_report_client()
-    init_life_report_service(SessionLocal, registry, gateway, report_client)
+    init_life_report_service(SessionLocal, registry, report_client)
     try:
         init_store()  # Redis 未就绪时不阻断启动（会话功能运行时报错）
     except Exception:  # noqa: BLE001

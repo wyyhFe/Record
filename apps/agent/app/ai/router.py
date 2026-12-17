@@ -16,7 +16,6 @@ from fastapi.responses import StreamingResponse
 
 from app.ai import service
 from app.ai.conversation_store import ConversationStore
-from app.ai.gateway import get_gateway
 from app.ai.provider_registry import get_registry
 from app.ai.schemas import (
     AiChatRequest,
@@ -121,7 +120,7 @@ def chat_stream(account_id: AccountId, req: AiChatRequest) -> StreamingResponse:
     conversation_id = ConversationStore.normalize_conversation_id(req.conversation_id)
 
     def resolve() -> tuple[Any, Any]:
-        return service.resolve_for_request(get_registry(), get_gateway(), req.provider_id, req.model)
+        return service.resolve_for_request(get_registry(), req.provider_id, req.model)
 
     def build_gen(provider: Any, model: Any) -> Iterator[str]:
         return service.stream_chat(account_id, provider, model, req.message.strip(), conversation_id, req.model)
@@ -134,9 +133,7 @@ def chat_stream(account_id: AccountId, req: AiChatRequest) -> StreamingResponse:
 @router.post("/tags/suggest")
 def tags_suggest(account_id: AccountId, req: TagSuggestRequest) -> dict[str, Any]:
     """按模块（1=日记）生成推荐标签。非流式，返回标签名列表。"""
-    provider, model = service.resolve_for_request(
-        get_registry(), get_gateway(), req.provider_id, req.model
-    )
+    provider, model = service.resolve_for_request(get_registry(), req.provider_id, req.model)
     tags = service.suggest_tags(
         account_id,
         provider,

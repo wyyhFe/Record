@@ -1,8 +1,8 @@
 """AI 域服务编排（聊天 SSE + 会话 CRUD）。
 
 关键设计：
-- 供应商/模型解析在进入 SSE 之前完成（resolve_for_request 返回 (provider, model)），
-  未绑定时抛 BusinessException → 全局 handler 转 JSON 错误信封，保证前端拿到明确 JSON 而不是半截 SSE。
+- 供应商/模型解析在进入 SSE 之前完成（resolve_for_request 返回 (provider, model)）；
+  路由层把解析期业务异常转成 SSE error 帧，保持流式契约。
 - SSE 生成器是同步函数：Starlette 用线程池迭代，与 Java 的阻塞模型一致。
 - provider / model / conversation_id 显式传参（不往 pydantic 请求对象上挂属性）。
 """
@@ -16,9 +16,8 @@ from collections.abc import Iterator
 from typing import Any
 
 from app.ai import call_log as call_log_mod
-from app.ai import prompts_loader
+from app.ai import model_factory, prompts_loader
 from app.ai.conversation_store import get_store
-from app.ai.gateway import AiGateway, get_gateway
 from app.ai.provider_registry import AiProviderRegistry, ResolvedAiProvider
 from app.common.response import BusinessException, ErrorCode
 from app.config import settings
@@ -44,13 +43,12 @@ def _describe_stream_error(error: Exception) -> str:
 
 def resolve_for_request(
     registry: AiProviderRegistry,
-    gateway: AiGateway,
     provider_id: int | None,
     model: str | None,
 ) -> tuple[ResolvedAiProvider, str]:
     """解析系统内置 provider+model；未绑定/未配置时抛业务异常。"""
     provider = registry.resolve_chat_provider(provider_id)
-    resolved_model = gateway.require_chat_model(provider, model)
+    resolved_model = model_factory.require_chat_model(provider, model)
     return provider, resolved_model
 
 
@@ -64,15 +62,14 @@ def stream_chat(
 ) -> Iterator[str]:
     """聊天 SSE 生成器。对齐 Java streamChat：先存用户轮，流式吐 message，收尾 done/error。
 
-    Batch 1 起：settings.graph_chat_enabled=True 时走 LangGraph 图路径（行为对齐旧直连：
-    同样的 message/reasoning/error/done 帧序列）；False 时保留 gateway 直连旧路径。
+    settings.graph_chat_enabled=True 时走 LangGraph 图路径（OpenAI 兼容与 Anthropic 均支持）；
+    False 时用同一模型工厂直连流式（回归基线开关）。
     """
     store = get_store()
     session_factory = _session_factory()
 
     start = time.monotonic()
-    # provider_tag：图路径不依赖 gateway，直接按协议推导（与 gateway.provider_tag 语义一致）
-    provider_tag = (provider.protocol or "").lower() or "unknown"
+    provider_tag = model_factory.provider_tag(provider)
     history_text = store.load_chat_history(account_id, conversation_id, message)
 
     store.save_turn(account_id, conversation_id, ROLE_USER, message)
@@ -82,7 +79,7 @@ def stream_chat(
     ai_card_payloads: list[dict[str, Any]] = []
     try:
         prompt = _build_chat_prompt(message, history_text)
-        if settings.graph_chat_enabled and (provider.protocol or "").lower() != "anthropic":
+        if settings.graph_chat_enabled:
             frames = _stream_graph_frames(
                 provider,
                 request_model,
@@ -93,7 +90,9 @@ def stream_chat(
                 session_factory=session_factory,
             )
         else:
-            frames = get_gateway().chat_stream(provider, request_model, prompts_loader.get_chat_system_prompt(), prompt)
+            frames = model_factory.stream_text(
+                provider, request_model, prompts_loader.get_chat_system_prompt(), prompt
+            )
         for kind, text in frames:
             if kind == "content":
                 reply_parts.append(text)
@@ -174,26 +173,8 @@ def _build_chat_prompt(message: str, history_text: str) -> str:
 
 # ── LangGraph 图执行桥接（Batch 1）──
 def _extract_graph_frame_kind(chunk: Any) -> Iterator[tuple[str, str]]:
-    """从 AIMessageChunk 提取 (kind, text) 增量。
-
-    - content 字符串 → content 帧；
-    - content blocks（思考型模型）type=thinking/reasoning → reasoning 帧，text 块 → content 帧；
-    - additional_kwargs.reasoning_content → reasoning 帧（OpenAI 兼容思考模型常见字段）。
-    """
-    content = chunk.content
-    if isinstance(content, str) and content:
-        yield ("content", content)
-    elif isinstance(content, list):
-        for block in content:
-            if not isinstance(block, dict):
-                continue
-            if block.get("type") in ("thinking", "reasoning") and isinstance(block.get("thinking"), str):
-                yield ("reasoning", block["thinking"])
-            elif isinstance(block.get("text"), str) and block["text"]:
-                yield ("content", block["text"])
-    reasoning = getattr(chunk, "additional_kwargs", {}).get("reasoning_content")
-    if isinstance(reasoning, str) and reasoning:
-        yield ("reasoning", reasoning)
+    """从 AIMessageChunk 提取 (kind, text) 增量；协议差异由 model_factory 统一处理。"""
+    yield from model_factory.extract_chunk_frames(chunk)
 
 
 def _stream_graph_frames(
@@ -207,8 +188,8 @@ def _stream_graph_frames(
 ) -> Iterator[tuple[str, str]]:
     """跑 LangGraph 聊天图，把增量桥接成 (kind, text) 二元组流。
 
-    - kind="content"/"reasoning"/"tool_call"/"tool_result"，与 gateway.chat_stream
-      及契约 6.1.1 的帧序列一致；stream_chat 的帧下发/空回复兜底/call_log 复用不变。
+    - kind="content"/"reasoning"/"tool_call"/"tool_result"，与契约 6.1.1 一致；
+      帧下发/空回复兜底/call_log 复用不变。
     - provider 经 configurable.graph_provider 注入节点（模型对象不能烧进编译单例）；
       session_factory 经 configurable.graph_session_factory 注入 tool 节点写 AGENT_TOOL 日志。
     - system prompt 作为 SystemMessage 放进消息流头部；历史上下文拼在 user_prompt 里
@@ -273,10 +254,9 @@ def suggest_tags(
     request_model: str | None,
 ) -> list[str]:
     """按模块（1=日记）生成推荐标签，排除用户已有标签。非流式，返回标签名列表。"""
-    gateway = get_gateway()
     session_factory = _session_factory()
     start = time.monotonic()
-    provider_tag = gateway.provider_tag(provider)
+    provider_tag = model_factory.provider_tag(provider)
 
     system_prompt = prompts_loader.get_tag_suggest_system_prompt()
     user_prompt = prompts_loader.build_tag_suggest_prompt(
@@ -287,7 +267,7 @@ def suggest_tags(
     error_message: str | None = None
     tags: list[str] = []
     try:
-        reply = gateway.chat_text(provider, request_model, system_prompt, user_prompt)
+        reply = model_factory.invoke_text(provider, request_model, system_prompt, user_prompt)
         tags = _parse_tag_list(reply, existing_tags)
     except Exception as exc:  # noqa: BLE001
         success = False

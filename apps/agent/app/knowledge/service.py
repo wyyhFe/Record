@@ -1,6 +1,6 @@
 """知识库域业务逻辑 —— 对齐 Java KnowledgeServiceImpl。
 
-同步实现（FastAPI 在 threadpool 中跑同步路由），直接用 SQLAlchemy Session + Milvus + gateway。
+同步实现（FastAPI 在 threadpool 中跑同步路由），直接用 SQLAlchemy Session + Milvus + model_factory。
 错误串、状态码、切片算法、检索流程均与 Java 逐字对齐，保证前端无缝切换。
 """
 
@@ -15,7 +15,7 @@ from typing import Any
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.ai.gateway import AiGateway
+from app.ai import model_factory
 from app.ai.provider_registry import AiProviderRegistry
 from app.common.response import BusinessException, ErrorCode
 from app.config import settings
@@ -42,9 +42,8 @@ _RAG_SYSTEM_PROMPT = (
 
 
 class KnowledgeService:
-    def __init__(self, registry: AiProviderRegistry, gateway: AiGateway) -> None:
+    def __init__(self, registry: AiProviderRegistry) -> None:
         self._registry = registry
-        self._gateway = gateway
 
     # ── 知识库 CRUD ──
 
@@ -188,7 +187,7 @@ class KnowledgeService:
             embedding_provider = self._registry.resolve_embedding_provider(None)
             self._check_dimension_match(embedding_provider)
 
-            vectors = self._gateway.embed_all(embedding_provider, chunks)
+            vectors = model_factory.embed_all(embedding_provider, chunks)
             vector_store = get_vector_store()
 
             chunk_ids: list[int] = []
@@ -247,7 +246,7 @@ class KnowledgeService:
             return {"hits": [], "totalHits": 0}
         safe_top_k = min(max(top_k, 1), 20)
         embedding_provider = self._registry.resolve_embedding_provider(None)
-        query_vector = self._gateway.embed_all(embedding_provider, [query.strip()])[0]
+        query_vector = model_factory.embed_all(embedding_provider, [query.strip()])[0]
         vector_store = get_vector_store()
         fetch_size = min(safe_top_k * 4, 64)
         hits = vector_store.search(
@@ -294,7 +293,7 @@ class KnowledgeService:
         )
         chat_provider = self._registry.resolve_chat_provider(None)
         try:
-            answer = self._gateway.chat_text(chat_provider, None, _RAG_SYSTEM_PROMPT, user_prompt)
+            answer = model_factory.invoke_text(chat_provider, None, _RAG_SYSTEM_PROMPT, user_prompt)
         except BusinessException as exc:
             raise BusinessException(ErrorCode.KNOWLEDGE_ERROR, f"AI 回答生成失败：{exc.message}") from exc
         if not answer.strip():
@@ -362,7 +361,7 @@ def get_knowledge_service() -> KnowledgeService:
     return _service
 
 
-def init_knowledge_service(registry: AiProviderRegistry, gateway: AiGateway) -> KnowledgeService:
+def init_knowledge_service(registry: AiProviderRegistry) -> KnowledgeService:
     global _service
-    _service = KnowledgeService(registry, gateway)
+    _service = KnowledgeService(registry)
     return _service

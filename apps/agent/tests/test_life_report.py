@@ -11,7 +11,7 @@ from app.ai.report_client import CheckinStat, DiarySummary, MemorialUpcoming, Re
 
 def _service() -> LifeReportService:
     # 这些用例只走纯函数路径，依赖对象用不到，传占位
-    return LifeReportService(None, None, None, None)  # type: ignore[arg-type]
+    return LifeReportService(None, None, None)  # type: ignore[arg-type]
 
 
 def test_resolve_window_week_is_last_full_week() -> None:

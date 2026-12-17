@@ -17,8 +17,7 @@ from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from app.ai import call_log
-from app.ai.gateway import AiGateway
+from app.ai import call_log, model_factory
 from app.ai.life_report_schemas import (
     LifeReportHistoryItem,
     LifeReportRequest,
@@ -47,12 +46,10 @@ class LifeReportService:
         self,
         session_factory: Callable[[], Any],
         registry: AiProviderRegistry,
-        gateway: AiGateway,
         report_client: ReportClient,
     ) -> None:
         self._session_factory = session_factory
         self._registry = registry
-        self._gateway = gateway
         self._report = report_client
 
     # ── 主入口 ──
@@ -67,8 +64,8 @@ class LifeReportService:
         model: str | None = None
         try:
             provider = self._registry.resolve_chat_provider(request.provider_id)
-            model = self._gateway.require_chat_model(provider, request.model)
-            reply = self._gateway.chat_text(
+            model = model_factory.require_chat_model(provider, request.model)
+            reply = model_factory.invoke_text(
                 provider,
                 request.model,
                 self._load_system_prompt(),
@@ -95,7 +92,7 @@ class LifeReportService:
         call_log.save_life_report_call_log(
             self._session_factory,
             user_id=user_id,
-            provider_tag=self._gateway.provider_tag(provider) if provider else None,
+            provider_tag=model_factory.provider_tag(provider) if provider else None,
             model=model,
             success=error_message is None,
             duration_ms=int((time.monotonic() - start_time) * 1000),
@@ -353,9 +350,8 @@ def get_life_report_service() -> LifeReportService:
 def init_life_report_service(
     session_factory: Callable[[], Any],
     registry: AiProviderRegistry,
-    gateway: AiGateway,
     report_client: ReportClient,
 ) -> LifeReportService:
     global _service
-    _service = LifeReportService(session_factory, registry, gateway, report_client)
+    _service = LifeReportService(session_factory, registry, report_client)
     return _service

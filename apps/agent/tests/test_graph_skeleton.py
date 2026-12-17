@@ -32,7 +32,7 @@ def test_graph_runs_and_appends_ai_message(monkeypatch):
     """START→chatbot→(无 tool_calls)→END 跑通，AI 回复进 messages（mock 模型，不依赖真实供应商）。"""
     import app.ai.graph.nodes as nodes
 
-    monkeypatch.setattr(nodes, "build_chat_model", lambda provider, tools=None: _FakeModel())
+    monkeypatch.setattr(nodes, "build_chat_model", lambda provider, tools=None, requested_model=None: _FakeModel())
     graph = build_graph()
     state = initial_state(1, "c1", "你好", None)
     config = {"configurable": {"graph_provider": _FakeProvider()}}
@@ -146,23 +146,25 @@ def test_stream_chat_graph_path(monkeypatch, tmp_path):
 
 
 def test_stream_chat_fallback_path_when_disabled(monkeypatch):
-    """graph_chat_enabled=False 时走 gateway 直连旧路径（回归保护）。"""
+    """graph_chat_enabled=False 时走模型工厂直连流式旧路径（回归保护）。"""
     import app.ai.service as svc
 
     monkeypatch.setattr(svc.settings, "graph_chat_enabled", False)
     called = {}
 
-    class _FakeGateway:
+    class _FakeFactory:
         PROTOCOL_ANTHROPIC = "anthropic"
 
-        def provider_tag(self, provider):
+        @staticmethod
+        def provider_tag(provider):
             return "openai-compatible"
 
-        def chat_stream(self, provider, request_model, system_prompt, user_prompt):
+        @staticmethod
+        def stream_text(provider, request_model, system_prompt, user_prompt):
             called["path"] = "gateway"
             yield ("content", "直连回答")
 
-    monkeypatch.setattr(svc, "get_gateway", lambda: _FakeGateway())
+    monkeypatch.setattr(svc, "model_factory", _FakeFactory)
 
     class _Store:
         def load_chat_history(self, uid, cid, msg):
@@ -207,7 +209,7 @@ def test_tool_frames_emit_via_custom_stream_in_order(monkeypatch):
                 tool_calls=[{"name": "draft_diary", "args": {"text": "和朋友爬山，累但开心"}, "id": "call_1"}],
             )
 
-    monkeypatch.setattr(nodes, "build_chat_model", lambda provider, tools=None: _FakeToolModel())
+    monkeypatch.setattr(nodes, "build_chat_model", lambda provider, tools=None, requested_model=None: _FakeToolModel())
 
     def _fake_run_tool(*args, **kwargs):
         events.append("run_tool")

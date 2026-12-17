@@ -14,8 +14,7 @@ from typing import Any
 
 from sqlalchemy import text
 
-from app.ai import crypto
-from app.ai.gateway import PROTOCOL_ANTHROPIC, AiGateway
+from app.ai import crypto, model_factory
 from app.ai.provider_registry import (
     DEFAULT_PROTOCOL,
     SCOPE_SYSTEM,
@@ -39,8 +38,7 @@ TEST_MAX_TOKENS = 64
 TEST_TIMEOUT_SECONDS = 15.0
 _TEST_SYSTEM = "你是连通性测试助手，收到任何消息都只回复：OK"
 
-# 本期支持的协议（对齐 gateway 实现）
-SUPPORTED_PROTOCOLS = (DEFAULT_PROTOCOL, PROTOCOL_ANTHROPIC)
+SUPPORTED_PROTOCOLS = (DEFAULT_PROTOCOL, model_factory.PROTOCOL_ANTHROPIC)
 
 Row = dict[str, Any]
 
@@ -50,11 +48,9 @@ class AiProviderService:
         self,
         session_factory: Callable[[], Any],
         registry: AiProviderRegistry,
-        gateway: AiGateway,
     ) -> None:
         self._session_factory = session_factory
         self._registry = registry
-        self._gateway = gateway
 
     # ── 连通性测试 ──
     def test(self, request: AiProviderTestRequest) -> AiProviderTestVO:
@@ -92,7 +88,7 @@ class AiProviderService:
         if not model:
             return fail(None, "该绑定未配置默认聊天模型，请在表单中填写 model")
         try:
-            reply = self._gateway.test_chat(provider, model, _TEST_SYSTEM, "ping")
+            reply = model_factory.test_chat(provider, model, _TEST_SYSTEM, "ping")
             return AiProviderTestVO(
                 ok=True, latency_ms=self._elapsed_ms(start), model=model,
                 reply=(reply or "").strip(), error=None,
@@ -107,7 +103,7 @@ class AiProviderService:
     def list_models(self, request: AiProviderModelsRequest) -> list[AiModelOptionVO]:
         """按协议调厂商 /models，返回可选模型下拉项。provider_id 传则用已存配置，否则用草稿。"""
         provider = self._resolve_for_models(request)
-        options = self._gateway.list_models(provider)
+        options = model_factory.list_models(provider)
         return [AiModelOptionVO(id=opt["id"], name=opt["name"]) for opt in options]
 
     def _resolve_for_models(self, request: AiProviderModelsRequest) -> ResolvedAiProvider:
@@ -331,8 +327,7 @@ def get_provider_service() -> AiProviderService:
 def init_provider_service(
     session_factory: Callable[[], Any],
     registry: AiProviderRegistry,
-    gateway: AiGateway,
 ) -> AiProviderService:
     global _service
-    _service = AiProviderService(session_factory, registry, gateway)
+    _service = AiProviderService(session_factory, registry)
     return _service

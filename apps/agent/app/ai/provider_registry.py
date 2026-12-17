@@ -44,7 +44,7 @@ class AiModelSpec:
 
 @dataclass(frozen=True)
 class ResolvedAiProvider:
-    """解析后的供应商：可直接喂给 gateway 调 OpenAI 兼容接口。"""
+    """解析后的供应商：可直接喂给 model_factory 构造 LangChain ChatModel。"""
 
     id: int
     scope: str

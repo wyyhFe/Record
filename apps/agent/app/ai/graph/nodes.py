@@ -1,7 +1,6 @@
 """聊天图节点 —— chatbot + tool（Batch 1 骨架，Batch 2 按接缝说明接入工具层）。
 
-模型层：ChatOpenAI 直连供应商 OpenAI 兼容端点（base_url/api_key 来自 ResolvedAiProvider）。
-gateway.py 保留不动；图内模型不经过它。
+模型层：统一经 app.ai.model_factory 构造 ChatOpenAI / ChatAnthropic（OpenAI 兼容与 Anthropic 都走 LangChain）。
 
 流式：节点返回的 AIMessage 由 builder 层以 stream_mode="messages" 订阅，
 service.stream_chat 负责把增量桥接成 SSE message/reasoning 帧。
@@ -22,11 +21,10 @@ from typing import Any
 
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
-from langchain_openai import ChatOpenAI
 from langgraph.config import get_stream_writer
 
 from app.ai.graph.state import GraphState
-from app.config import settings
+from app.ai.model_factory import create_chat_model
 
 logger = logging.getLogger("record.ai.graph.nodes")
 
@@ -34,52 +32,13 @@ logger = logging.getLogger("record.ai.graph.nodes")
 MAX_TOOL_ROUNDS = 6
 
 
-class ReasoningAwareChatOpenAI(ChatOpenAI):
-    """把上游 reasoning 增量补回 additional_kwargs 的 ChatOpenAI。
-
-    langchain-openai 的 _convert_delta_to_message_chunk 不提取 delta.reasoning_content
-    （DeepSeek-R1 / sensenova 等思考型模型的 OpenAI 兼容字段），导致图路径 reasoning
-    帧丢失（gateway 直连路径自己解析 SSE 不受影响）。这里在流式 chunk 转换后把该字段
-    塞回 additional_kwargs.reasoning_content，service._extract_graph_frame_kind 已支持读取。
-    """
-
-    def _convert_chunk_to_generation_chunk(  # noqa: D102 - 覆写内部钩子
-        self,
-        chunk: dict[str, Any],
-        default_chunk_class: type,
-        base_generation_info: dict[str, Any] | None,
-    ) -> Any:
-        generation = super()._convert_chunk_to_generation_chunk(chunk, default_chunk_class, base_generation_info)
-        if generation is None:
-            return None
-        choices = chunk.get("choices") or []
-        delta = choices[0].get("delta") or {} if choices else {}
-        reasoning = delta.get("reasoning_content") or delta.get("reasoning")
-        if isinstance(reasoning, str) and reasoning:
-            generation.message.additional_kwargs["reasoning_content"] = reasoning
-        return generation
-
-
-def build_chat_model(provider: Any, tools: list[dict[str, Any]] | None = None) -> ReasoningAwareChatOpenAI:
-    """由解析后的供应商对象构造 ChatOpenAI（OpenAI 兼容端点直连）。
-
-    - Anthropic 协议供应商当前不进图路径（service 层分流），此处只处理 openai-compatible。
-    - temperature/max_tokens 对齐 settings.chat_*，与 gateway 直连行为一致。
-    - tools 非 None 且非空时绑定 function-calling 工具（OpenAI tools 参数）。
-    """
-    base_url = provider.base_url.rstrip("/")
-    kwargs: dict[str, Any] = {
-        "model": provider.effective_chat_model(None) or "",
-        "api_key": provider.api_key or "",
-        "base_url": base_url if base_url.endswith("/v1") else base_url,
-        "temperature": settings.chat_temperature,
-        "max_tokens": settings.chat_max_tokens,
-        "timeout": settings.chat_timeout_seconds,
-        "streaming": True,
-    }
-    if tools:
-        kwargs["tools"] = tools
-    return ReasoningAwareChatOpenAI(**kwargs)
+def build_chat_model(
+    provider: Any,
+    tools: list[dict[str, Any]] | None = None,
+    requested_model: str | None = None,
+) -> Any:
+    """节点侧模型构造：委托统一 model_factory，streaming=True 供 messages 流式订阅。"""
+    return create_chat_model(provider, requested_model=requested_model, tools=tools, streaming=True)
 
 
 def _tool_round(state: GraphState) -> int:
@@ -102,7 +61,7 @@ def chatbot(state: GraphState, config: RunnableConfig) -> dict[str, Any]:
         from app.ai.graph.tools import function_schemas
 
         tools = function_schemas()
-    model = build_chat_model(provider, tools)
+    model = build_chat_model(provider, tools, state.get("request_model"))
     reply = model.invoke(state["messages"])
     return {"messages": [reply]}
 

@@ -22,7 +22,7 @@
 lifeRecord-multi/
 ├── apps/
 │   ├── server/          # Java 业务后端（modules 15 个业务模块 + common + integration + internal）
-│   ├── agent/           # Python AI 域（app/ai 网关与图、app/knowledge RAG、app/common）
+│   ├── agent/           # Python AI 域（app/ai 聊天/供应商/图、app/knowledge RAG、app/core 公共底座）
 │   ├── web/             # H5（views 12 个页面域 + api 封装层 + 设计 token）
 │   └── admin/           # 管理后台（vue-pure-admin 定制）
 ├── deploy/edge-nginx/   # 边缘 nginx（唯一对外入口 80/443，profile=edge）
@@ -78,13 +78,13 @@ docker compose --profile edge up -d --build   # 含边缘 nginx（域名/HTTPS�
 H5 (views/ai/index.vue, reactive ChatLine + parseSseBuffer)
   → vite proxy /agent（compress:false，防 gzip 缓冲）
   → FastAPI service.py stream_chat（SSE 逐帧）
-  → gateway.py httpx 直连 LLM 供应商（anthropic/openai 两种 payload）
-  → provider_registry：DB 路由，is_default 优先，API Key AES-256-GCM（crypto.py，KEK=APP_AI_PROVIDER_KEK）
-  → LangGraph 图（app/ai/graph/）：state/nodes/tools/builder
+  → model_factory（LangChain ChatOpenAI / ChatAnthropic，双协议统一）；图路径与直连路径共用
+  → provider_registry：仅 admin 系统内置供应商，is_default 优先，API Key AES-256-GCM（crypto.py，KEK=APP_AI_PROVIDER_KEK）
+  → LangGraph 图（app/ai/graph/）：state/nodes/tools/builder（tool 帧走 custom stream）
   → 工具 → Java internal 只读接口（report_client）
 ```
 
-供应商默认 sensenova + DeepSeek；会话历史/思考过程存 Redis（conversation_store）；调用日志 `call_log.py`（scene 区分场景）。
+供应商由 admin 维护系统内置配置；会话历史/思考过程存 Redis（`app/ai/chat/conversation_store.py`）；调用日志 `app/ai/chat/call_log.py`（scene 区分场景）。
 
 ## 6. 跨会话协作
 

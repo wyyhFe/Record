@@ -16,7 +16,7 @@ dependencies = [
     "alembic>=1.13",
     # 认证：与 Java 侧同一把 APP_JWT_SECRET（HS256）自行验签
     "pyjwt>=2.8",
-    # HTTP 客户端（OpenAI 兼容调用 + 未来调 Java internal 接口）
+    # HTTP 客户端（调 Java internal 只读接口）
     "httpx>=0.27",
     # API Key AES-256-GCM 加解密（沿用 Java 侧 APP_AI_PROVIDER_KEK 思路）
     "cryptography>=42.0",
@@ -33,10 +33,6 @@ dependencies = [
 # 第 3 步 RAG：直连 Milvus（pymilvus），与 Java langchain4j 建的 collection 字节兼容
 rag = [
     "pymilvus>=2.4",
-]
-# 真正的 agent 工具循环（导入 agent）再启用
-agent = [
-    "langgraph>=0.2",
 ]
 
 [dependency-groups]

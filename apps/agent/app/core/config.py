@@ -83,8 +83,9 @@ class Settings(BaseSettings):
     # ── LangGraph 图执行路径（Batch 1）──
     # True：聊天走 LangGraph 图；False：保留模型工厂直连流式旧路径（回归基线开关）。
     graph_chat_enabled: bool = True
-    # 图内模型聊天超时（秒）；未配置时回落 chat_timeout_ms。
-    graph_chat_timeout_seconds: float = 60.0
+
+    # 允许跨域的来源正则；生产同源反代下用不到，默认仅放开本地开发端口
+    cors_allow_origin_regex: str = r"https?://(localhost|127\.0\.0\.1)(:\d+)?"
 
     @property
     def chat_timeout_seconds(self) -> float:

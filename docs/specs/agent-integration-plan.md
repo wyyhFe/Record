@@ -20,12 +20,12 @@
 前端 H5 (apps/web, Vite+Vant, 13000)
    │  SSE (events: message / reasoning / error)
    ▼
-apps/agent (FastAPI 18100, uv + pydantic-settings)
-   ├─ app/ai/gateway.py        # LLM 供应商 HTTP 客户端（anthropic/openai 两种 payload）
-   ├─ app/ai/provider_registry.py / provider_service.py  # 供应商路由（is_default 优先）
-   ├─ app/ai/conversation_store.py  # Redis 会话历史
-   ├─ app/ai/call_log.py       # 调用日志（雪花 id: app/common/id_gen.py）
-   ├─ app/ai/prompts/          # system.md / tag-suggest/
+apps/agent (FastAPI 18100 host → 容器 8100, uv + pydantic-settings)
+   ├─ app/ai/providers/model_factory.py  # LangChain ChatOpenAI / ChatAnthropic 统一模型工厂
+   ├─ app/ai/providers/registry.py / service.py  # 系统内置供应商（admin 维护，is_default 优先）
+   ├─ app/ai/chat/conversation_store.py  # Redis 会话历史
+   ├─ app/ai/chat/call_log.py  # 调用日志（雪花 id: app/core/common/id_gen.py）
+   ├─ app/ai/chat/prompts/     # system.md / style-spec.md / tag-suggest/
    └─ INTERNAL_TOKEN           # agent → Java 内部接口鉴权
    ▼
 apps/server (Java SpringBoot 18080, MyBatis-Plus, Flyway V1 单基线)
@@ -51,8 +51,8 @@ apps/server (Java SpringBoot 18080, MyBatis-Plus, Flyway V1 单基线)
                       ├─ tools.py        # 工具注册表（HTTP → Java 内部 API）
                       ├─ checkpointer.py # RedisSaver 封装
                       └─ builder.py      # StateGraph 组装 + 编译单例
-              LangGraph Model 层: ChatOpenAI(base_url=供应商端点, api_key=...)
-              （gateway.py 保留不动，图内模型直连供应商端点）
+              LangGraph Model 层: providers/model_factory.py
+              （OpenAI 兼容 ChatOpenAI / Anthropic ChatAnthropic 统一构造，支持工具绑定）
 ```
 
 SSE 帧扩展（新增两种，前端加渲染）：
@@ -289,7 +289,8 @@ class ToolResult:
 - [x] Batch 1 LangGraph 骨架（fix/langgraph-b1@27abce4，已并 main）
 - [x] Batch 2 工具层 —— 已重做：新增 `query_diaries` / `query_checkins` / `query_memorials` 只读工具（经 report_client）。原始说明：原交付 `fix/langgraph-b2@6b9087c`（main@1e68c35）含的旧业务查询工具随对应功能下线（`b603567`）一起删除；现 `apps/agent/app/ai/graph/tools.py` 注册表只剩 Batch 3 的 `draft_diary`，**没有任何读取业务数据的只读工具**，本批验收标准（问"我上次去武汉写了什么"能查日记）已无法通过。重做范围见 §9。
 - [x] Batch 3 写工具 + 确认（fix/langgraph-b3@b57be96，已并 main；确认卡组件+解析型工具已交付）
-- [ ] Batch 4 会话状态升级（等 B1 已合并 ✓，可开工）
+- [ ] Batch 4 会话状态升级（未开工）
+- [x] 2026-12-17 清理与整改（chore/agent-cleanup）：清理旧业务残留文案；下线 AI 润写（agent+H5）；下线用户级供应商；tool 帧改 LangGraph custom stream 并删除 `pending_tool_frames`；只读工具补齐；统一模型调用层（删除 gateway.py，新增 langchain-anthropic）；目录按领域内分层重整。
 - [ ] Batch 5 A2A Server
 - [ ] Batch 6 多 Agent / 主动式（待拆）
 

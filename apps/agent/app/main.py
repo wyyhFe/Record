@@ -31,7 +31,7 @@ from app.knowledge.service import init_knowledge_service
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    # 初始化供应商解析器 / 网关 / 会话存储 / 调用日志的 DB 会话工厂
+    # 初始化供应商解析器 / 会话存储 / 调用日志及依赖服务
     registry = init_registry(SessionLocal)
     service.set_session_factory(SessionLocal)
     init_knowledge_service(registry)
@@ -59,12 +59,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# 生产同源反代下其实用不到 CORS，但本地 dev 直连（web/admin dev server）
-# 时保留域名兜底；与 Java 侧 CORS_ALLOWED_ORIGIN_PATTERNS 语义一致。
+# 生产同源反代下其实用不到 CORS；默认只放开 localhost/127.0.0.1，
+# 需要其它来源时通过 CORS_ALLOW_ORIGIN_REGEX 环境变量覆盖。
 # 注意：Starlette 的 CORSMiddleware 用 allow_origin_regex（不是 allow_origin_patterns）。
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=".*",
+    allow_origin_regex=settings.cors_allow_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -28,15 +28,15 @@ apps/agent (FastAPI, 18100, 前缀 /agent)
   ├─ deps.get_account_id          # JWT HS256 自验签（与 Java 同一把 APP_JWT_SECRET）
   ├─ ai/router.py                 # /ai/chat/stream、/ai/tags/suggest、会话 CRUD
   │    └─ _stream_with_resolve    # 解析期异常也转 SSE error 帧，保持流式契约
-  ├─ ai/provider_registry.py      # 30s 进程内缓存；仅系统内置供应商（user_id=0）；DB 唯一事实源
+  ├─ ai/providers/registry.py     # 30s 进程内缓存；仅系统内置供应商（user_id=0）；DB 唯一事实源
   ├─ ai/service.py stream_chat
   │    ├─ conversation_store.load_chat_history   # Redis 取最近 20 条拼成字符串 prompt
   │    ├─ store.save_turn(user)
-  │    ├─ graph_chat_enabled && 非 anthropic → ai/graph（LangGraph）
-  │    │    └─ chatbot ⇄ tools（最多 6 轮）→ pending_tool_frames
-  │    └─ 否则 → ai/gateway.py chat_stream（httpx 直连 SSE）
-  ├─ ai/conversation_store.py     # Redis：messages list / summary string / index zset，TTL 7 天
-  └─ ai/call_log.py               # MySQL biz_ai_call_log（雪花 id，失败不阻断）
+  │    ├─ graph_chat_enabled → ai/graph（LangGraph，双协议支持）
+  │    │    └─ chatbot ⇄ tools（最多 6 轮）；tool 帧经 get_stream_writer 写 custom stream
+  │    └─ 否则 → ai/providers/model_factory.stream_text（LangChain 流式）
+  ├─ ai/chat/conversation_store.py  # Redis：messages list / summary string / index zset，TTL 7 天
+  └─ ai/chat/call_log.py          # MySQL biz_ai_call_log（雪花 id，失败不阻断）
   ▼
 LLM 供应商（OpenAI 兼容 / Anthropic Messages，每请求按 provider 解析）
 ```
@@ -60,7 +60,7 @@ LLM 供应商（OpenAI 兼容 / Anthropic Messages，每请求按 provider 解�
 
 ### 1.4 Token 计量现状（缺口）
 
-- gateway 直连路径：`_iter_sse_tokens` 只解析 `choices[0].delta` 的正文/推理增量，**忽略 `usage` 字段**；Anthropic 的 `message_delta.usage` 同样忽略。
+- 流式链路（LangChain ChatModel）当前只消费正文/思考增量，**未采集 usage 字段**。
 - LangGraph 路径：`ChatOpenAI` 在**自定义 base_url** 下 `stream_usage` 默认关闭（已核实 langchain-openai 1.8.5 源码）；`AIMessageChunk.usage_metadata` 字段存在但拿不到值。
 - `biz_ai_call_log` 无 token 列；会话消息、会话摘要也无 token 字段。
 - 结论：**当前没有任何地方能回答"这个会话消耗了多少 token"**。
@@ -73,21 +73,21 @@ LLM 供应商（OpenAI 兼容 / Anthropic Messages，每请求按 provider 解�
 
 ### 1.6 RAG 现状
 
-| 环节   | 实现                                                                      |
-| ------ | ------------------------------------------------------------------------- |
-| 切分   | `knowledge/chunker.py` 手写：字符滑窗 600 / 重叠 100 / 回扫 50 找句读边界 |
-| 向量化 | `gateway.embed_all`：httpx 直连 OpenAI 兼容 `/embeddings`（无框架）       |
-| 存储   | Milvus 2.4（pymilvus 直连，IVF_FLAT + COSINE，nlist=128）                 |
-| 检索   | 多取 `top_k*4`（≤64）后**客户端过滤** user_id+kb_id，阈值 0.65            |
-| 问答   | `ask_rag` 非流式；仅 admin 知识库 RAG 页可用                              |
-| 与聊天 | **完全未接入**：聊天图里没有知识库检索工具，会话也未绑定知识库            |
+| 环节   | 实现                                                                       |
+| ------ | -------------------------------------------------------------------------- |
+| 切分   | `knowledge/chunker.py` 手写：字符滑窗 600 / 重叠 100 / 回扫 50 找句读边界  |
+| 向量化 | `model_factory.embed_all`：LangChain OpenAIEmbeddings（OpenAI 兼容供应商） |
+| 存储   | Milvus 2.4（pymilvus 直连，IVF_FLAT + COSINE，nlist=128）                  |
+| 检索   | 多取 `top_k*4`（≤64）后**客户端过滤** user_id+kb_id，阈值 0.65             |
+| 问答   | `ask_rag` 非流式；仅 admin 知识库 RAG 页可用                               |
+| 与聊天 | **完全未接入**：聊天图里没有知识库检索工具，会话也未绑定知识库             |
 
 ### 1.7 代码中已发现的问题（本次一并登记，避免重复排查）
 
 > 状态：2026-12-14 复核，`chore/agent-cleanup` 分支已处理第 2、4、5 条；第 1 条转 §9 重做；第 3 条随结构重排一并清理。
 
 1. 「查日记工具」不存在：`graph/tools.py` 注册表**只有 `draft_diary`**，旧业务查询工具随对应功能下线被删。查日记/打卡/纪念日工具需按 `agent-integration-plan.md` §9 重做。
-2. ~~`gateway.chat_vision`、`tools.sse_content_frame` 无任何调用方，是死代码。~~ 已处理（2026-12-14）：两者均已删除。`chat_vision` 与其依赖的 `vision_model` 列一并下线——用户明确不做图片识别，`0005_merge_user_provider` 迁移负责 DROP COLUMN（生产库无该列，迁移幂等跳过）。§2 P1「图片理解」同步取消。
+2. ~~旧模型网关的 `chat_vision`、`tools.sse_content_frame` 无任何调用方，是死代码。~~ 已处理：两者均已删除；旧网关也已整体移除，模型调用统一至 `providers/model_factory.py`。`vision_model` 列随 `0005_merge_user_provider` 下线。
 3. 多个模块注释写「对齐 Java AiServiceImpl / AiGateway」，但 **Java 侧已无 AI 代码**（pom 无 AI 依赖、modules 无 ai/knowledge 目录）——注释过期，随结构重排清理。
 4. ~~`config.rag_embedding_dimension` 未被使用（实际校验用 `milvus_dimension`）。~~ 已删除。
 5. ~~`call_log` 中有一个无调用方的旧场景常量。~~ 已改名为 `_SCENE_LIFE_REPORT="LIFE_REPORT"`，对应函数 `save_life_report_call_log`；历史库里的旧场景行保留不动。

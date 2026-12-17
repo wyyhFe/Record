@@ -32,12 +32,12 @@ related: [spec.md, ../agent-integration-plan.md]
 
 ### agent
 
-- [ ] `app/ai/gateway.py`：`_iter_sse_tokens` 解析 usage（OpenAI `choices[].usage` / 顶层 `usage`；Anthropic `message_start.message.usage` + `message_delta.usage`），产出 `("usage", json)` 帧；`_build_payload` 流式请求补 `stream_options.include_usage=true`（按供应商能力开关）
+- [ ] `app/ai/providers/model_factory.py`：`_iter_sse_tokens` 解析 usage（OpenAI `choices[].usage` / 顶层 `usage`；Anthropic `message_start.message.usage` + `message_delta.usage`），产出 `("usage", json)` 帧；`_build_payload` 流式请求补 `stream_options.include_usage=true`（按供应商能力开关）
 - [ ] `app/ai/graph/nodes.py`：`build_chat_model` 显式传 `stream_usage=True`（自定义 base_url 下默认关闭，已核实）
 - [ ] `app/ai/service.py`：`stream_chat` 收集 usage，在 `done` 前发 `usage` 帧；空回复/异常路径也尽量落日志
 - [ ] `app/ai/call_log.py`：`_insert` 增 prompt/completion/total/reasoning token 参数
 - [ ] `alembic/versions/0004_ai_usage_tokens.py`：`biz_ai_call_log` 加 4 列（`information_schema` 幂等检查，策略同 0003）
-- [ ] `app/ai/conversation_store.py`：消息体加 `usage`；summary 加 `totalTokens` 累计
+- [ ] `app/ai/chat/conversation_store.py`：消息体加 `usage`；summary 加 `totalTokens` 累计
 - [ ] `app/ai/schemas.py`：`AiChatRequest` 增可选 `reasoningEffort`、`knowledgeBaseId`
 
 ### web
@@ -56,7 +56,7 @@ related: [spec.md, ../agent-integration-plan.md]
 分支：`fix/ai-model-switch`
 
 - [ ] `app/ai/provider_registry.py`：`AiModelSpec.parse` 补读 `context_window` / `max_tokens` / `supports_reasoning`；`ResolvedAiProvider` 增 `model_spec(requested_model)` 查询方法
-- [ ] `app/ai/gateway.py`：`_build_payload` 的 max_tokens 取「请求模型 spec > 全局默认」；`reasoning_effort` 仅当 provider 声明支持时写入
+- [ ] `app/ai/providers/model_factory.py`：`_build_payload` 的 max_tokens 取「请求模型 spec > 全局默认」；`reasoning_effort` 仅当 provider 声明支持时写入
 - [ ] `app/ai/graph/nodes.py`：`build_chat_model` 同上取模型级参数与 reasoning_effort
 - [ ] `app/ai/router.py` + `service.py`：`stream_chat` 透传 `providerId/model/reasoningEffort`
 - [ ] `app/ai/schemas.py`：`AiProviderSaveRequest` 的 models 项已含 contextWindow/maxTokens，确认 VO 回显
@@ -74,7 +74,7 @@ related: [spec.md, ../agent-integration-plan.md]
 - [ ] 工具可见性：`function_schemas()` 按会话绑定的 `knowledgeBaseId` 动态过滤（无绑定不暴露该工具）
 - [ ] `app/ai/graph/nodes.py`：工具出参进 ToolMessage；回答引用由 `service.stream_chat` 在 `done` 前发 `sources` 帧
 - [ ] `app/ai/service.py`：会话绑定知识库（读写 summary 的 `knowledgeBaseId`），未绑定时跳过
-- [ ] `app/ai/conversation_store.py`：`create_conversation`/`rename` 支持 `knowledgeBaseId` 参数
+- [ ] `app/ai/chat/conversation_store.py`：`create_conversation`/`rename` 支持 `knowledgeBaseId` 参数
 - [ ] web `src/api/ai.ts`：`onSources` 回调 + `sources` 帧解析
 - [ ] web `src/views/ai/index.vue`：引用来源可折叠列表（标题 + 片段 + 相关度），点击跳知识库详情（H5 暂无知识库页 → 先只读展示，跳转延期登记）
 - [ ] 检索质量：`vector_store.search` 从客户端过滤改为 Milvus `expr`（`user_id == X and knowledge_base_id == Y`），保留客户端过滤作为降级
@@ -111,7 +111,7 @@ related: [spec.md, ../agent-integration-plan.md]
 
 ## 代码卫生（可随时做，不单独建分支）
 
-- [x] 死代码处置（2026-12-14，`chore/agent-cleanup`）：删除 `tools.sse_content_frame`（连带单测）与 `config.rag_embedding_dimension`；旧场景常量改名为 `_SCENE_LIFE_REPORT`（函数 `save_life_report_call_log`）；`gateway.chat_vision` 与 `_build_vision_payload` 一并删除——用户确认不做图片识别，`vision_model` 列随 `0005_merge_user_provider` 迁移下线，§2 P1「图片理解」取消
+- [x] 死代码处置（2026-12-14，`chore/agent-cleanup`）：删除 `tools.sse_content_frame`（连带单测）与 `config.rag_embedding_dimension`；旧场景常量改名为 `_SCENE_LIFE_REPORT`（函数 `save_life_report_call_log`）；旧模型网关的 `chat_vision` 与 `_build_vision_payload` 一并删除——用户确认不做图片识别，`vision_model` 列随 `0005_merge_user_provider` 迁移下线，§2 P1「图片理解」取消
 - [x] 已下线功能残留清理（2026-12-14）：admin `dashboard/index.vue` 的 `statRows`/`dash-stat*` 命名统一；纠正 `UserMergeServiceImpl` 关于 `biz_user_tag` 唯一键的过期注释（基线实际为 `(account_id, module_type, name)`）
 - [x] 修正 `agent-integration-plan.md` §8 进度：Batch 2 标记为「部分失效，需重做」，并新增 §9 重做范围
 - [ ] 清理过期注释：各模块「对齐 Java AiServiceImpl / AiGateway」（Java 侧已无 AI 代码）—— 随阶段 0b 结构重排一并做

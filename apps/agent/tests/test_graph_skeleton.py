@@ -161,7 +161,7 @@ def test_stream_chat_fallback_path_when_disabled(monkeypatch):
 
         @staticmethod
         def stream_text(provider, request_model, system_prompt, user_prompt):
-            called["path"] = "gateway"
+            called["path"] = "factory"
             yield ("content", "直连回答")
 
     monkeypatch.setattr(svc, "model_factory", _FakeFactory)
@@ -187,7 +187,7 @@ def test_stream_chat_fallback_path_when_disabled(monkeypatch):
             request_model=None,
         )
     )
-    assert called["path"] == "gateway"
+    assert called["path"] == "factory"
     assert "直连回答" in "".join(frames)
 
 
